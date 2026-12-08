@@ -1,0 +1,15 @@
+{
+  "name": "foundryvtt-radar-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for the local Foundry VTT Radar API",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}
