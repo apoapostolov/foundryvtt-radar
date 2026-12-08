@@ -2,7 +2,8 @@ import { USER_AGENT } from './config.js';
 import { getDb, getDetail, getPreview, savePreview } from './db.js';
 import { textOf } from './parse.js';
 
-const SKIP = /icon|logo|avatar|emoji|badge|pixel|spacer|button|separator|data:|svg/i;
+const PREVIEW_VERSION = 3;
+const SKIP = /icon|logo|avatar|emoji|badge|pixel|spacer|button|separator|data:|svg|img\.shields\.io|shields\.io|foundryshields\.com/i;
 const BOILERPLATE = /^(sign up|log in|subscribe|support me on patreon|get more from|install this module|foundry virtual tabletop)/i;
 
 function meta(html, name) {
@@ -46,6 +47,16 @@ function normalizeDescription(text, title) {
   return unique.join(' ').slice(0, 900) || null;
 }
 
+function tinyImageTag(tag) {
+  const dimension = (name) => {
+    const match = tag.match(new RegExp(`${name}\\s*=\\s*["']?(\\d+)`, 'i'));
+    return match ? Number(match[1]) : null;
+  };
+  const width = dimension('width');
+  const height = dimension('height');
+  return (width !== null && width < 96) || (height !== null && height < 96);
+}
+
 function mediaFromHtml(html, base) {
   const items = [];
   const add = (value, type, caption) => {
@@ -59,6 +70,7 @@ function mediaFromHtml(html, base) {
   const article = (html.match(/<article\s+class="primary-content package-description">([\s\S]*?)<\/article>/i) || [])[1] || html;
   for (const match of article.matchAll(/<img\b[^>]+>/gi)) {
     const tag = match[0];
+    if (tinyImageTag(tag)) continue;
     const src = (tag.match(/data-src\s*=\s*["']([^"']+)["']/i) || tag.match(/src\s*=\s*["']([^"']+)["']/i) || [])[1];
     if (src) add(src, 'image', textOf((tag.match(/alt\s*=\s*["']([^"']*)["']/i) || [])[1] || '') || 'image');
   }
@@ -96,7 +108,7 @@ async function fetchText(url, accept = 'text/html,application/xhtml+xml') {
 
 export async function getPreviewFor(key) {
   const cached = getPreview(key);
-  if (cached && cached.previewVersion === 2 && Array.isArray(cached.media)
+  if (cached && cached.previewVersion === PREVIEW_VERSION && Array.isArray(cached.media)
     && Date.now() - Date.parse(cached.fetchedAt) < 24 * 3600000) {
     return { ...cached, cached: true };
   }
@@ -115,7 +127,7 @@ export async function getPreviewFor(key) {
     imageUrl: null,
     media: [],
     facts: [],
-    previewVersion: 2,
+    previewVersion: PREVIEW_VERSION,
   };
 
   let catalogHtml = '';
