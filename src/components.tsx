@@ -530,6 +530,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
                   {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
                   {(pkg.labels || []).includes('premium') && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{pkg.postAt ? 'PATREON' : 'STORE'}</span>}
+                  {uniqueLabels(pkg.userLabels).slice(0, 3).map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
                 </td>
                 <td>{TYPE_LABEL[pkg.type]}</td>
                 <td>{pkg.author || '-'}</td>
@@ -763,7 +764,8 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
                   {label} <X size={11} />
                 </button>
               ))}
-              <input value={draftLabel} onChange={(e) => setDraftLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addLabel(); }} placeholder="add label" />
+              <input value={draftLabel} onChange={(e) => setDraftLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addLabel(); }} placeholder="add label" aria-label="Add label" />
+              <button className="ghost" onClick={addLabel} disabled={!draftLabel.trim()}>Add</button>
             </div>
           </section>
 

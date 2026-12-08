@@ -361,14 +361,14 @@ export function getPackage(key) {
   const row = getDb().prepare('SELECT * FROM packages WHERE key = ?').get(key);
   if (!row) return null;
   const state = getDb().prepare('SELECT * FROM user_state WHERE package_key = ?').get(key);
-  return hydrate({ ...row, ...state });
+  return hydrate({ ...row, ...state, user_labels: state?.labels ?? null });
 }
 
 function hydrate(row) {
   return {
     ...row,
     labels: asJson(row.labels, []),
-    userLabels: asJson(row.user_labels || row.labels, []),
+    userLabels: asJson(row.user_labels, []),
     watch: row.watch ?? 0,
     muted: row.muted ?? 0,
     installed: row.installed ?? 0,
@@ -462,7 +462,9 @@ export function saveUserState(key, patch) {
     installed: patch.installed === undefined ? (current.installed || 0) : Number(Boolean(patch.installed)),
     favorite: patch.favorite === undefined ? (current.favorite || 0) : Number(Boolean(patch.favorite)),
     ignoreUpdates: patch.ignoreUpdates === undefined ? (current.ignore_updates || 0) : Number(Boolean(patch.ignoreUpdates)),
-    labels: JSON.stringify(patch.labels === undefined ? asJson(current.labels, []) : patch.labels),
+    labels: JSON.stringify(patch.labels === undefined
+      ? (patch.userLabels === undefined ? asJson(current.labels, []) : patch.userLabels)
+      : patch.labels),
     note: patch.note === undefined ? (current.note || '') : String(patch.note),
   };
   getDb()

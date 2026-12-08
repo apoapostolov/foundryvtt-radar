@@ -693,3 +693,5 @@ td.fresh { color: var(--signal); }
 .lightbox-fallback { width: min(76vw, 900px); aspect-ratio: 16 / 9; border-radius: 8px; display: grid; place-items: center; position: relative; background: linear-gradient(135deg, hsl(var(--hue) 52% 26%), hsl(calc(var(--hue) + 45) 45% 10%)); box-shadow: 0 24px 70px rgba(0, 0, 0, .55); }
 .lightbox-fallback span { font-family: 'JetBrains Mono', monospace; font-size: 140px; font-weight: 700; color: hsl(var(--hue) 85% 78% / .86); letter-spacing: -.08em; }
 .lightbox-fallback em { position: absolute; bottom: 20px; color: rgba(232, 238, 246, .7); font-size: 11px; font-style: normal; }
+
+.label-row button.ghost { height: 28px; min-height: 28px; padding: 0 9px; font-size: 10px; }
