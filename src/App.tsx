@@ -363,6 +363,13 @@ export default function App() {
               items={updates} history={updateHistory} selected={selectedUpdates}
               setSelected={setSelectedUpdates} onApply={applyUpdate} busy={updateBusy}
               results={updateResults} onScan={rescanLocal}
+              onIgnore={(key) => patchPackage(key, { ignoreUpdates: 1 }).then(() => refreshMeta())}
+              onUninstall={(key) => {
+                if (!window.confirm(`Move this installed module into the Recycle Bin?`)) return;
+                api.uninstall(key)
+                  .then((result) => { setError(null); setNotice(`Uninstalled ${result.key}: ${result.recycleOutcome}`); refreshMeta(); refreshPackages(); })
+                  .catch((err) => setError((err as Error).message));
+              }}
               onRollback={async (id) => {
                 setUpdateBusy(true);
                 try { await api.rollback(id); await refreshMeta(); } catch (err) { setError((err as Error).message); }

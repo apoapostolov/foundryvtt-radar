@@ -31,7 +31,8 @@ export function availableUpdates() {
   const updates = [];
   for (const local of getLocalModules()) {
     const pkg = db.prepare('SELECT name, version, updated_at, source_url FROM packages WHERE key = ?').get(local.package_key);
-    if (!pkg || !local.version || !pkg.version) continue;
+    const ignored = db.prepare('SELECT ignore_updates FROM user_state WHERE package_key = ?').get(local.package_key);
+    if (!pkg || !local.version || !pkg.version || ignored?.ignore_updates) continue;
     if (compareVersions(local.version, pkg.version) >= 0) continue;
     updates.push({
       key: local.package_key,

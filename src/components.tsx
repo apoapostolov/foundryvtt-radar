@@ -334,6 +334,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
           {!!pkg.favorite && <span className="badge favorite">FAV</span>}
           {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
+          {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
           {(pkg.labels || []).includes('premium') && <span className="badge patreon">PROTECTED</span>}
         </span>
         <button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(); }} aria-label="Toggle watch">
@@ -418,6 +419,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
                   {!!pkg.favorite && <span className="badge favorite">FAV</span>}
                   {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
+                  {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
                 </td>
                 <td>{TYPE_LABEL[pkg.type]}</td>
                 <td>{pkg.author || '-'}</td>
@@ -553,6 +555,9 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             </button>
             <button className={`action ${pkg.muted ? 'on' : ''}`} onClick={() => onPatch({ muted: pkg.muted ? 0 : 1 })}>
               <EyeOff size={15} /> {pkg.muted ? 'Muted' : 'Mute'}
+            </button>
+            <button className={`action ${pkg.ignoreUpdates ? 'on' : ''}`} onClick={() => onPatch({ ignoreUpdates: pkg.ignoreUpdates ? 0 : 1 })}>
+              <RefreshCw size={15} /> {pkg.ignoreUpdates ? 'Ignoring updates' : 'Ignore updates'}
             </button>
             {pkg.type === 'system' && (
               <button className={`action ${pkg.favorite ? 'on' : ''}`} onClick={() => onPatch({ favorite: pkg.favorite ? 0 : 1 })}>

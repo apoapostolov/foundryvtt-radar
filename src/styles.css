@@ -513,3 +513,11 @@ td.fresh { color: var(--signal); }
 .systems-toggle { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--faint); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 10px; }
 .systems-toggle:hover { color: var(--text); }
 .systems-toggle em { margin-left: auto; font-style: normal; color: var(--violet); font-size: 10px; }
+
+.badge.ignored { color: var(--amber); background: rgba(242, 186, 92, 0.1); border: 1px solid rgba(242, 186, 92, 0.25); }
+.updates-columns, .updates-row { grid-template-columns: 34px minmax(220px, 1fr) 100px 100px 130px 190px; }
+.update-row-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.update-row-actions button { border: 1px solid var(--line-bright); background: rgba(255, 255, 255, 0.025); color: var(--muted); border-radius: 6px; padding: 4px 7px; font-size: 10px; cursor: pointer; }
+.update-row-actions button:hover { color: var(--text); border-color: var(--signal); }
+.update-row-actions button.danger { color: var(--amber); border-color: rgba(242, 186, 92, 0.3); }
+.update-row-actions a { font-size: 10px; color: var(--faint); }

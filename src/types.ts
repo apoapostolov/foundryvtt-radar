@@ -23,6 +23,7 @@ export interface Package {
   muted: number;
   installed: number;
   favorite: number;
+  ignoreUpdates: number;
   userLabels: string[];
   note: string;
   isNew: boolean;

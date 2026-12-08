@@ -6,7 +6,7 @@ import type {
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
-export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, busy, results }: {
+export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, onIgnore, onUninstall, busy, results }: {
   items: UpdateItem[];
   history: UpdateHistory[];
   selected: Set<string>;
@@ -14,6 +14,8 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
   onApply: (keys: string[], dryRun: boolean) => void;
   onRollback: (id: number) => void;
   onScan: () => void;
+  onIgnore: (key: string) => void;
+  onUninstall: (key: string) => void;
   busy: boolean;
   results: UpdateResult[];
 }) {
@@ -53,7 +55,7 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
       )}
 
       <div className="panel updates-list">
-        <div className="updates-columns"><span /><span>Module</span><span>Installed</span><span>Catalog</span><span>Catalog update</span><span /></div>
+        <div className="updates-columns"><span /><span>Module</span><span>Installed</span><span>Catalog</span><span>Catalog update</span><span>Actions</span></div>
         {items.length === 0 && <div className="updates-empty">No updates found. Run a local install scan, then check again after a catalog sync.</div>}
         {items.map((item) => (
           <label className="updates-row" key={item.key}>
@@ -62,7 +64,11 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
             <span className="mono old">{item.installedVersion}</span>
             <span className="mono new">{item.catalogVersion}</span>
             <span className="update-time">{relative(item.catalogUpdatedAt)}</span>
-            <span className="update-link">{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">source</a>}</span>
+            <span className="update-row-actions">
+              <button onClick={() => onIgnore(item.key)}>Ignore</button>
+              {!item.remote && <button className="danger" onClick={() => onUninstall(item.key)}>Uninstall</button>}
+              {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">source</a>}
+            </span>
           </label>
         ))}
       </div>

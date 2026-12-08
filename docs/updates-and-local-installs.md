@@ -18,7 +18,7 @@ Protected premium packages have no public download URL. Radar labels them **PROT
 
 ## Review and apply updates
 
-The **Updates available** view lists installed modules whose catalog version is newer. Version comparison parses numeric and string parts, so `1.10.0` sorts above `1.9.0`. Each row shows the installed version, the catalog version and the time of the catalog update. **Dry run** previews the plan without changing files. Update selected modules or all of them from the same view. A module may also be updated from its detail panel when an update is available.
+The **Updates available** view lists installed modules whose catalog version is newer. Version comparison parses numeric and string parts, so `1.10.0` sorts above `1.9.0`. Each row shows the installed version, the catalog version and the time of the catalog update. **Dry run** previews the plan without changing files. Update selected modules or all of them from the same view. **Ignore** removes a module from this list until the flag is cleared in the package drawer; the module stays installed. **Uninstall** on a row moves the installed folder to the Recycle Bin after confirmation. A module may also be updated from its detail panel when an update is available.
 
 Each applied update writes a backup under `.data/backups` and records the result in update history. A previous version can be restored from that history with rollback.
 

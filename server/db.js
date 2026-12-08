@@ -203,6 +203,10 @@ export function openDb() {
   if (!moduleColumns.some((column) => column.name === 'source')) {
     db.exec("ALTER TABLE local_modules ADD COLUMN source TEXT NOT NULL DEFAULT 'folder'");
   }
+  const stateColumns2 = db.prepare('PRAGMA table_info(user_state)').all();
+  if (!stateColumns2.some((column) => column.name === 'ignore_updates')) {
+    db.exec('ALTER TABLE user_state ADD COLUMN ignore_updates INTEGER NOT NULL DEFAULT 0');
+  }
   const llmColumns = db.prepare('PRAGMA table_info(llm_providers)').all();
   if (!llmColumns.some((column) => column.name === 'auth_mode')) {
     db.exec("ALTER TABLE llm_providers ADD COLUMN auth_mode TEXT NOT NULL DEFAULT 'api_key'");
@@ -330,6 +334,7 @@ function hydrate(row) {
     muted: row.muted ?? 0,
     installed: row.installed ?? 0,
     favorite: row.favorite ?? 0,
+    ignoreUpdates: row.ignore_updates ?? 0,
     note: row.note || '',
   };
 }
@@ -383,7 +388,7 @@ export function filterPackages(filters = {}) {
   if (filters.includeAbsent !== true) where.push('p.absent_since IS NULL');
 
   const sql = `
-    SELECT p.*, u.watch, u.muted, u.installed, u.labels AS user_labels, u.note
+    SELECT p.*, u.watch, u.muted, u.installed, u.favorite, u.ignore_updates, u.labels AS user_labels, u.note
     FROM packages p LEFT JOIN user_state u ON u.package_key = p.key
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
   `;
@@ -414,19 +419,20 @@ export function saveUserState(key, patch) {
     muted: patch.muted === undefined ? (current.muted || 0) : Number(Boolean(patch.muted)),
     installed: patch.installed === undefined ? (current.installed || 0) : Number(Boolean(patch.installed)),
     favorite: patch.favorite === undefined ? (current.favorite || 0) : Number(Boolean(patch.favorite)),
+    ignoreUpdates: patch.ignoreUpdates === undefined ? (current.ignore_updates || 0) : Number(Boolean(patch.ignoreUpdates)),
     labels: JSON.stringify(patch.labels === undefined ? asJson(current.labels, []) : patch.labels),
     note: patch.note === undefined ? (current.note || '') : String(patch.note),
   };
   getDb()
     .prepare(`
-      INSERT INTO user_state (package_key, watch, muted, installed, favorite, labels, note, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO user_state (package_key, watch, muted, installed, favorite, ignore_updates, labels, note, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(package_key) DO UPDATE SET
         watch = excluded.watch, muted = excluded.muted, installed = excluded.installed,
-        favorite = excluded.favorite, labels = excluded.labels, note = excluded.note,
-        updated_at = excluded.updated_at
+        favorite = excluded.favorite, ignore_updates = excluded.ignore_updates,
+        labels = excluded.labels, note = excluded.note, updated_at = excluded.updated_at
     `)
-    .run(key, next.watch, next.muted, next.installed, next.favorite, next.labels, next.note, new Date().toISOString());
+    .run(key, next.watch, next.muted, next.installed, next.favorite, next.ignoreUpdates, next.labels, next.note, new Date().toISOString());
   return getPackage(key);
 }
 
