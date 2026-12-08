@@ -72,8 +72,8 @@ export function ImageLightbox({ imageUrl, sourceUrl, caption, hue = 220, onClose
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return createPortal(
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom" onClick={onClose}>
-      <button className="lightbox-close icon-btn" onClick={onClose} aria-label="Close image zoom"><X size={20} /></button>
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom" onClick={(event) => { event.stopPropagation(); onClose(); }}>
+      <button className="lightbox-close icon-btn" onClick={(event) => { event.stopPropagation(); onClose(); }} aria-label="Close image zoom"><X size={20} /></button>
       <div className="lightbox-body" onClick={(event) => event.stopPropagation()}>
         {imageUrl ? <img src={imageUrl} alt={caption} /> : (
           <div className="lightbox-fallback" style={{ '--hue': hue } as React.CSSProperties}>
