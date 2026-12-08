@@ -819,8 +819,6 @@ export function SettingsPanel({ settings, onSave, onClose }: {
       <aside className="drawer settings-drawer" onClick={(e) => e.stopPropagation()}>
         <header><div><h2>Radar settings</h2></div><button className="icon-btn" onClick={onClose}><X size={19} /></button></header>
         <div className="drawer-scroll">
-          <p className="muted">The service polls the public Foundry package directory and stores each observed version locally.</p>
-
           <section>
             <h4>Install source</h4>
             <select value={mode} onChange={(event) => { setMode(event.target.value); onSave({ sourceMode: event.target.value }); }}>
