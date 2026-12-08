@@ -511,9 +511,16 @@ export async function summarize(key, options = {}) {
   return { key, summary, provider: redact(provider), cached: false, generatedAt };
 }
 
+function isCurrentSummaryFormat(text) {
+  const lines = String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length || /^[-•]/.test(lines[0]) || /[*_]/.test(lines[0])) return false;
+  return lines.slice(1).every((line) => /^(GM|Player|Power user|Setup):/i.test(line));
+}
+
 export function summaryFor(key) {
-  const row = getDb().prepare(`SELECT s.summary, s.generated_at, s.model, p.name AS provider_name
+  const rows = getDb().prepare(`SELECT s.summary, s.generated_at, s.model, p.name AS provider_name
     FROM llm_summaries s JOIN llm_providers p ON p.id = s.provider_id
-    WHERE s.package_key = ? ORDER BY s.generated_at DESC LIMIT 1`).get(key);
+    WHERE s.package_key = ? ORDER BY s.generated_at DESC`).all(key);
+  const row = rows.find((item) => isCurrentSummaryFormat(item.summary));
   return row ? { summary: row.summary, generatedAt: row.generated_at, model: row.model, providerName: row.provider_name } : null;
 }
