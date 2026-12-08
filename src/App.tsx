@@ -538,7 +538,11 @@ export default function App() {
                 try { setPatreonStatus(await api.patreonDisconnect()); setServiceMessage('Patreon disconnected.'); }
                 catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
               }}
-              onFoundryLogin={() => { if (foundryStatus) window.open(foundryStatus.loginUrl, '_blank', 'noopener,noreferrer'); }}
+              onFoundryLogin={() => {
+                api.foundryLogin()
+                  .then(() => setServiceMessage('Foundry login opened in the Radar browser. Sign in there, then capture.'))
+                  .catch((err) => setServiceMessage((err as Error).message));
+              }}
               onFoundryCapture={async () => {
                 setServiceBusy(true); setServiceMessage(null);
                 try { setFoundryStatus(await api.foundryCapture()); setServiceMessage('Foundry Store JSON captured from the browser.'); }

@@ -28,6 +28,13 @@ export function status() {
   };
 }
 
+export async function openLogin() {
+  const response = await fetch(`${CDP_URL}/json/new?${encodeURIComponent(LOGIN_URL)}`, { method: 'PUT', signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error(`Could not open the Foundry login tab: HTTP ${response.status}`);
+  await wait(500);
+  return { opened: true };
+}
+
 export function disconnect() {
   save({ connected: false, capturedAt: null, account: null, responses: [] });
   return status();
