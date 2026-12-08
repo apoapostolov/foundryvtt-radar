@@ -396,7 +396,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
         <button className="ghost" disabled={!presetName.trim()} onClick={() => { onSavePreset(presetName.trim()); setPresetName(''); }}>Save view</button>
         <label className="preset-label" htmlFor="saved-views">Saved views</label>
         <select id="saved-views" value={presetId} onChange={(event) => setPresetId(event.target.value)} aria-label="Saved views">
-          <option value="">Choose a view</option>
+          <option value="">Select view</option>
           {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
         </select>
         <button className="ghost" disabled={!selectedPreset} onClick={() => selectedPreset && onApplyPreset(selectedPreset)}>Apply</button>

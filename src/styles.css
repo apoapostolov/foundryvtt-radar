@@ -185,10 +185,10 @@ a { color: var(--blue); text-decoration: none; }
 .segmented button.on { background: rgba(255, 255, 255, 0.07); color: var(--text); }
 .result-count { color: var(--faint); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; flex-basis: 100%; white-space: nowrap; }
 .preset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); }
-.preset-label { color: var(--faint); font-size: 9px; letter-spacing: 0.12em; }
+.preset-label { color: var(--faint); font-size: 9px; letter-spacing: 0.12em; margin-left: auto; }
 .preset-row input, .preset-row select { height: 31px; background: rgba(4, 8, 13, 0.55); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 11px; padding: 0 10px; outline: 0; }
 .preset-row input { width: 170px; }
-.preset-row select { flex: 1 1 160px; min-width: 160px; }
+.preset-row select { flex: 0 0 150px; min-width: 150px; }
 .preset-row input::placeholder { color: var(--faint); }
 .preset-row input:focus, .preset-row select:focus { border-color: rgba(126, 231, 135, 0.4); }
 .preset-row .ghost { height: 31px; padding: 0 11px; font-size: 11px; }
