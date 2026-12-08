@@ -8,6 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    watch: { ignored: ['**/.data/**'] },
     proxy: {
       '/api': {
         target: API_TARGET,

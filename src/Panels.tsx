@@ -7,7 +7,7 @@ import type {
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
-export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, onIgnore, onUninstall, busy, results }: {
+export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, onIgnore, onUninstall, onUninstallMany, busy, results }: {
   items: UpdateItem[];
   history: UpdateHistory[];
   selected: Set<string>;
@@ -17,6 +17,7 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
   onScan: () => void;
   onIgnore: (key: string) => void;
   onUninstall: (key: string) => void;
+  onUninstallMany: (keys: string[]) => void;
   busy: boolean;
   results: UpdateResult[];
 }) {
@@ -39,6 +40,7 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
           <button className="ghost" onClick={() => onApply(keys(false), true)} disabled={busy || !selected.size}>Preview</button>
           <button className="ghost" onClick={() => onApply(keys(false), false)} disabled={busy || !selected.size}>Update selected</button>
           <button className="primary" onClick={() => onApply(keys(true), false)} disabled={busy || !items.length}>Update all</button>
+          <button className="danger" onClick={() => onUninstallMany(keys(false))} disabled={busy || !selected.size}>Uninstall selected</button>
         </div>
       </div>
 
@@ -68,7 +70,6 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
             <span className="update-row-actions">
               <button onClick={() => onIgnore(item.key)}>Ignore</button>
               {!item.remote && <button className="danger" onClick={() => onUninstall(item.key)}>Uninstall</button>}
-              {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">source</a>}
             </span>
           </label>
         ))}

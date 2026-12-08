@@ -6,6 +6,7 @@ import {
   type ViewId,
 } from './components';
 import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
+import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
   Package, PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
@@ -49,6 +50,13 @@ const TITLES: Record<ViewId, string> = {
   services: 'Services',
   ai: 'AI providers',
   about: 'About Radar',
+};
+
+const OP_VERB: Record<OperationKind, string> = {
+  install: 'installing',
+  update: 'updating',
+  uninstall: 'uninstalling',
+  preview: 'previewing',
 };
 
 const SUBTITLES: Record<ViewId, string> = {
@@ -117,6 +125,11 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [operations, setOperations] = useState<Operation[]>([]);
+  const [operationId, setOperationId] = useState<number | null>(null);
+  const [operationOpen, setOperationOpen] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const operationCounter = useRef(0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const railTimer = useRef<number | null>(null);
@@ -296,17 +309,81 @@ export default function App() {
     } catch (err) { setError((err as Error).message); } finally { setUpdateBusy(false); }
   };
 
+  const dismissToast = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
+  const pushToast = useCallback((message: string, tone: Toast['tone'] = 'info') => {
+    const id = ++operationCounter.current;
+    setToasts((current) => [...current, { id, message, tone }].slice(-6));
+  }, []);
+
+  const patchOperation = useCallback((id: number, patch: Partial<Operation>) => {
+    setOperations((current) => current.map((operation) => operation.id === id ? { ...operation, ...patch } : operation));
+  }, []);
+
+  const patchOperationItem = useCallback((id: number, itemId: string, patch: Partial<OperationItem>) => {
+    setOperations((current) => current.map((operation) => operation.id === id
+      ? { ...operation, items: operation.items.map((item) => item.id === itemId ? { ...item, ...patch } : item) }
+      : operation));
+  }, []);
+
+  const runOperation = useCallback(async (
+    kind: OperationKind,
+    inputs: { id: string; label: string }[],
+    task: (item: { id: string; label: string }) => Promise<{ detail?: string }>,
+  ) => {
+    const id = ++operationCounter.current;
+    const startedAt = new Date().toISOString();
+    setOperations((current) => [{
+      id, kind, state: 'running' as const, startedAt,
+      items: inputs.map((item) => ({ ...item, status: 'queued' as const })),
+    }, ...current].slice(0, 12));
+    setOperationId(id);
+    setOperationOpen(true);
+    pushToast(`Started ${OP_VERB[kind]} ${inputs.length} ${inputs.length === 1 ? 'package' : 'packages'}.`);
+    let failed = 0;
+    for (const item of inputs) {
+      patchOperationItem(id, item.id, { status: 'active', detail: 'Working now' });
+      try {
+        const result = await task(item);
+        patchOperationItem(id, item.id, { status: 'done', detail: result.detail || 'Done' });
+      } catch (err) {
+        failed += 1;
+        patchOperationItem(id, item.id, { status: 'error', detail: (err as Error).message });
+      }
+    }
+    patchOperation(id, { state: failed ? 'failed' : 'done', finishedAt: new Date().toISOString() });
+    pushToast(failed
+      ? `Finished ${OP_VERB[kind]} with ${failed} ${failed === 1 ? 'error' : 'errors'}.`
+      : `Finished ${OP_VERB[kind]} ${inputs.length} ${inputs.length === 1 ? 'package' : 'packages'}.`,
+    failed ? 'error' : 'success');
+    await refreshMeta();
+    await refreshPackages();
+  }, [patchOperation, patchOperationItem, pushToast, refreshMeta, refreshPackages]);
+
   const applyUpdate = async (keys: string[], dryRun: boolean) => {
+    if (!keys.length) return;
     setUpdateBusy(true);
     setUpdateResults([]);
     try {
-      const result = await api.applyUpdates(keys, dryRun);
-      setUpdateResults(result.results);
-      if (!dryRun) {
-        setSelectedUpdates(new Set());
-        await refreshMeta();
-      }
-    } catch (err) { setError((err as Error).message); } finally { setUpdateBusy(false); }
+      const inputs = keys.map((key) => ({ id: key, label: updates.find((item) => item.key === key)?.name || key }));
+      await runOperation(dryRun ? 'preview' : 'update', inputs, async (item) => {
+        const result = await api.applyUpdates([item.id], dryRun);
+        const outcome = result.results[0];
+        if (!outcome) throw new Error('No result returned');
+        if (outcome.status === 'error') throw new Error(outcome.error || 'Update failed');
+        return { detail: dryRun ? `${outcome.fromVersion || '?'} → ${outcome.toVersion || '?'}` : `Updated to ${outcome.toVersion || '?'}` };
+      });
+      if (!dryRun) setSelectedUpdates(new Set());
+    } finally { setUpdateBusy(false); }
+  };
+
+  const uninstallPackages = async (keys: string[]) => {
+    if (!keys.length) return;
+    const inputs = keys.map((key) => ({ id: key, label: updates.find((item) => item.key === key)?.name || key }));
+    await runOperation('uninstall', inputs, async (item) => {
+      const result = await api.uninstall(item.id);
+      return { detail: result.recycleOutcome || `Removed ${result.folder}` };
+    });
+    setSelectedUpdates(new Set());
   };
 
   const summarizePackage = async (force: boolean) => {
@@ -367,6 +444,8 @@ export default function App() {
           onSettings={() => setSettingsOpen(true)}
           onAi={() => setView('ai')}
           onServices={() => setView('services')}
+          onOperations={() => setOperationOpen(true)}
+          activeOperations={operations.filter((operation) => operation.state === 'running').length}
           lastSync={stats?.lastSync?.started_at || null}
         />
         <div className="content" ref={contentRef} tabIndex={0} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
@@ -397,10 +476,13 @@ export default function App() {
               results={updateResults} onScan={rescanLocal}
               onIgnore={(key) => patchPackage(key, { ignoreUpdates: 1 }).then(() => refreshMeta())}
               onUninstall={(key) => {
-                if (!window.confirm(`Move this installed module into the Recycle Bin?`)) return;
-                api.uninstall(key)
-                  .then((result) => { setError(null); setNotice(`Uninstalled ${result.key}: ${result.recycleOutcome}`); refreshMeta(); refreshPackages(); })
-                  .catch((err) => setError((err as Error).message));
+                const label = updates.find((item) => item.key === key)?.name || key;
+                if (!window.confirm(`Move ${label} into the Recycle Bin?`)) return;
+                void uninstallPackages([key]);
+              }}
+              onUninstallMany={(keys) => {
+                if (!window.confirm(`Move ${keys.length} installed ${keys.length === 1 ? 'module' : 'modules'} into the Recycle Bin?`)) return;
+                void uninstallPackages(keys);
               }}
               onRollback={async (id) => {
                 setUpdateBusy(true);
@@ -540,14 +622,17 @@ export default function App() {
           onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}
           onIndexSystems={() => api.manifestSystems(selected.key).then(() => openPackage(selected.key)).catch((err) => setError((err as Error).message))}
           notice={notice}
-          onInstall={() => api.install(selected.key)
-            .then((result) => { if (result.error) setError(result.error); else { setError(null); setNotice(`Install ${result.status}: ${result.version || ''}`); refreshMeta(); } })
-            .catch((err) => setError((err as Error).message))}
+          onInstall={() => void runOperation('install', [{ id: selected.key, label: selected.name }], async (item) => {
+            const result = await api.install(item.id);
+            if (result.error) throw new Error(result.error);
+            return { detail: `${result.status}${result.version ? ` · ${result.version}` : ''}` };
+          })}
           onUninstall={() => {
             if (!window.confirm(`Move ${selected.name} out of the configured Foundry install into the Recycle Bin?`)) return;
-            api.uninstall(selected.key)
-              .then((result) => { setError(null); setNotice(`Uninstalled ${result.key}: ${result.recycleOutcome}`); refreshMeta(); refreshPackages(); })
-              .catch((err) => setError((err as Error).message));
+            void runOperation('uninstall', [{ id: selected.key, label: selected.name }], async (item) => {
+              const result = await api.uninstall(item.id);
+              return { detail: result.recycleOutcome || `Removed ${result.folder}` };
+            });
           }}
         />
       )}
@@ -558,6 +643,11 @@ export default function App() {
         />
       )}
       <SyncToast syncing={syncing} counts={syncCounts} />
+      {operationOpen && <OperationDrawer
+        operations={operations} selectedId={operationId}
+        onSelect={setOperationId} onClose={() => setOperationOpen(false)}
+      />}
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

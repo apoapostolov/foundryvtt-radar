@@ -869,8 +869,8 @@ export function SettingsPanel({ settings, onSave, onClose }: {
   );
 }
 
-export function TopBar({ onSync, syncing, onSettings, onAi, onServices, lastSync }: {
-  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; onServices: () => void; lastSync: string | null;
+export function TopBar({ onSync, syncing, onSettings, onAi, onServices, onOperations, activeOperations, lastSync }: {
+  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; onServices: () => void; onOperations: () => void; activeOperations: number; lastSync: string | null;
 }) {
   return (
     <header className="topbar">
@@ -880,6 +880,7 @@ export function TopBar({ onSync, syncing, onSettings, onAi, onServices, lastSync
         <button className="ghost" onClick={onSettings}><Tag size={15} /> Settings</button>
         <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
         <button className="ghost" onClick={onServices}><Link2 size={15} /> Services</button>
+        <button className={`ghost ${activeOperations ? 'has-activity' : ''}`} onClick={onOperations}><List size={15} /> Operations{activeOperations ? ` ${activeOperations}` : ''}</button>
         <button className="primary" onClick={onSync} disabled={syncing}><RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? 'Syncing' : 'Sync now'}</button>
       </div>
     </header>
