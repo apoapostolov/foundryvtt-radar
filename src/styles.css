@@ -309,7 +309,8 @@ td.fresh { color: var(--signal); }
 .badge.installed { color: var(--blue); background: rgba(110, 168, 255, 0.1); border: 1px solid rgba(110, 168, 255, 0.25); }
 .badge.favorite { color: var(--violet); background: rgba(179, 156, 255, 0.12); border: 1px solid rgba(179, 156, 255, 0.25); }
 
-.sidebar-systems { margin-top: 18px; max-height: 38vh; overflow-y: auto; scrollbar-color: var(--line-bright) transparent; }
+.sidebar-systems { margin-top: 18px; max-height: 38vh; overflow-y: auto; scrollbar-width: none; }
+.sidebar-systems::-webkit-scrollbar { width: 0; }
 .sidebar-systems .nav-label { padding-bottom: 6px; }
 .system-shortcut { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--muted); font-size: 11px; padding: 6px 10px; border-radius: 7px; text-align: left; }
 .system-shortcut:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
