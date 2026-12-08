@@ -268,6 +268,7 @@ export function getDb() {
 const normalizeKey = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const asJson = (value, fallback) => {
+  if (value === null || value === undefined || value === '') return fallback;
   try {
     return JSON.parse(value);
   } catch {
