@@ -738,13 +738,15 @@ export function setStoreProductPrice(key, price, currency) {
     .run(price, currency, new Date().toISOString(), key);
 }
 
-export function storeProductsNeedingDetails(limit = 200) {
-  return getDb().prepare(`SELECT key, url FROM store_products
-    WHERE details_fetched_at IS NULL
-    ORDER BY first_seen_at DESC LIMIT ?`).all(limit);
+export function storeProductsNeedingDetails(limit = 200, before = null) {
+  const sql = `SELECT key, url FROM store_products
+    WHERE details_fetched_at IS NULL OR details_fetched_at < ?
+    ORDER BY first_seen_at DESC LIMIT ?`;
+  return getDb().prepare(sql).all(before || new Date(0).toISOString(), limit);
 }
 
 export function setStoreProductDetails(key, details) {
+  const fetchedAt = details.detailsFetchedAt || details.priceFetchedAt || new Date().toISOString();
   getDb().prepare(`
     UPDATE store_products SET
       price = COALESCE(?, price), currency = COALESCE(?, currency), price_fetched_at = COALESCE(?, price_fetched_at),
@@ -758,7 +760,7 @@ export function setStoreProductDetails(key, details) {
     details.updatedAt ?? null, details.publishedAt ?? null, details.descriptionFull ?? null,
     details.screenshots ? JSON.stringify(details.screenshots) : null, details.summary ?? null,
     details.rating ?? null, details.ratingCount ?? null, details.headerImageUrl ?? null,
-    details.priceFetchedAt || new Date().toISOString(), key,
+    fetchedAt, key,
   );
 }
 

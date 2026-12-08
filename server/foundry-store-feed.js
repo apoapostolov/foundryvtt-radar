@@ -11,6 +11,8 @@ const CATALOG_URL = 'https://www.foundryvtt.store/api/v1/static/catalog';
 const PRODUCT_LIMIT = Math.min(Number(process.env.RADAR_STORE_PRODUCT_LIMIT) || 100000, 100000);
 const DETAIL_BATCH = Math.min(Number(process.env.RADAR_STORE_DETAIL_BATCH) || 500, 5000);
 const CONCURRENCY = Math.min(Number(process.env.RADAR_STORE_CONCURRENCY) || 8, 24);
+const METADATA_TTL_DAYS = Math.min(Math.max(Number(process.env.RADAR_STORE_METADATA_TTL_DAYS) || 30, 1), 3650);
+const DETAIL_RETRY_MS = 60 * 60 * 1000;
 const FETCH_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36' };
 
 async function mapLimit(items, limit, task) {
@@ -145,11 +147,12 @@ export async function syncStoreFeed() {
       if (!existed) newCount += 1;
     }
 
+    const metadataCutoff = new Date(Date.now() - METADATA_TTL_DAYS * 86400000).toISOString();
     let detailedCount = 0;
     let pricedCount = 0;
     let batches = 0;
     let batch;
-    while ((batch = storeProductsNeedingDetails(DETAIL_BATCH)) && batch.length) {
+    while ((batch = storeProductsNeedingDetails(DETAIL_BATCH, metadataCutoff)) && batch.length) {
       batches += 1;
       const results = await mapLimit(batch, CONCURRENCY, async (product) => {
         try {
@@ -157,7 +160,7 @@ export async function syncStoreFeed() {
           setStoreProductDetails(product.key, details);
           return details;
         } catch {
-          setStoreProductDetails(product.key, {});
+          setStoreProductDetails(product.key, { detailsFetchedAt: new Date(Date.now() + DETAIL_RETRY_MS).toISOString() });
           return null;
         }
       });
@@ -172,6 +175,8 @@ export async function syncStoreFeed() {
       detailed: detailedCount,
       priced: pricedCount,
       detailBatches: batches,
+      metadataTtlDays: METADATA_TTL_DAYS,
+      metadataCutoff,
       stats: storeProductStats(),
     };
   } finally {
