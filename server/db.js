@@ -390,7 +390,8 @@ export function getPackage(key) {
   const row = getDb().prepare('SELECT * FROM packages WHERE key = ?').get(key);
   if (!row) return null;
   const state = getDb().prepare('SELECT * FROM user_state WHERE package_key = ?').get(key);
-  return hydrate({ ...row, ...state, user_labels: state?.labels ?? null });
+  const local = getDb().prepare('SELECT favorite FROM local_systems WHERE package_key = ?').get(key);
+  return hydrate({ ...row, ...state, favorite: row.type === 'system' ? (local?.favorite ?? state?.favorite ?? 0) : (state?.favorite ?? 0), user_labels: state?.labels ?? null });
 }
 
 function hydrate(row) {
@@ -410,7 +411,9 @@ function hydrate(row) {
 export function allPackages() {
   return getDb()
     .prepare(`
-      SELECT p.*, u.watch, u.muted, u.installed, u.favorite, u.ignore_updates, u.labels AS user_labels, u.note
+      SELECT p.*, u.watch, u.muted, u.installed,
+        CASE WHEN p.type = 'system' THEN COALESCE((SELECT ls.favorite FROM local_systems ls WHERE ls.package_key = p.key LIMIT 1), u.favorite, 0) ELSE COALESCE(u.favorite, 0) END AS favorite,
+        u.ignore_updates, u.labels AS user_labels, u.note
       FROM packages p LEFT JOIN user_state u ON u.package_key = p.key
     `)
     .all()
@@ -443,7 +446,7 @@ export function filterPackages(filters = {}) {
     params.push(filters.userLabel);
   }
   if (filters.watch) where.push('COALESCE(u.watch, 0) = 1');
-  if (filters.favorite) where.push('COALESCE(u.favorite, 0) = 1 AND p.type = \'system\'');
+  if (filters.favorite) where.push("p.type = 'system' AND COALESCE((SELECT ls.favorite FROM local_systems ls WHERE ls.package_key = p.key LIMIT 1), u.favorite, 0) = 1");
   if (filters.compatible) {
     where.push("p.type = 'module' AND EXISTS (SELECT 1 FROM module_systems ms JOIN local_systems ls ON ls.id = ms.system_id WHERE ms.package_key = p.key AND ls.favorite = 1)");
   }
@@ -459,8 +462,11 @@ export function filterPackages(filters = {}) {
   if (filters.installed === false) where.push('COALESCE(u.installed, 0) = 0');
 
   const sql = `
-    SELECT p.*, u.watch, u.muted, u.installed, u.favorite, u.ignore_updates, u.labels AS user_labels, u.note
-    FROM packages p LEFT JOIN user_state u ON u.package_key = p.key
+    SELECT p.*, u.watch, u.muted, u.installed,
+      CASE WHEN p.type = 'system' THEN COALESCE((SELECT ls.favorite FROM local_systems ls WHERE ls.package_key = p.key LIMIT 1), u.favorite, 0) ELSE COALESCE(u.favorite, 0) END AS favorite,
+      u.ignore_updates, u.labels AS user_labels, u.note
+    FROM packages p
+    LEFT JOIN user_state u ON u.package_key = p.key
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
   `;
   return getDb().prepare(sql).all(...params).map(hydrate);
@@ -481,6 +487,18 @@ export function getEvents({ limit = 60, since = null, key = null } = {}) {
     ...row,
     payload: asJson(row.payload, {}),
   }));
+}
+
+function syncLocalSystemFavorite(key, favorite) {
+  const db = getDb();
+  const target = db.prepare('SELECT * FROM local_systems WHERE package_key = ?').get(key);
+  if (!target) return;
+  const title = normalizeKey(target.title || target.id);
+  const related = db.prepare('SELECT id, package_key FROM local_systems').all().filter((row) => (
+    row.package_key === target.package_key || normalizeKey(row.id) === title || row.id === target.id
+  ));
+  const update = db.prepare('UPDATE local_systems SET favorite = ? WHERE id = ?');
+  for (const row of related) update.run(favorite, row.id);
 }
 
 export function saveUserState(key, patch) {
@@ -506,6 +524,10 @@ export function saveUserState(key, patch) {
         labels = excluded.labels, note = excluded.note, updated_at = excluded.updated_at
     `)
     .run(key, next.watch, next.muted, next.installed, next.favorite, next.ignoreUpdates, next.labels, next.note, new Date().toISOString());
+  if (patch.favorite !== undefined) {
+    const pkg = getDb().prepare('SELECT type FROM packages WHERE key = ?').get(key);
+    if (pkg?.type === 'system') syncLocalSystemFavorite(key, next.favorite);
+  }
   return getPackage(key);
 }
 

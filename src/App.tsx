@@ -682,6 +682,7 @@ export default function App() {
                       key={pkg.key} pkg={pkg}
                       onOpen={() => openPackage(pkg)}
                       onWatch={() => patchPackage(pkg.key, { watch: pkg.watch ? 0 : 1 })}
+                      onFavorite={() => patchPackage(pkg.key, { favorite: pkg.favorite ? 0 : 1 })}
                     />
                   ))}
                 </CardGrid>
@@ -689,6 +690,7 @@ export default function App() {
                 <PackageTable
                   items={items} onOpen={openPackage}
                   onWatch={(pkg) => patchPackage(pkg.key, { watch: pkg.watch ? 0 : 1 })}
+                  onFavorite={(pkg) => patchPackage(pkg.key, { favorite: pkg.favorite ? 0 : 1 })}
                 />
               )}
               {items.length < total && (

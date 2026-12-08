@@ -435,10 +435,12 @@ export function CardGrid({ children }: { children: React.ReactNode }) {
   return <div className="card-grid" ref={ref}>{children}</div>;
 }
 
-export function PackageCard({ pkg, onOpen, onWatch }: {
-  pkg: Package; onOpen: () => void; onWatch: () => void;
+export function PackageCard({ pkg, onOpen, onWatch, onFavorite }: {
+  pkg: Package; onOpen: () => void; onWatch: () => void; onFavorite: () => void;
 }) {
   const Icon = typeIcon(pkg.type);
+  const starred = pkg.type === 'system' ? Boolean(pkg.favorite) : Boolean(pkg.watch);
+  const toggleStar = pkg.type === 'system' ? onFavorite : onWatch;
   const premium = pkg.source === 'store';
   const hasPrice = premium && pkg.price !== null && pkg.price !== undefined;
   const priceLabel = hasPrice ? `${pkg.currency || 'USD'} ${pkg.price!.toFixed(2)}` : '';
@@ -452,12 +454,11 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           {pkg.isNew && <span className="badge new">NEW</span>}
           {pkg.isChanged && <span className="badge changed">UPDATED</span>}
           {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
-          {!!pkg.favorite && <span className="badge favorite">FAV</span>}
           {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
           {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
         </span>
-        <button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(); }} aria-label="Toggle watch">
-          <Star size={17} fill={pkg.watch ? 'currentColor' : 'none'} />
+        <button className={`star ${starred ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); toggleStar(); }} aria-label={pkg.type === 'system' ? (starred ? 'Remove from favorites' : 'Add to favorites') : 'Toggle watch'}>
+          <Star size={17} fill={starred ? 'currentColor' : 'none'} />
         </button>
       </div>
       <h3 title={displayName(pkg)}>{displayName(pkg)}</h3>
@@ -494,8 +495,8 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
   );
 }
 
-export function PackageTable({ items, onOpen, onWatch }: {
-  items: Package[]; onOpen: (pkg: Package) => void; onWatch: (pkg: Package) => void;
+export function PackageTable({ items, onOpen, onWatch, onFavorite }: {
+  items: Package[]; onOpen: (pkg: Package) => void; onWatch: (pkg: Package) => void; onFavorite: (pkg: Package) => void;
 }) {
   const [hover, setHover] = React.useState<{ pkg: Package; left: number; top: number } | null>(null);
   const timer = React.useRef<number | null>(null);
@@ -537,6 +538,8 @@ export function PackageTable({ items, onOpen, onWatch }: {
         <tbody>
           {items.map((pkg) => {
             const Icon = typeIcon(pkg.type);
+            const starred = pkg.type === 'system' ? Boolean(pkg.favorite) : Boolean(pkg.watch);
+            const toggleStar = pkg.type === 'system' ? onFavorite : onWatch;
             const premium = pkg.source === 'store';
             const hasPrice = premium && pkg.price !== null && pkg.price !== undefined;
             const priceLabel = hasPrice ? `${pkg.currency || 'USD'} ${pkg.price!.toFixed(2)}` : '';
@@ -551,7 +554,6 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {pkg.isNew && <span className="badge new">NEW</span>}
                   {pkg.isChanged && <span className="badge changed">UPDATED</span>}
                   {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
-                  {!!pkg.favorite && <span className="badge favorite">FAV</span>}
                   {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
                   {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
                   {uniqueLabels(pkg.userLabels).slice(0, 3).map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
@@ -561,7 +563,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                 <td className="fresh">{relative(pkg.updated_at)}</td>
                 <td>{relative(pkg.first_seen_at)}</td>
                 <td className="mono">{pkg.score}</td>
-                <td><button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(pkg); }}><Star size={15} fill={pkg.watch ? 'currentColor' : 'none'} /></button></td>
+                <td><button className={`star ${starred ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); toggleStar(pkg); }} aria-label={pkg.type === 'system' ? (starred ? 'Remove from favorites' : 'Add to favorites') : 'Toggle watch'}><Star size={15} fill={starred ? 'currentColor' : 'none'} /></button></td>
               </tr>
             );
           })}
