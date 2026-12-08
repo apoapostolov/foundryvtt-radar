@@ -270,7 +270,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
     ignored: stats?.ignored,
     radar: stats?.total,
     updates: updateCount,
-    favorites: localSystems.filter((system) => system.favorite).length,
+    favorites: localSystems.length,
     gallery: galleryItems.length,
     patreon: patreonCount,
     store: stats?.storeTotal,

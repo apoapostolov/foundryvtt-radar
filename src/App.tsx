@@ -32,7 +32,10 @@ function buildParams(view: ViewId, state: {
   if (view === 'new') params.set('new', '1');
   if (view === 'updated') params.set('changed', '1');
   if (view === 'watchlist') params.set('watch', '1');
-  if (view === 'favorites') params.set('favorite', '1');
+  if (view === 'favorites') {
+    params.set('type', 'system');
+    if (!state.installed) params.set('installed', '1');
+  }
   if (view === 'ignored') params.set('ignoreUpdates', '1');
   return params;
 }
