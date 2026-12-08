@@ -58,7 +58,7 @@ export default function App() {
   const [items, setItems] = useState<Package[]>([]);
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
-  const [settings, setSettings] = useState<Record<string, number>>({});
+  const [settings, setSettings] = useState<Record<string, string | number>>({});
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [localModules, setLocalModules] = useState<LocalModule[]>([]);
   const [updates, setUpdates] = useState<UpdateItem[]>([]);

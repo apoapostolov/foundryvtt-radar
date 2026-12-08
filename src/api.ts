@@ -16,7 +16,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  bootstrap: () => request<{ settings: Record<string, number>; stats: Stats }>('/api/bootstrap'),
+  bootstrap: () => request<{ settings: Record<string, string | number>; stats: Stats }>('/api/bootstrap'),
   packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
   events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
   detail: (key: string) => request<Detail>('/api/detail', { method: 'POST', body: JSON.stringify({ key }) }),
@@ -26,6 +26,9 @@ export const api = {
   sync: () => request<{ started: boolean; reason?: string }>('/api/sync', { method: 'POST' }),
   preview: (key: string) => request<Preview>(`/api/preview/${encodeURIComponent(key)}`),
   local: () => request<{ dataPath: string; systems: LocalSystem[]; modules: LocalModule[] }>('/api/local'),
+  testLocal: (url: string) => request<{ ok: boolean; error?: string; status?: number; manifestsReadable?: boolean }>('/api/local/test', {
+    method: 'POST', body: JSON.stringify({ url }),
+  }),
   scanLocal: () => request<{ systems: number; modules: number; matchedSystems: number; matchedModules: number }>('/api/local/scan', { method: 'POST' }),
   favoriteLocal: (id: string, favorite: boolean) => request<{ systems: LocalSystem[] }>('/api/local/favorite', {
     method: 'POST', body: JSON.stringify({ id, favorite }),
@@ -40,7 +43,7 @@ export const api = {
   manifestSystems: (key: string) => request<{ systems: string[] }>('/api/manifest/systems', {
     method: 'POST', body: JSON.stringify({ key }),
   }),
-  settings: (patch: Record<string, number>) => request<Record<string, number>>('/api/settings', {
+  settings: (patch: Record<string, string | number>) => request<Record<string, string | number>>('/api/settings', {
     method: 'PUT', body: JSON.stringify(patch),
   }),
 };

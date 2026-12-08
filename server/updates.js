@@ -41,6 +41,7 @@ export function availableUpdates() {
       catalogVersion: pkg.version,
       catalogUpdatedAt: pkg.updated_at,
       sourceUrl: pkg.source_url,
+      remote: local.source === 'remote',
     });
   }
   return updates.sort((a, b) => Date.parse(b.catalogUpdatedAt || 0) - Date.parse(a.catalogUpdatedAt || 0));
@@ -80,6 +81,7 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
   for (const key of keys) {
     const local = localModules.find((row) => row.package_key === key);
     if (!local) { results.push({ key, status: 'error', error: 'Local module not found' }); continue; }
+    if (local.source === 'remote') { results.push({ key, status: 'error', error: 'Remote installs must be updated in the Foundry UI' }); continue; }
     if (!insideData(local.folder)) { results.push({ key, status: 'error', error: 'Local folder is outside the Foundry data path' }); continue; }
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');

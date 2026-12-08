@@ -290,7 +290,14 @@ td.fresh { color: var(--signal); }
 .versions { list-style: none; padding: 0; margin: 12px 0 0; }
 .versions li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; }
 .versions li span:first-child { color: var(--text); }
-.settings-drawer input[type='number'] { width: 100%; background: rgba(4, 8, 13, 0.5); border: 1px solid var(--line); border-radius: 8px; padding: 9px; outline: 0; }
+.settings-drawer input[type='number'], .settings-drawer input[type='text'], .settings-drawer select { width: 100%; background: rgba(4, 8, 13, 0.5); border: 1px solid var(--line); border-radius: 8px; padding: 9px; outline: 0; }
+.settings-drawer input:focus, .settings-drawer select:focus { border-color: rgba(126, 231, 135, 0.4); }
+.settings-drawer .small { font-size: 10px; line-height: 1.5; margin: 7px 0 0; }
+.settings-row { display: flex; gap: 8px; align-items: center; }
+.settings-row .ghost { flex: 0 0 auto; }
+.settings-test { font-size: 11px; margin: 8px 0 0; padding: 7px 9px; border-radius: 6px; }
+.settings-test.ok { color: var(--signal); background: var(--signal-soft); }
+.settings-test.bad { color: var(--amber); background: var(--amber-soft); }
 .settings-drawer code { font-size: 11px; color: var(--signal); }
 
 /* Misc */

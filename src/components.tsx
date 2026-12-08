@@ -499,25 +499,76 @@ export function SyncToast({ syncing, counts }: { syncing: boolean; counts?: Reco
 }
 
 export function SettingsPanel({ settings, onSave, onClose }: {
-  settings: Record<string, number>; onSave: (patch: Record<string, number>) => void; onClose: () => void;
+  settings: Record<string, string | number>;
+  onSave: (patch: Record<string, string | number>) => void;
+  onClose: () => void;
 }) {
+  const [mode, setMode] = React.useState(String(settings.sourceMode || 'folder'));
+  const [folder, setFolder] = React.useState(String(settings.localDataPath || ''));
+  const [remote, setRemote] = React.useState(String(settings.remoteUrl || ''));
+  const [test, setTest] = React.useState<{ ok: boolean; message: string } | null>(null);
+  const [testing, setTesting] = React.useState(false);
+
+  const runTest = () => {
+    setTesting(true);
+    setTest(null);
+    api.testLocal(remote)
+      .then((result) => setTest({
+        ok: result.ok,
+        message: result.ok
+          ? `Foundry answered on /game (HTTP ${result.status}). Manifest files ${result.manifestsReadable ? 'are readable' : 'were not confirmed'}.`
+          : (result.error || 'Connection failed'),
+      }))
+      .catch((error) => setTest({ ok: false, message: error.message }))
+      .finally(() => setTesting(false));
+  };
+
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer settings-drawer" onClick={(e) => e.stopPropagation()}>
         <header><div><h2>Radar settings</h2></div><button className="icon-btn" onClick={onClose}><X size={19} /></button></header>
         <div className="drawer-scroll">
           <p className="muted">The service polls the public Foundry package directory and stores each observed version locally.</p>
+
+          <section>
+            <h4>Install source</h4>
+            <select value={mode} onChange={(event) => { setMode(event.target.value); onSave({ sourceMode: event.target.value }); }}>
+              <option value="folder">Local folder</option>
+              <option value="remote">Remote Foundry over HTTP</option>
+              <option value="both">Folder and remote together</option>
+            </select>
+            <p className="muted small">Folder reads system.json and module.json directly. Remote reads the same manifests from a running Foundry server. Both merges the two sources.</p>
+          </section>
+
+          {(mode === 'folder' || mode === 'both') && (
+            <section>
+              <h4>Foundry data folders</h4>
+              <input type="text" value={folder} onChange={(e) => setFolder(e.target.value)} onBlur={() => onSave({ localDataPath: folder })} placeholder="C:/FoundryData.14/Data" />
+              <p className="muted small">Separate multiple paths with a semicolon or comma.</p>
+            </section>
+          )}
+
+          {(mode === 'remote' || mode === 'both') && (
+            <section>
+              <h4>Remote Foundry URL</h4>
+              <div className="settings-row">
+                <input type="text" value={remote} onChange={(e) => setRemote(e.target.value)} onBlur={() => onSave({ remoteUrl: remote })} placeholder="http://192.168.1.10:30005" />
+                <button className="ghost" onClick={runTest} disabled={testing || !remote}>{testing ? 'Testing' : 'Test'}</button>
+              </div>
+              {test && <p className={`settings-test ${test.ok ? 'ok' : 'bad'}`}>{test.message}</p>}
+              <p className="muted small">Use the address and UI port of a constantly running Foundry server.</p>
+            </section>
+          )}
+
           {[
             { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 5, max: 1440 },
             { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
             { key: 'changedWindowHours', label: 'Version bump window (hours)', min: 1, max: 720 },
+            { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
           ].map((field) => (
             <section key={field.key}>
               <h4>{field.label}</h4>
-              <input
-                type="number" min={field.min} max={field.max} defaultValue={settings[field.key]}
-                onChange={(e) => onSave({ [field.key]: Number(e.target.value) })}
-              />
+              <input type="number" min={field.min} max={field.max} defaultValue={String(settings[field.key] ?? '')} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
             </section>
           ))}
           <section><h4>Data location</h4><code>.data/radar.sqlite</code></section>

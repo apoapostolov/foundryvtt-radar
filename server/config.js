@@ -23,4 +23,7 @@ export const DEFAULT_SETTINGS = {
   maxPagesPerType: 200,
   requestConcurrency: 6,
   localDataPath: FOUNDRY_DATA,
+  sourceMode: 'folder',
+  remoteUrl: '',
+  remoteProbeLimit: 8000,
 };

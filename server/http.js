@@ -22,7 +22,7 @@ import {
 import { fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
 import { getThumbnail } from './images.js';
 import { getPreviewFor } from './preview.js';
-import { dataPath, scanLocalInstall } from './local-foundry.js';
+import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
@@ -228,6 +228,11 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/local' && method === 'GET') {
     return sendJson(res, 200, { dataPath: dataPath(), systems: getLocalSystems(), modules: getLocalModules() });
+  }
+
+  if (pathname === '/api/local/test' && method === 'POST') {
+    try { return sendJson(res, 200, await testRemote((await readBody(req)).url)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/local/scan' && method === 'POST') {

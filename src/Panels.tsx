@@ -18,7 +18,7 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
     if (next.has(key)) next.delete(key); else next.add(key);
     setSelected(next);
   };
-  const keys = (all: boolean) => all ? items.map((item) => item.key) : [...selected];
+  const keys = (all: boolean) => all ? items.filter((item) => !item.remote).map((item) => item.key) : [...selected];
 
   return (
     <div className="updates-panel">
@@ -53,8 +53,8 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
         {items.length === 0 && <div className="updates-empty">No updates found. Run a local install scan, then check again after a catalog sync.</div>}
         {items.map((item) => (
           <label className="updates-row" key={item.key}>
-            <input type="checkbox" checked={selected.has(item.key)} onChange={() => toggle(item.key)} />
-            <span className="update-name">{item.name}<small>{item.localId}</small></span>
+            <input type="checkbox" checked={selected.has(item.key)} disabled={item.remote} onChange={() => toggle(item.key)} />
+            <span className="update-name">{item.name}<small>{item.localId}{item.remote ? ' · remote install' : ''}</small></span>
             <span className="mono old">{item.installedVersion}</span>
             <span className="mono new">{item.catalogVersion}</span>
             <span className="update-time">{relative(item.catalogUpdatedAt)}</span>

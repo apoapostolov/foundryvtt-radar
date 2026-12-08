@@ -85,6 +85,7 @@ export function openDb() {
       version TEXT,
       folder TEXT NOT NULL,
       package_key TEXT,
+      source TEXT NOT NULL DEFAULT 'folder',
       scanned_at TEXT NOT NULL
     );
 
@@ -144,6 +145,10 @@ export function openDb() {
   const stateColumns = db.prepare('PRAGMA table_info(user_state)').all();
   if (!stateColumns.some((column) => column.name === 'favorite')) {
     db.exec('ALTER TABLE user_state ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
+  }
+  const moduleColumns = db.prepare('PRAGMA table_info(local_modules)').all();
+  if (!moduleColumns.some((column) => column.name === 'source')) {
+    db.exec("ALTER TABLE local_modules ADD COLUMN source TEXT NOT NULL DEFAULT 'folder'");
   }
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
@@ -466,13 +471,13 @@ export function getLocalModules() {
 export function saveLocalModule(row) {
   getDb()
     .prepare(`
-      INSERT INTO local_modules (id, title, version, folder, package_key, scanned_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO local_modules (id, title, version, folder, package_key, source, scanned_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title, version = excluded.version, folder = excluded.folder,
-        package_key = excluded.package_key, scanned_at = excluded.scanned_at
+        package_key = excluded.package_key, source = excluded.source, scanned_at = excluded.scanned_at
     `)
-    .run(row.id, row.title, row.version, row.folder, row.packageKey, row.scannedAt);
+    .run(row.id, row.title, row.version, row.folder, row.packageKey, row.source || 'folder', row.scannedAt);
 }
 
 export function recordUpdate(row) {

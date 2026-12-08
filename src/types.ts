@@ -102,6 +102,7 @@ export interface UpdateItem {
   catalogVersion: string;
   catalogUpdatedAt: string;
   sourceUrl: string | null;
+  remote: boolean;
 }
 
 export interface UpdateHistory {
