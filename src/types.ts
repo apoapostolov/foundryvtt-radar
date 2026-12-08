@@ -181,6 +181,8 @@ export interface LlmProvider {
   preset: string;
   baseUrl: string;
   model: string;
+  authMode: 'api_key' | 'oauth' | 'env' | 'none';
+  sessionId: string;
   hasKey: boolean;
   enabled: boolean;
   isDefault: boolean;
@@ -192,7 +194,9 @@ export interface LlmPreset {
   label: string;
   baseUrl: string;
   model: string;
+  authMode: 'api_key' | 'oauth' | 'env' | 'none';
   keyRequired: boolean;
+  session?: boolean;
 }
 
 export interface LlmSummary {

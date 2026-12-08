@@ -176,19 +176,19 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
   busy: boolean;
   message: string | null;
 }) {
-  const empty = { preset: 'custom', name: '', baseUrl: '', model: '', apiKey: '', enabled: true, isDefault: true };
+  const empty = { preset: 'custom', name: '', baseUrl: '', model: '', apiKey: '', authMode: 'api_key', enabled: true, isDefault: true };
   const [form, setForm] = React.useState<Record<string, string | number | boolean>>(empty);
   const [editing, setEditing] = React.useState<number | undefined>();
 
   const choosePreset = (id: string) => {
     const preset = presets.find((item) => item.id === id);
-    setForm({ ...form, preset: id, baseUrl: preset?.baseUrl || '', model: preset?.model || '' });
+    setForm({ ...form, preset: id, baseUrl: preset?.baseUrl || '', model: preset?.model || '', authMode: preset?.authMode || 'api_key' });
   };
   const edit = (provider: LlmProvider) => {
     setEditing(provider.id);
     setForm({
       preset: provider.preset, name: provider.name, baseUrl: provider.baseUrl, model: provider.model,
-      apiKey: '', enabled: provider.enabled, isDefault: provider.isDefault,
+      apiKey: '', authMode: provider.authMode, enabled: provider.enabled, isDefault: provider.isDefault,
     });
   };
   const save = () => {
@@ -225,9 +225,14 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             <label>Model
               <input value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="llama3.2" />
             </label>
-            <label>API key
-              <input type="password" value={String(form.apiKey)} onChange={(event) => setForm({ ...form, apiKey: event.target.value })} placeholder={editing ? 'leave blank to keep the saved key' : 'optional for local models'} autoComplete="off" />
+            <label>{form.authMode === 'oauth' ? 'OAuth bearer token' : form.authMode === 'env' ? 'Credential source' : 'API key'}
+              {form.authMode === 'env' ? (
+                <input value={form.preset === 'opencode-go' ? 'OPENCODE_GO_API_KEY from the service environment' : 'OPENCODE_ZEN_API_KEY, then OPENCODE_GO_API_KEY, from the service environment'} readOnly />
+              ) : (
+                <input type="password" value={String(form.apiKey)} onChange={(event) => setForm({ ...form, apiKey: event.target.value })} placeholder={editing ? 'leave blank to keep the saved credential' : form.authMode === 'oauth' ? 'paste an OAuth access token' : 'optional for local models'} autoComplete="off" />
+              )}
             </label>
+            {form.preset === 'opencode-go' && <p className="muted small">OpenCode Go also receives an x-opencode-session header. Radar generates and stores that session id automatically.</p>}
             <div className="ai-flags">
               <label><input type="checkbox" checked={Boolean(form.enabled)} onChange={(event) => setForm({ ...form, enabled: event.target.checked })} /> Enabled</label>
               <label><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(event) => setForm({ ...form, isDefault: event.target.checked })} /> Use as default</label>
@@ -249,7 +254,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
               <span className="provider-mark"><Sparkles size={15} /></span>
               <span className="provider-body">
                 <strong>{provider.name} {provider.isDefault && <em>default</em>} {!provider.enabled && <em>disabled</em>}</strong>
-                <small>{provider.preset} · {provider.model}</small>
+                <small>{provider.preset} · {provider.model} · {provider.authMode}</small>
                 <small className="mono">{provider.baseUrl}{provider.hasKey ? ' · key saved' : ' · no key'}</small>
               </span>
               <button className="ghost" disabled={busy} onClick={() => onTest(provider.id)}>Test</button>

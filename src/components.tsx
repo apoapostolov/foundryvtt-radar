@@ -137,7 +137,7 @@ export function Logo() {
       <div className="logo-mark logo-with-art"><img src="/media/icon.png" alt="Foundry VTT Radar" /></div>
       <div>
         <strong>Foundry Radar</strong>
-        <small>package discovery console</small>
+        <small>package discovery</small>
       </div>
     </div>
   );

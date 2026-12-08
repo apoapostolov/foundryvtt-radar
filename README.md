@@ -29,7 +29,7 @@ The UI opens at `http://127.0.0.1:5173` and the API listens at `http://127.0.0.1
 
 **Follow Patreon creators.** With Patreon client credentials in the service environment, Radar reads posts from the creators you support and links manifests or archive zips found in those posts. Linked packages receive a Patreon badge and can be sorted by post time. See [How catalog data is collected](docs/catalog-data.md).
 
-**Use an AI model.** The **AI** button in the header opens provider setup. Add an OpenAI-compatible endpoint such as Ollama, OpenRouter or OpenAI, test it, and generate a short grounded summary for any package. When a summary exists, it becomes the description in the hover card and detail drawer.
+**Use an AI model.** The **AI** button in the header opens provider setup. Add an OpenAI-compatible endpoint such as Ollama, OpenRouter or OpenAI, an OAuth bearer-token provider, or one of the OpenCode presets. OpenCode Go and OpenCode Zen read their keys from the service environment; Go also gets the required session header. Test a provider, then generate a short grounded summary for any package. When a summary exists, it becomes the description in the hover card and detail drawer.
 
 The first real snapshot held 6,761 packages: 6,224 modules, 533 systems and 4 worlds.
 

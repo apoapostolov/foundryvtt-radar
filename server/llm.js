@@ -1,13 +1,37 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getDb, getDetail, getModuleSystems, getPackage } from './db.js';
 import { capabilityFromCatalog } from './parse.js';
 import { getPreviewFor } from './preview.js';
 
+let envCache = null;
+function envValue(name) {
+  if (process.env[name]) return process.env[name];
+  if (!envCache) {
+    const home = process.env.HERMES_HOME || path.join(process.env.LOCALAPPDATA || 'C:/Users/theap/AppData/Local', 'hermes');
+    const file = path.join(home, '.env');
+    envCache = {};
+    if (fs.existsSync(file)) {
+      for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+        const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
+        if (!match) continue;
+        const value = match[2].trim().replace(/^['"]|['"]$/g, '');
+        if (value && !value.startsWith('#')) envCache[match[1]] = value;
+      }
+    }
+  }
+  return envCache[name] || '';
+}
+
 export const PROVIDER_PRESETS = [
-  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', keyRequired: true },
-  { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', keyRequired: true },
-  { id: 'ollama', label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', keyRequired: false },
-  { id: 'custom', label: 'OpenAI-compatible', baseUrl: '', model: '', keyRequired: false },
+  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', authMode: 'api_key', keyRequired: true },
+  { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', authMode: 'api_key', keyRequired: true },
+  { id: 'oauth', label: 'OAuth bearer token', baseUrl: '', model: '', authMode: 'oauth', keyRequired: true },
+  { id: 'opencode-go', label: 'OpenCode Go', baseUrl: envValue('OPENCODE_GO_BASE_URL') || 'https://opencode.ai/zen/go/v1', model: 'deepseek-v4.1-flash', authMode: 'env', keyRequired: false, session: true },
+  { id: 'opencodezen', label: 'OpenCode Zen', baseUrl: envValue('OPENCODE_ZEN_BASE_URL') || 'https://opencode.ai/zen/v1', model: 'deepseek-v4.1-flash-free', authMode: 'env', keyRequired: false },
+  { id: 'ollama', label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', authMode: 'none', keyRequired: false },
+  { id: 'custom', label: 'OpenAI-compatible', baseUrl: '', model: '', authMode: 'api_key', keyRequired: false },
 ];
 
 const redact = (provider) => ({
@@ -16,7 +40,9 @@ const redact = (provider) => ({
   preset: provider.preset,
   baseUrl: provider.base_url ?? provider.baseUrl,
   model: provider.model,
-  hasKey: Boolean(provider.api_key ?? provider.apiKey),
+  authMode: provider.auth_mode || 'api_key',
+  sessionId: provider.session_id || '',
+  hasKey: Boolean(provider.api_key ?? provider.apiKey) || ['env', 'none'].includes(provider.auth_mode),
   enabled: Boolean(provider.enabled),
   isDefault: Boolean(provider.is_default ?? provider.isDefault),
   createdAt: provider.created_at,
@@ -31,10 +57,12 @@ function validateInput(input) {
   const baseUrl = normalizeUrl(input.baseUrl);
   const model = String(input.model || '').trim();
   const name = String(input.name || '').trim() || preset;
+  const authMode = String(input.authMode || PROVIDER_PRESETS.find((item) => item.id === preset)?.authMode || 'api_key');
   if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) throw new Error('Base URL must be an http or https endpoint');
   if (!model) throw new Error('Model is required');
   if (!name) throw new Error('Name is required');
-  return { preset, baseUrl, model, name };
+  if (!['api_key', 'oauth', 'env', 'none'].includes(authMode)) throw new Error('Unknown auth mode');
+  return { preset, baseUrl, model, name, authMode };
 }
 
 export function listProviders() {
@@ -46,20 +74,25 @@ export function saveProvider(input, id = null) {
   const db = getDb();
   const existing = id ? db.prepare('SELECT * FROM llm_providers WHERE id = ?').get(Number(id)) : null;
   if (id && !existing) throw new Error('Provider not found');
-  const apiKey = input.apiKey === undefined || input.apiKey === null
-    ? (existing?.api_key || '')
-    : String(input.apiKey).trim();
+  const apiKey = ['env', 'none'].includes(fields.authMode)
+    ? ''
+    : input.apiKey === undefined || input.apiKey === null
+      ? (existing?.api_key || '')
+      : String(input.apiKey).trim();
+  const sessionId = fields.preset === 'opencode-go'
+    ? (existing?.session_id || input.sessionId || crypto.randomUUID())
+    : '';
   const enabled = input.enabled === undefined ? true : Boolean(input.enabled);
   const isDefault = Boolean(input.isDefault) || !db.prepare('SELECT id FROM llm_providers WHERE is_default = 1').get();
   if (isDefault) db.prepare('UPDATE llm_providers SET is_default = 0').run();
   if (existing) {
-    db.prepare(`UPDATE llm_providers SET name = ?, preset = ?, base_url = ?, api_key = ?, model = ?, enabled = ?, is_default = ? WHERE id = ?`)
-      .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, Number(enabled), Number(isDefault), existing.id);
+    db.prepare(`UPDATE llm_providers SET name = ?, preset = ?, base_url = ?, api_key = ?, model = ?, auth_mode = ?, session_id = ?, enabled = ?, is_default = ? WHERE id = ?`)
+      .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, fields.authMode, sessionId, Number(enabled), Number(isDefault), existing.id);
     return redact(db.prepare('SELECT * FROM llm_providers WHERE id = ?').get(existing.id));
   }
-  const result = db.prepare(`INSERT INTO llm_providers (name, preset, base_url, api_key, model, enabled, is_default, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, Number(enabled), Number(isDefault), new Date().toISOString());
+  const result = db.prepare(`INSERT INTO llm_providers (name, preset, base_url, api_key, model, auth_mode, session_id, enabled, is_default, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, fields.authMode, sessionId, Number(enabled), Number(isDefault), new Date().toISOString());
   return redact(db.prepare('SELECT * FROM llm_providers WHERE id = ?').get(Number(result.lastInsertRowid)));
 }
 
@@ -86,8 +119,19 @@ function activeProvider(id = null) {
 }
 
 async function chat(provider, messages, maxTokens) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (provider.api_key) headers.Authorization = `Bearer ${provider.api_key}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'FoundryRadar/0.1',
+  };
+  let apiKey = provider.api_key || '';
+  if (provider.auth_mode === 'env') {
+    apiKey = provider.preset === 'opencode-go'
+      ? envValue('OPENCODE_GO_API_KEY')
+      : envValue('OPENCODE_ZEN_API_KEY') || envValue('OPENCODE_GO_API_KEY');
+    if (!apiKey) throw new Error(`Set ${provider.preset === 'opencode-go' ? 'OPENCODE_GO_API_KEY' : 'OPENCODE_ZEN_API_KEY'} for the local service`);
+  }
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  if (provider.preset === 'opencode-go') headers['x-opencode-session'] = provider.session_id || crypto.randomUUID();
   const response = await fetch(`${normalizeUrl(provider.base_url)}/chat/completions`, {
     method: 'POST',
     headers,
@@ -100,7 +144,7 @@ async function chat(provider, messages, maxTokens) {
   }
   const payload = await response.json();
   const message = payload?.choices?.[0]?.message || {};
-  const content = message.content || message.reasoning;
+  const content = message.content || message.reasoning || message.reasoning_content;
   if (typeof content !== 'string' || !content.trim()) throw new Error('Provider returned no text');
   return content.trim();
 }

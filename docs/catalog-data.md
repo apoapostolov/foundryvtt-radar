@@ -26,7 +26,9 @@ With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment,
 
 ## AI summaries
 
-The **AI** header button opens the provider list. A provider needs a name, an OpenAI-compatible base URL and a model. An API key is optional for local endpoints such as Ollama and is stored in `.data/radar.sqlite`; the API never returns it. Each provider can be tested with a one-word request before use.
+The **AI** header button opens the provider list. A provider needs a name, an OpenAI-compatible base URL and a model. Four credential modes are available: an API key stored locally, an OAuth bearer token stored locally, an environment-backed key, and no key for local models. Stored credentials stay in `.data/radar.sqlite` and are never returned by the API.
+
+The OpenCode Go preset reads `OPENCODE_GO_API_KEY` and `OPENCODE_GO_BASE_URL` from the service environment or `HERMES_HOME/.env`, and sends an `x-opencode-session` header generated when the provider is saved. OpenCode Zen reads `OPENCODE_ZEN_API_KEY`, falling back to `OPENCODE_GO_API_KEY`. Free Zen models can return HTTP 429 when their allowance is exhausted, which is a provider limit rather than a Radar error. Each provider can be tested with a one-word request before use.
 
 Generating a summary sends only the facts already stored for that package: catalog fields, description, capability data, declared systems, source description and a linked Patreon post title. The model writes a short grounded description, which Radar caches by a hash of those facts. When a cached summary exists it replaces the raw source description in the hover card and detail drawer. Refreshing asks the model again.
 

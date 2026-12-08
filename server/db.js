@@ -203,6 +203,13 @@ export function openDb() {
   if (!moduleColumns.some((column) => column.name === 'source')) {
     db.exec("ALTER TABLE local_modules ADD COLUMN source TEXT NOT NULL DEFAULT 'folder'");
   }
+  const llmColumns = db.prepare('PRAGMA table_info(llm_providers)').all();
+  if (!llmColumns.some((column) => column.name === 'auth_mode')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN auth_mode TEXT NOT NULL DEFAULT 'api_key'");
+  }
+  if (!llmColumns.some((column) => column.name === 'session_id')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN session_id TEXT NOT NULL DEFAULT ''");
+  }
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));
