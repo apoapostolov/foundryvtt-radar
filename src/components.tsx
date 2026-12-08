@@ -26,6 +26,7 @@ export function relative(iso: string | null): string {
 }
 
 const uniqueLabels = (values: string[] | undefined) => [...new Set((values || []).map((value) => value.trim()).filter(Boolean))];
+const displayName = (pkg: Package) => String(pkg.name || '').replace(/[\u200b\u200c\u200d\ufeff]/g, '').trim() || pkg.slug || pkg.key;
 const genericMedia = (media: { url: string; caption: string }) => /opengraph\.githubassets\.com|github\.githubassets\.com|patreon\.com\/ig\/card-teaser|creator-hero-placeholder/i.test(media.url) || media.caption.toLowerCase() === 'cover image';
 const plainSummary = (value: string) => value.replace(/\*\*/g, '').trim();
 const summaryParts = (value: string) => {
@@ -102,7 +103,7 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
       style={{ '--hue': hue } as React.CSSProperties}
       role={onZoom ? 'button' : undefined}
       tabIndex={onZoom ? 0 : undefined}
-      aria-label={onZoom ? `Zoom ${pkg.name} image` : undefined}
+      aria-label={onZoom ? `Zoom ${displayName(pkg)} image` : undefined}
       onClickCapture={onZoom ? (event) => {
         event.stopPropagation();
         onZoom(loaded && !failed ? `/api/thumbnail/${encodeURIComponent(pkg.key)}` : null);
@@ -116,7 +117,7 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
       } : undefined}
     >
       <div className="thumb-fallback">
-        <span>{pkg.name.slice(0, 1).toUpperCase()}</span>
+        <span>{displayName(pkg).slice(0, 1).toUpperCase()}</span>
         <Icon size={size === 'row' ? 13 : 22} strokeWidth={1.3} />
       </div>
       {!failed && (
@@ -437,7 +438,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           <Star size={17} fill={pkg.watch ? 'currentColor' : 'none'} />
         </button>
       </div>
-      <h3>{pkg.name}</h3>
+      <h3 title={displayName(pkg)}>{displayName(pkg)}</h3>
       <div className="card-author"><User size={13} /> {pkg.author || 'unknown author'}</div>
       <div className="card-tags">
         {pkg.generation && <span className="mini-tag">v{pkg.generation}</span>}
@@ -520,7 +521,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                 onClick={() => { setHover(null); onOpen(pkg); }}
                 onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setHover(null); onOpen(pkg); } }}
               >
-                <td className="name-cell" onMouseEnter={(event) => show(pkg, event)} onMouseLeave={hide}><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong>{pkg.name}</strong>
+                <td className="name-cell" onMouseEnter={(event) => show(pkg, event)} onMouseLeave={hide}><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong title={displayName(pkg)}>{displayName(pkg)}</strong>
                   {pkg.isNew && <span className="badge new">NEW</span>}
                   {pkg.isChanged && <span className="badge changed">UPDATED</span>}
                   {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
@@ -643,14 +644,14 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${pkg.name} details`} onClick={(e) => e.stopPropagation()}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${displayName(pkg)} details`} onClick={(e) => e.stopPropagation()}>
         <header>
           <div className="drawer-top-row">
             <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
             <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
           </div>
           <div className="drawer-title-row">
-            <h2>{pkg.name}</h2>
+            <h2 title={displayName(pkg)}>{displayName(pkg)}</h2>
             <button
               className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
               disabled={premium && !pkg.installed}
@@ -683,9 +684,9 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
               <button
                 className="drawer-hero-fallback"
                 onClick={() => setZoom({ url: null, source: preview?.sourceUrl || pkg.source_url || `https://foundryvtt.com/packages/${pkg.slug}`, caption: pkg.name, hue: heroHue })}
-                aria-label={`Zoom generated cover for ${pkg.name}`}
+                aria-label={`Zoom generated cover for ${displayName(pkg)}`}
               >
-                <span>{pkg.name.slice(0, 1).toUpperCase()}</span>
+                <span>{displayName(pkg).slice(0, 1).toUpperCase()}</span>
               </button>
             )}
             <span>{preview?.sourceName || 'Catalog'} · {heroCaption}</span>
