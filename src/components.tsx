@@ -25,7 +25,7 @@ export function relative(iso: string | null): string {
   return `${Math.floor(days / 365)}y ago`;
 }
 
-const plainSummary = (value: string) => value.replace(/\*\*/g, '').replace(/^[-*]\s+/gm, '').trim();
+const plainSummary = (value: string) => value.replace(/\*\*/g, '').trim();
 
 const TYPE_LABEL: Record<string, string> = { module: 'Module', system: 'System', world: 'World' };
 const TYPE_ICON = { module: Box, system: Layers, world: Globe2 };
@@ -105,7 +105,7 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
       </div>
       {loading && !preview && <p className="muted">Reading source page…</p>}
       {hero && <div className="hover-hero"><img src={hero.url} alt={hero.caption} loading="lazy" /></div>}
-      {summary && <div className="hover-ai"><strong>Description · AI</strong><p>{plainSummary(summary.summary).split(/\n+/)[0]}</p></div>}
+      {summary && <div className="hover-ai"><strong>Description · AI</strong><p>{plainSummary(summary.summary).split(/\n+/).slice(0, 3).join('\n')}</p></div>}
       {!!detail?.capability && (
         <div className="hover-facts">
           <span>Foundry {detail.capability.core.minimum || '?'}{detail.capability.core.maximum ? ` - ${detail.capability.core.maximum}` : '+'}</span>

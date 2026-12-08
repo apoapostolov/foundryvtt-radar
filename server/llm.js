@@ -408,24 +408,41 @@ function evidenceFor(key) {
   const capability = detail.capability || (detail.description ? capabilityFromCatalog({ ...detail, labels: pkg.labels }) : null);
   const systems = getModuleSystems(key).map((row) => row.system_id);
   const post = getDb().prepare('SELECT title, published_at, url FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(key) || null;
+  const capabilityFacts = [];
+  if (systems.length) capabilityFacts.push(`Declares support for: ${systems.join(', ')}`);
+  if (capability?.core?.minimum) capabilityFacts.push(`Foundry ${capability.core.minimum}${capability.core.verified ? `, verified on ${capability.core.verified}` : ''}`);
+  if (capability?.requires?.length) capabilityFacts.push(`Requires: ${capability.requires.map((entry) => entry.id || entry.type || 'dependency').join(', ')}`);
+  if (capability?.protection && capability.protection !== 'free') capabilityFacts.push(`Access: ${capability.protection}`);
+  if (pkg.installed) capabilityFacts.push('Installed in this Foundry catalog');
+
   return {
     name: pkg.name,
     type: pkg.type,
     author: pkg.author,
     version: pkg.version,
     generation: pkg.generation,
-    catalogLabels: Array.isArray(pkg.labels) ? pkg.labels : JSON.parse(pkg.labels || '[]'),
     sourceUrl: pkg.source_url,
-    description: detail.description || pkg.description || null,
+    catalogDescription: detail.description || pkg.description || null,
     sourceDescription: null,
-    capability,
-    systems,
+    capabilityFacts,
     patreonPost: post ? { title: post.title, publishedAt: post.published_at, url: post.url } : null,
-    installed: Boolean(pkg.installed),
   };
 }
 
-const SYSTEM_PROMPT = `You summarize Foundry VTT packages for a local discovery console. Use only the supplied facts. Write four short sentences or bullets: what the package does, who would use it, what it needs to run, and what is uncertain. Never invent features, compatibility, or versions. If a fact is absent, say the catalog does not state it. Keep the answer under 140 words and use plain language.`;
+const PROMPT_VERSION = 2;
+const SYSTEM_PROMPT = `You write a concise product brief for a Foundry VTT package in plain language.
+Output exactly this shape:
+Line 1: one sentence under 180 characters saying what the package does and who it helps.
+Lines 2-5: three to five short bullets. Start each bullet with GM:, Player:, Power user:, or Setup:.
+Write about what a person can actually do with the package. Favor concrete capabilities for game masters, players and power users. Do not recite version numbers, dependencies, catalog labels or technical detail unless they change what someone can do. Use only the supplied facts. Never invent a feature. Omit anything unknown. No headings, no Markdown bold, no closing paragraph.`;
+
+function formatSummary(text) {
+  const lines = String(text || '').replace(/\*\*/g, '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) throw new Error('Provider returned no usable summary');
+  const headline = lines[0].replace(/^[-•]\s*/, '');
+  const bullets = lines.slice(1).map((line) => line.replace(/^[-•]\s*/, '')).slice(0, 5);
+  return [headline, ...bullets].join('\n');
+}
 
 export async function listModels(providerId, force = false) {
   const provider = providerById(providerId);
@@ -474,7 +491,7 @@ export async function summarize(key, options = {}) {
   const evidence = evidenceFor(key);
   const preview = await getPreviewFor(key).catch(() => null);
   if (preview?.description) evidence.sourceDescription = preview.description;
-  const sourceHash = crypto.createHash('sha256').update(JSON.stringify(evidence)).digest('hex');
+  const sourceHash = crypto.createHash('sha256').update(JSON.stringify({ promptVersion: PROMPT_VERSION, evidence })).digest('hex');
   const db = getDb();
   const cached = db.prepare('SELECT * FROM llm_summaries WHERE package_key = ? AND provider_id = ?').get(key, provider.id);
   if (!options.force && cached?.source_hash === sourceHash && cached?.summary) {
@@ -483,7 +500,7 @@ export async function summarize(key, options = {}) {
   const summary = await chat(provider, [
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: JSON.stringify(evidence) },
-  ], 500).then((text) => text.replace(/\r/g, '').slice(0, 1800));
+  ], 500).then((text) => formatSummary(text).slice(0, 1800));
   const generatedAt = new Date().toISOString();
   db.prepare(`INSERT INTO llm_summaries (package_key, provider_id, model, source_hash, summary, generated_at)
     VALUES (?, ?, ?, ?, ?, ?)

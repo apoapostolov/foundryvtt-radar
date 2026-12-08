@@ -468,7 +468,7 @@ td.fresh { color: var(--signal); }
 .hover-media a { height: 92px; }
 .hover-ai { padding: 8px 10px; margin: 10px 0; border-radius: 7px; border: 1px solid rgba(179, 156, 255, 0.24); background: rgba(179, 156, 255, 0.06); }
 .hover-ai strong { color: var(--violet); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; }
-.hover-ai p { margin: 4px 0 0; color: var(--text); font-size: 11px; max-height: 66px; }
+.hover-ai p { margin: 4px 0 0; color: var(--text); font-size: 11px; line-height: 1.5; white-space: pre-line; max-height: 84px; overflow: hidden; }
 
 .ai-panel, .about-panel { display: flex; flex-direction: column; gap: 14px; }
 .ai-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 18px; }
