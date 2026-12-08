@@ -144,6 +144,7 @@ export interface Preview {
   facts: string[];
   fetchedAt?: string;
   cached?: boolean;
+  previewVersion?: number;
 }
 
 export interface UpdateItem {

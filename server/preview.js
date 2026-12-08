@@ -96,7 +96,8 @@ async function fetchText(url, accept = 'text/html,application/xhtml+xml') {
 
 export async function getPreviewFor(key) {
   const cached = getPreview(key);
-  if (cached && Date.now() - Date.parse(cached.fetchedAt) < 24 * 3600000) {
+  if (cached && cached.previewVersion === 2 && Array.isArray(cached.media)
+    && Date.now() - Date.parse(cached.fetchedAt) < 24 * 3600000) {
     return { ...cached, cached: true };
   }
 
@@ -114,6 +115,7 @@ export async function getPreviewFor(key) {
     imageUrl: null,
     media: [],
     facts: [],
+    previewVersion: 2,
   };
 
   let catalogHtml = '';
@@ -153,6 +155,10 @@ export async function getPreviewFor(key) {
   }
 
   result.media = [...new Map(result.media.map((item) => [item.url, item])).values()].slice(0, 6);
+  if (!result.media.length) {
+    const thumb = getDb().prepare(`SELECT url FROM image_cache WHERE package_key = ? AND status = 'ok' AND url IS NOT NULL`).get(key);
+    if (thumb) result.media.push({ url: `/api/thumbnail/${encodeURIComponent(key)}`, type: 'image', caption: 'catalog cover' });
+  }
   if (pkg.author) result.facts.push(`Author: ${pkg.author}`);
   if (pkg.version) result.facts.push(`Version: ${pkg.version}`);
   if (pkg.generation) result.facts.push(`Foundry v${pkg.generation}`);
