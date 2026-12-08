@@ -135,7 +135,8 @@ a { color: var(--blue); text-decoration: none; }
 .top-actions button:hover, .empty button:hover { color: var(--text); border-color: var(--signal); }
 .primary { background: var(--signal-soft); color: var(--signal); border-color: rgba(126, 231, 135, 0.35); }
 .primary:hover { color: var(--signal); background: rgba(126, 231, 135, 0.18); }
-.spin { animation: rotate 1.1s linear infinite; }
+.spin { animation: rotate 1.1s linear infinite; transform-box: fill-box; transform-origin: center; }
+.ops-current-icon svg, .ops-index svg, .toast-glyph svg { display: block; margin: auto; }
 
 .content { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 28px 32px 70px; scrollbar-width: none; }
 .content::-webkit-scrollbar { width: 0; height: 0; }
