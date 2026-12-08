@@ -249,8 +249,8 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
     setLogin({ flow: 'device', code: '', verificationUrl: '', status: 'Starting…' });
     try {
       const result = await api.startOAuth(id);
-      setLogin({ flow: result.flow, code: result.code, verificationUrl: result.verificationUrl, status: result.flow === 'pkce' ? 'Waiting for approval…' : 'Waiting for approval…' });
-      setCopied(false);
+      setLogin({ flow: result.flow, code: result.code, verificationUrl: result.verificationUrl, status: 'Waiting for approval…' });
+      navigator.clipboard.writeText(result.code).then(() => setCopied(true)).catch(() => setCopied(false));
       window.open(result.verificationUrl, '_blank', 'noopener,noreferrer');
       if (result.flow === 'device') schedulePoll(id, result.interval || 5);
     } catch (error) { setLogin({ flow: 'device', code: '', verificationUrl: '', status: (error as Error).message }); } finally { setLoginBusy(false); }
