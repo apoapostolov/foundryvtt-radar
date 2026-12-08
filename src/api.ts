@@ -1,6 +1,6 @@
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preset, Preview, Stats,
-  UpdateHistory, UpdateItem, UpdateResult,
+  CachedSummary, Detail, FeedEvent, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package,
+  PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -66,5 +66,15 @@ export const api = {
   }),
   settings: (patch: Record<string, string | number>) => request<Record<string, string | number>>('/api/settings', {
     method: 'PUT', body: JSON.stringify(patch),
+  }),
+  llmProviders: () => request<{ items: LlmProvider[]; presets: LlmPreset[] }>('/api/llm/providers'),
+  saveLlmProvider: (input: Record<string, string | number | boolean>, id?: number) => request<LlmProvider>(id
+    ? `/api/llm/providers/${id}`
+    : '/api/llm/providers', { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) }),
+  deleteLlmProvider: (id: number) => request<{ ok: boolean }>(`/api/llm/providers/${id}`, { method: 'DELETE' }),
+  testLlmProvider: (id: number) => request<{ ok: boolean; reply: string; provider: LlmProvider }>(`/api/llm/providers/${id}/test`, { method: 'POST' }),
+  llmSummary: (key: string) => request<{ summary: CachedSummary | null }>(`/api/llm/summary?key=${encodeURIComponent(key)}`),
+  summarize: (key: string, force = false) => request<LlmSummary>('/api/llm/summarize', {
+    method: 'POST', body: JSON.stringify({ key, force }),
   }),
 };

@@ -31,6 +31,7 @@ import { fetchManifest } from './manifest.js';
 import { installPackage } from './installer.js';
 import { uninstallPackage } from './uninstall.js';
 import * as patreon from './patreon.js';
+import * as llm from './llm.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
 const DIST = path.join(ROOT, 'dist');
@@ -189,6 +190,44 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/patreon/disconnect' && method === 'POST') {
     return sendJson(res, 200, patreon.disconnect());
+  }
+
+  if (pathname === '/api/llm/providers' && method === 'GET') {
+    return sendJson(res, 200, { items: llm.listProviders(), presets: llm.PROVIDER_PRESETS });
+  }
+
+  if (pathname === '/api/llm/providers' && method === 'POST') {
+    try { return sendJson(res, 201, llm.saveProvider(await readBody(req))); }
+    catch (error) { return sendJson(res, 400, { error: error.message }); }
+  }
+
+  if (pathname.startsWith('/api/llm/providers/')) {
+    const id = pathname.split('/')[4];
+    if (pathname.endsWith('/test') && method === 'POST') {
+      try { return sendJson(res, 200, await llm.testProvider(id)); }
+      catch (error) { return sendJson(res, 502, { error: error.message }); }
+    }
+    if (method === 'PUT') {
+      try { return sendJson(res, 200, llm.saveProvider(await readBody(req), id)); }
+      catch (error) { return sendJson(res, 400, { error: error.message }); }
+    }
+    if (method === 'DELETE') {
+      try { return sendJson(res, 200, llm.deleteProvider(id)); }
+      catch (error) { return sendJson(res, 400, { error: error.message }); }
+    }
+  }
+
+  if (pathname === '/api/llm/summary' && method === 'GET') {
+    const key = searchParams.get('key');
+    if (!key) return sendJson(res, 400, { error: 'key is required' });
+    return sendJson(res, 200, { summary: llm.summaryFor(key) });
+  }
+
+  if (pathname === '/api/llm/summarize' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.key) return sendJson(res, 400, { error: 'key is required' });
+    try { return sendJson(res, 200, await llm.summarize(body.key, { force: Boolean(body.force), providerId: body.providerId })); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/health' && method === 'GET') {

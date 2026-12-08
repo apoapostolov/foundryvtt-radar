@@ -4,9 +4,11 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box, Images, Users,
+  LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info,
 } from 'lucide-react';
-import type { Detail, FeedEvent, GalleryItem, LocalSystem, Package, Preset, Preview, Stats } from './types';
+import type {
+  CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, Preset, Preview, Stats,
+} from './types';
 
 export function relative(iso: string | null): string {
   if (!iso) return 'unknown';
@@ -68,16 +70,26 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
   onEnter: () => void;
 }) {
   const [preview, setPreview] = React.useState<Preview | null>(null);
+  const [summary, setSummary] = React.useState<CachedSummary | null>(null);
+  const [detail, setDetail] = React.useState<Detail | null>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     setLoading(true);
     setPreview(null);
-    api.preview(pkg.key)
-      .then(setPreview)
-      .catch(() => setPreview(null))
-      .finally(() => setLoading(false));
+    setSummary(null);
+    setDetail(null);
+    Promise.all([
+      api.preview(pkg.key).catch(() => null),
+      api.llmSummary(pkg.key).then((result) => result.summary).catch(() => null),
+      api.detail(pkg.key).catch(() => null),
+    ]).then(([nextPreview, nextSummary, nextDetail]) => {
+      setPreview(nextPreview);
+      setSummary(nextSummary);
+      setDetail(nextDetail);
+    }).finally(() => setLoading(false));
   }, [pkg.key]);
+  const hero = preview?.media?.find((media) => media.type === 'image') || (preview?.imageUrl ? { url: preview.imageUrl, caption: 'Cover image', type: 'image' as const } : null);
 
   return createPortal(
     <div className="hover-card" style={position} onMouseEnter={onEnter} onMouseLeave={onClose}>
@@ -90,7 +102,16 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
         </div>
       </div>
       {loading && !preview && <p className="muted">Reading source page…</p>}
-      {preview?.description && <p>{preview.description}</p>}
+      {hero && <div className="hover-hero"><img src={hero.url} alt={hero.caption} loading="lazy" /></div>}
+      {summary && <div className="hover-ai"><strong>Description · AI</strong><p>{summary.summary.split(/\n+/)[0]}</p></div>}
+      {!!detail?.capability && (
+        <div className="hover-facts">
+          <span>Foundry {detail.capability.core.minimum || '?'}{detail.capability.core.maximum ? ` - ${detail.capability.core.maximum}` : '+'}</span>
+          {detail.capability.core.verified && <span>verified {detail.capability.core.verified}</span>}
+          {detail.capability.systems.slice(0, 2).map((system) => <span key={system.id}>{system.id}</span>)}
+        </div>
+      )}
+      {!summary && preview?.description && <p>{preview.description}</p>}
       {!!preview?.media?.length && (
         <div className="hover-media">
           {preview.media.map((media) => (
@@ -120,20 +141,29 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'ai' | 'about';
 
-const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
-  { id: 'radar', label: 'All packages', icon: Radio },
-  { id: 'new', label: 'New arrivals', icon: Sparkles },
-  { id: 'updated', label: 'Recently updated', icon: Clock },
-  { id: 'watchlist', label: 'Watchlist', icon: Star },
-  { id: 'favorites', label: 'Installed systems', icon: Bookmark },
-  { id: 'updates', label: 'Updates available', icon: RefreshCw },
-  { id: 'local', label: 'Local installation', icon: Layers },
-  { id: 'gallery', label: 'Product media', icon: Images },
-  { id: 'patreon', label: 'Patreon posts', icon: Users },
-  { id: 'activity', label: 'Activity feed', icon: Activity },
-  { id: 'hidden', label: 'Muted', icon: EyeOff },
+const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
+  { label: 'Discover', items: [
+    { id: 'radar', label: 'All packages', icon: Radio },
+    { id: 'new', label: 'New arrivals', icon: Sparkles },
+    { id: 'updated', label: 'Recently updated', icon: Clock },
+    { id: 'activity', label: 'Activity feed', icon: Activity },
+  ] },
+  { label: 'Your Foundry', items: [
+    { id: 'watchlist', label: 'Watchlist', icon: Star },
+    { id: 'favorites', label: 'Installed systems', icon: Bookmark },
+    { id: 'updates', label: 'Updates available', icon: RefreshCw },
+    { id: 'local', label: 'Local installation', icon: Layers },
+  ] },
+  { label: 'Sources', items: [
+    { id: 'patreon', label: 'Patreon posts', icon: Users },
+    { id: 'gallery', label: 'Product media', icon: Images },
+    { id: 'hidden', label: 'Muted', icon: EyeOff },
+  ] },
+  { label: 'Learn', items: [
+    { id: 'about', label: 'About Radar', icon: Info },
+  ] },
 ];
 
 export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount, onSelectSystem }: {
@@ -146,6 +176,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
   patreonCount: number;
   onSelectSystem: (id: string) => void;
 }) {
+  const [showSystems, setShowSystems] = React.useState(false);
   const counts: Partial<Record<ViewId, number>> = {
     new: stats?.newWeek,
     updated: stats?.changedWeek,
@@ -161,20 +192,26 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
   return (
     <aside className="sidebar">
       <Logo />
-      <div className="nav-label">Workspace</div>
       <nav>
-        {NAV.map(({ id, label, icon: Icon }) => (
-          <button key={id} className={`nav-item ${view === id ? 'active' : ''}`} onClick={() => setView(id)}>
-            <Icon size={17} strokeWidth={1.8} />
-            <span>{label}</span>
-            {counts[id] !== undefined && <em>{counts[id] ?? 0}</em>}
-          </button>
+        {NAV_GROUPS.map((group) => (
+          <div className="nav-group" key={group.label}>
+            <div className="nav-label">{group.label}</div>
+            {group.items.map(({ id, label, icon: Icon }) => (
+              <button key={id} className={`nav-item ${view === id ? 'active' : ''}`} onClick={() => setView(id)} title={label}>
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{label}</span>
+                {counts[id] !== undefined && <em>{counts[id] ?? 0}</em>}
+              </button>
+            ))}
+          </div>
         ))}
       </nav>
       {!!localSystems.length && (
         <div className="sidebar-systems">
-          <div className="nav-label">Your systems</div>
-          {localSystems.filter((system) => system.favorite).map((system) => (
+          <button className="systems-toggle" onClick={() => setShowSystems((current) => !current)} aria-expanded={showSystems}>
+            <span>Your systems</span><em>{localSystems.filter((system) => system.favorite).length}</em>
+          </button>
+          {showSystems && localSystems.filter((system) => system.favorite).map((system) => (
             <button key={system.id} className="system-shortcut" onClick={() => onSelectSystem(system.id)} title={system.title || system.id}>
               <span className="system-dot" />
               <span>{system.title || system.id}</span>
@@ -345,8 +382,8 @@ export function PackageTable({ items, onOpen, onWatch }: {
     last.current = { x: event.clientX, y: event.clientY };
     setHover({
       pkg,
-      left: Math.max(12, Math.min(event.clientX + 16, window.innerWidth - 420)),
-      top: Math.max(12, Math.min(event.clientY + 16, window.innerHeight - 450)),
+      left: Math.max(12, Math.min(event.clientX + 16, window.innerWidth - 480)),
+      top: Math.max(12, Math.min(event.clientY + 16, window.innerHeight - 560)),
     });
   };
   const hide = () => {
@@ -425,10 +462,13 @@ export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: 
   );
 }
 
-export function DetailDrawer({ pkg, detail, preview, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUpdate, hasUpdate, onUninstall, notice }: {
+export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUpdate, hasUpdate, onUninstall, notice }: {
   pkg: Package;
   detail: Detail | null;
   preview: Preview | null;
+  summary: LlmSummary | CachedSummary | null;
+  onSummarize: (force: boolean) => void;
+  summaryBusy: boolean;
   onClose: () => void;
   onPatch: (patch: Partial<Package>) => void;
   onLoadDetail: () => void;
@@ -473,12 +513,34 @@ export function DetailDrawer({ pkg, detail, preview, onClose, onPatch, onLoadDet
             {pkg.watch ? <span className="badge watched">WATCHED</span> : null}
           </div>
 
+          {!!preview?.media?.length && (
+            <div className="drawer-hero">
+              <img src={preview.media[0].url} alt={preview.media[0].caption || pkg.name} loading="lazy" />
+              <span>{preview.sourceName} · {preview.media[0].caption || 'source media'}</span>
+            </div>
+          )}
+
           <div className="facts">
             <div><small>Version</small><strong className="mono">{pkg.version || '-'}</strong></div>
             <div><small>Updated</small><strong>{relative(pkg.updated_at)}</strong></div>
             <div><small>First seen</small><strong>{relative(pkg.first_seen_at)}</strong></div>
             <div><small>Author</small><strong>{pkg.author || '-'}</strong></div>
           </div>
+
+          <section className="ai-summary">
+            <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
+            {summary ? (
+              <>
+                <p>{summary.summary}</p>
+                <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
+              </>
+            ) : (
+              <>
+                {(preview?.description || detail?.description) && <p>{preview?.description || detail?.description}</p>}
+                <p className="muted">Generate an AI description from the facts Radar already holds, or read the original source text below.</p>
+              </>
+            )}
+          </section>
 
           <div className="action-row">
             <button className={`action ${pkg.watch ? 'on' : ''}`} onClick={() => onPatch({ watch: pkg.watch ? 0 : 1 })}>
@@ -530,7 +592,7 @@ export function DetailDrawer({ pkg, detail, preview, onClose, onPatch, onLoadDet
             <h4>Source content</h4>
             {preview ? (
               <>
-                {preview.description && <p className="description">{preview.description}</p>}
+                {!summary && preview.description && <p className="description">{preview.description}</p>}
                 {!!preview.media?.length && (
                   <div className="drawer-media">
                     {preview.media.map((media) => (
@@ -589,7 +651,7 @@ export function DetailDrawer({ pkg, detail, preview, onClose, onPatch, onLoadDet
             <div className="section-head"><h4>Package detail</h4>{!detail && <button onClick={onLoadDetail}>Load from catalog</button>}</div>
             {detail ? (
               <>
-                {detail.description && <p className="description">{detail.description}</p>}
+                {!summary && detail.description && <p className="description">{detail.description}</p>}
                 {!!detail.categories?.length && <div className="label-row">{detail.categories.map((category) => <span className="mini-tag" key={category}>{category}</span>)}</div>}
                 {!!detail.versions?.length && (
                   <ol className="versions">
@@ -620,6 +682,8 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
     patreon: 'Connect Patreon in settings, then sync posts.',
+    ai: 'No LLM provider yet. Add one in AI setup.',
+    about: 'No information is available.',
   };
   return (
     <div className="empty">
@@ -720,8 +784,8 @@ export function SettingsPanel({ settings, onSave, onClose }: {
   );
 }
 
-export function TopBar({ onSync, syncing, onSettings, lastSync }: {
-  onSync: () => void; syncing: boolean; onSettings: () => void; lastSync: string | null;
+export function TopBar({ onSync, syncing, onSettings, onAi, lastSync }: {
+  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; lastSync: string | null;
 }) {
   return (
     <header className="topbar">
@@ -729,6 +793,7 @@ export function TopBar({ onSync, syncing, onSettings, lastSync }: {
       <div className="top-actions">
         <span className="last-sync">synced {lastSync ? relative(lastSync) : 'never'}</span>
         <button className="ghost" onClick={onSettings}><Tag size={15} /> Settings</button>
+        <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
         <button className="primary" onClick={onSync} disabled={syncing}><RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? 'Syncing' : 'Sync now'}</button>
       </div>
     </header>

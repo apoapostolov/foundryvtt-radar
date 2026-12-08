@@ -24,6 +24,12 @@ The detail panel prefers manifest data when it has been fetched: Foundry version
 
 With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Radar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time, so linked packages can be sorted by post time. Tokens stay in the local SQLite file and are never returned by the API.
 
+## AI summaries
+
+The **AI** header button opens the provider list. A provider needs a name, an OpenAI-compatible base URL and a model. An API key is optional for local endpoints such as Ollama and is stored in `.data/radar.sqlite`; the API never returns it. Each provider can be tested with a one-word request before use.
+
+Generating a summary sends only the facts already stored for that package: catalog fields, description, capability data, declared systems, source description and a linked Patreon post title. The model writes a short grounded description, which Radar caches by a hash of those facts. When a cached summary exists it replaces the raw source description in the hover card and detail drawer. Refreshing asks the model again.
+
 ## Images and media
 
 Grid view uses hero images cached on disk. Per-package media comes from the Foundry catalog article, GitHub README files and Patreon pages; it appears in the table preview and the detail panel. The Product media view is separate and shows the artwork shipped in this repository. When no image is available, a card uses a designed fallback. Catalog images are cached on first use, so browsing later snapshots does not refetch them.

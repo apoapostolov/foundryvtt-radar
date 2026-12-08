@@ -5,10 +5,10 @@ import {
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
-import { GalleryPanel, LocalPanel, PatreonPanel, UpdatesPanel } from './Panels';
+import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, UpdatesPanel } from './Panels';
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preset, Preview, Stats,
-  UpdateHistory, UpdateItem, UpdateResult,
+  CachedSummary, Detail, FeedEvent, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
+  Package, PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function buildParams(view: ViewId, state: {
@@ -43,6 +43,8 @@ const TITLES: Record<ViewId, string> = {
   local: 'Local installation',
   gallery: 'Product media',
   patreon: 'Patreon posts',
+  ai: 'AI providers',
+  about: 'About Radar',
 };
 
 const SUBTITLES: Record<ViewId, string> = {
@@ -57,6 +59,8 @@ const SUBTITLES: Record<ViewId, string> = {
   local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
   patreon: 'Posts from creators you support that carry a manifest URL or archive zip.',
+  ai: 'Connect a local or hosted model to summarize packages from the facts already in Radar.',
+  about: 'What this catalog does, how it gets its data, and where its limits are.',
 };
 
 export default function App() {
@@ -82,6 +86,12 @@ export default function App() {
   const [patreonStatus, setPatreonStatus] = useState<PatreonStatus | null>(null);
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [presets, setPresets] = useState<Preset[]>([]);
+  const [providers, setProviders] = useState<LlmProvider[]>([]);
+  const [providerPresets, setProviderPresets] = useState<LlmPreset[]>([]);
+  const [summary, setSummary] = useState<LlmSummary | CachedSummary | null>(null);
+  const [summaryBusy, setSummaryBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [localModules, setLocalModules] = useState<LocalModule[]>([]);
   const [updates, setUpdates] = useState<UpdateItem[]>([]);
   const [updateHistory, setUpdateHistory] = useState<UpdateHistory[]>([]);
@@ -126,9 +136,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, patreon, patreonFeed, savedViews] = await Promise.all([
+      const [bootstrap, feed, local, available, media, patreon, patreonFeed, savedViews, llm] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.patreonStatus(), api.patreonPosts(), api.presets(),
+        api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -141,6 +151,8 @@ export default function App() {
       setPatreonStatus(patreon);
       setPatreonPosts(patreonFeed.items);
       setPresets(savedViews.items);
+      setProviders(llm.items);
+      setProviderPresets(llm.presets);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -234,8 +246,10 @@ export default function App() {
     setNotice(null);
     setDetail(null);
     setPreview(null);
+    setSummary(null);
     try { setDetail(await api.detail(key)); } catch { setDetail({}); }
     try { setPreview(await api.preview(key)); } catch { setPreview(null); }
+    try { setSummary((await api.llmSummary(key)).summary); } catch { setSummary(null); }
   };
 
   const patchPackage = async (key: string, patch: Partial<Package>) => {
@@ -273,6 +287,34 @@ export default function App() {
     } catch (err) { setError((err as Error).message); } finally { setUpdateBusy(false); }
   };
 
+  const summarizePackage = async (force: boolean) => {
+    if (!selectedKey) return;
+    setSummaryBusy(true);
+    try {
+      const result = await api.summarize(selectedKey, force);
+      setSummary(result);
+      setError(null);
+    } catch (err) { setError((err as Error).message); } finally { setSummaryBusy(false); }
+  };
+
+  const saveProvider = async (input: Record<string, string | number | boolean>, id?: number) => {
+    setAiBusy(true);
+    setAiMessage(null);
+    try {
+      const result = await api.saveLlmProvider(input, id);
+      setAiMessage(`Saved ${result.name} (${result.model}).`);
+      await refreshMeta();
+    } catch (err) { setAiMessage((err as Error).message); } finally { setAiBusy(false); }
+  };
+
+  const testProvider = async (id: number) => {
+    setAiBusy(true);
+    try {
+      const result = await api.testLlmProvider(id);
+      setAiMessage(`OK from ${result.provider.name}: ${result.reply}`);
+    } catch (err) { setAiMessage((err as Error).message); } finally { setAiBusy(false); }
+  };
+
   const showSystemModules = (id: string) => {
     setSystem(id);
     setType('module');
@@ -292,6 +334,7 @@ export default function App() {
         <TopBar
           onSync={triggerSync} syncing={syncing}
           onSettings={() => setSettingsOpen(true)}
+          onAi={() => setView('ai')}
           lastSync={stats?.lastSync?.started_at || null}
         />
         <div className="content" ref={contentRef} tabIndex={0} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
@@ -349,6 +392,15 @@ export default function App() {
               }}
               onSelect={showSystemModules}
             />
+          ) : view === 'ai' ? (
+            <AIPanel
+              providers={providers} presets={providerPresets}
+              onSave={saveProvider} busy={aiBusy} message={aiMessage}
+              onDelete={async (id) => { try { await api.deleteLlmProvider(id); await refreshMeta(); } catch (err) { setAiMessage((err as Error).message); } }}
+              onTest={testProvider}
+            />
+          ) : view === 'about' ? (
+            <AboutPanel onOpenAi={() => setView('ai')} />
           ) : view === 'activity' ? (
             <div className="panel activity-panel">
               <div className="panel-head"><h2>Catalog activity</h2><span>New arrivals and version updates as our snapshots see them</span></div>
@@ -416,6 +468,7 @@ export default function App() {
       {selected && (
         <DetailDrawer
           pkg={selected} detail={detail} preview={preview}
+          summary={summary} onSummarize={summarizePackage} summaryBusy={summaryBusy}
           onClose={() => { setNotice(null); setSelectedKey(null); }}
           onPatch={(patch) => patchPackage(selected.key, patch)}
           onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}

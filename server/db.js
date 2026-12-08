@@ -165,6 +165,29 @@ export function openDb() {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS llm_providers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      preset TEXT NOT NULL DEFAULT 'custom',
+      base_url TEXT NOT NULL,
+      api_key TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS llm_summaries (
+      package_key TEXT NOT NULL,
+      provider_id INTEGER NOT NULL,
+      model TEXT,
+      source_hash TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      generated_at TEXT NOT NULL,
+      PRIMARY KEY (package_key, provider_id),
+      FOREIGN KEY (provider_id) REFERENCES llm_providers(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_packages_updated ON packages(updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_packages_seen ON packages(first_seen_at DESC);
     CREATE INDEX IF NOT EXISTS idx_packages_type ON packages(type);

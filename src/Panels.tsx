@@ -1,7 +1,10 @@
 import React from 'react';
-import { ArrowRight, Check, ExternalLink, Link2, RefreshCw, RotateCcw, Star, Users } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, KeyRound, Link2, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { relative } from './components';
-import type { GalleryItem, LocalSystem, PatreonPost, PatreonStatus, UpdateHistory, UpdateItem, UpdateResult } from './types';
+import type {
+  GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonPost, PatreonStatus,
+  UpdateHistory, UpdateItem, UpdateResult,
+} from './types';
 
 export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, busy, results }: {
   items: UpdateItem[];
@@ -160,6 +163,129 @@ export function GalleryPanel({ items }: { items: GalleryItem[] }) {
         ))}
       </div>
       {expanded && items.length > 4 && <button className="ghost tg-collapse" onClick={() => setExpanded(false)}>Show first four</button>}
+    </div>
+  );
+}
+
+export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, message }: {
+  providers: LlmProvider[];
+  presets: LlmPreset[];
+  onSave: (input: Record<string, string | number | boolean>, id?: number) => void;
+  onDelete: (id: number) => void;
+  onTest: (id: number) => void;
+  busy: boolean;
+  message: string | null;
+}) {
+  const empty = { preset: 'custom', name: '', baseUrl: '', model: '', apiKey: '', enabled: true, isDefault: true };
+  const [form, setForm] = React.useState<Record<string, string | number | boolean>>(empty);
+  const [editing, setEditing] = React.useState<number | undefined>();
+
+  const choosePreset = (id: string) => {
+    const preset = presets.find((item) => item.id === id);
+    setForm({ ...form, preset: id, baseUrl: preset?.baseUrl || '', model: preset?.model || '' });
+  };
+  const edit = (provider: LlmProvider) => {
+    setEditing(provider.id);
+    setForm({
+      preset: provider.preset, name: provider.name, baseUrl: provider.baseUrl, model: provider.model,
+      apiKey: '', enabled: provider.enabled, isDefault: provider.isDefault,
+    });
+  };
+  const save = () => {
+    onSave(form, editing);
+    setForm(empty);
+    setEditing(undefined);
+  };
+
+  return (
+    <div className="ai-panel">
+      <div className="panel ai-head">
+        <div>
+          <h2>AI providers</h2>
+          <span>Connect an OpenAI-compatible provider, then generate a grounded summary in any package drawer.</span>
+        </div>
+        <span className="ai-count"><Sparkles size={14} /> {providers.length} provider{providers.length === 1 ? '' : 's'}</span>
+      </div>
+
+      <div className="panel ai-layout">
+        <section className="ai-form">
+          <div className="panel-head"><h2>{editing ? 'Edit provider' : 'Add a provider'}</h2><span>Saved locally in the Radar database</span></div>
+          <div className="ai-fields">
+            <label>Provider type
+              <select value={String(form.preset)} onChange={(event) => choosePreset(event.target.value)}>
+                {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+              </select>
+            </label>
+            <label>Name
+              <input value={String(form.name)} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Local Llama" />
+            </label>
+            <label>Base URL
+              <input value={String(form.baseUrl)} onChange={(event) => setForm({ ...form, baseUrl: event.target.value })} placeholder="http://127.0.0.1:11434/v1" />
+            </label>
+            <label>Model
+              <input value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="llama3.2" />
+            </label>
+            <label>API key
+              <input type="password" value={String(form.apiKey)} onChange={(event) => setForm({ ...form, apiKey: event.target.value })} placeholder={editing ? 'leave blank to keep the saved key' : 'optional for local models'} autoComplete="off" />
+            </label>
+            <div className="ai-flags">
+              <label><input type="checkbox" checked={Boolean(form.enabled)} onChange={(event) => setForm({ ...form, enabled: event.target.checked })} /> Enabled</label>
+              <label><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(event) => setForm({ ...form, isDefault: event.target.checked })} /> Use as default</label>
+            </div>
+            <div className="ai-form-actions">
+              <button className="primary" disabled={busy || !form.baseUrl || !form.model} onClick={save}><KeyRound size={14} /> {editing ? 'Save changes' : 'Add provider'}</button>
+              {editing && <button className="ghost" onClick={() => { setEditing(undefined); setForm(empty); }}>Cancel</button>}
+            </div>
+            {message && <p className={`settings-test ${message.startsWith('Saved') || message.startsWith('OK') ? 'ok' : 'bad'}`}>{message}</p>}
+          </div>
+          <p className="muted small">The key is stored in <code>.data/radar.sqlite</code> and is never returned by the API. Ollama needs no key. Any provider that serves the chat completions route works.</p>
+        </section>
+
+        <section>
+          <div className="panel-head"><h2>Configured providers</h2><span>Test before generating summaries</span></div>
+          {!providers.length && <div className="updates-empty">No providers yet. Add one on the left.</div>}
+          {providers.map((provider) => (
+            <div className="provider-row" key={provider.id}>
+              <span className="provider-mark"><Sparkles size={15} /></span>
+              <span className="provider-body">
+                <strong>{provider.name} {provider.isDefault && <em>default</em>} {!provider.enabled && <em>disabled</em>}</strong>
+                <small>{provider.preset} · {provider.model}</small>
+                <small className="mono">{provider.baseUrl}{provider.hasKey ? ' · key saved' : ' · no key'}</small>
+              </span>
+              <button className="ghost" disabled={busy} onClick={() => onTest(provider.id)}>Test</button>
+              <button className="ghost" onClick={() => edit(provider)}>Edit</button>
+              <button className="icon-btn" aria-label={`Delete ${provider.name}`} onClick={() => onDelete(provider.id)}><Trash2 size={15} /></button>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function AboutPanel({ onOpenAi }: { onOpenAi: () => void }) {
+  return (
+    <div className="about-panel">
+      <div className="about-hero"><img src="/media/hero.png" alt="Foundry VTT Radar artwork" /><div><h2>A discovery console for the Foundry catalog</h2><p>Foundry lists packages alphabetically. Radar keeps a dated copy of that catalog so you can see what appeared, what changed, and what matters to your own table.</p></div></div>
+      <div className="about-grid">
+        <section className="panel">
+          <h3>How it works</h3>
+          <p>A local service reads the public Foundry package pages, stores each observation in SQLite and serves a searchable UI from that snapshot. Browsing stays fast and works even when the catalog site is slow.</p>
+        </section>
+        <section className="panel">
+          <h3>What you can do</h3>
+          <p>Order by update time, filter by type and Foundry version, save views, watch packages, and read source media from Foundry, GitHub and Patreon. Scan your own install to see what is installed and which modules support your systems.</p>
+        </section>
+        <section className="panel">
+          <h3>What it cannot know</h3>
+          <p>The public site exposes HTML instead of a JSON API, so a layout change can break collection until the parser is updated. Protected premium packages have no public download URL and must be installed through Foundry after entitlement.</p>
+        </section>
+        <section className="panel">
+          <h3>AI summaries</h3>
+          <p>Open a package and ask for a summary. Radar sends only the facts it already collected to the provider you configure, then stores the answer beside that package. It does not browse the web for the model.</p>
+          <button className="ghost" onClick={onOpenAi}><Sparkles size={14} /> Open AI</button>
+        </section>
+      </div>
     </div>
   );
 }

@@ -175,6 +175,41 @@ export interface UpdateResult {
   error?: string;
 }
 
+export interface LlmProvider {
+  id: number;
+  name: string;
+  preset: string;
+  baseUrl: string;
+  model: string;
+  hasKey: boolean;
+  enabled: boolean;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface LlmPreset {
+  id: string;
+  label: string;
+  baseUrl: string;
+  model: string;
+  keyRequired: boolean;
+}
+
+export interface LlmSummary {
+  key: string;
+  summary: string;
+  provider: LlmProvider;
+  cached: boolean;
+  generatedAt: string;
+}
+
+export interface CachedSummary {
+  summary: string;
+  generatedAt: string;
+  model: string;
+  providerName: string;
+}
+
 export interface PackageQuery {
   type: string;
   q: string;
