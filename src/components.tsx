@@ -63,8 +63,8 @@ function hash(value: string): number {
   return result;
 }
 
-export function ImageLightbox({ imageUrl, sourceUrl, caption, onClose }: {
-  imageUrl: string; sourceUrl: string; caption: string; onClose: () => void;
+export function ImageLightbox({ imageUrl, sourceUrl, caption, hue = 220, onClose }: {
+  imageUrl: string | null; sourceUrl: string; caption: string; hue?: number; onClose: () => void;
 }) {
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
@@ -75,7 +75,12 @@ export function ImageLightbox({ imageUrl, sourceUrl, caption, onClose }: {
     <div className="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom" onClick={onClose}>
       <button className="lightbox-close icon-btn" onClick={onClose} aria-label="Close image zoom"><X size={20} /></button>
       <div className="lightbox-body" onClick={(event) => event.stopPropagation()}>
-        <img src={imageUrl} alt={caption} />
+        {imageUrl ? <img src={imageUrl} alt={caption} /> : (
+          <div className="lightbox-fallback" style={{ '--hue': hue } as React.CSSProperties}>
+            <span>{caption.slice(0, 1).toUpperCase()}</span>
+            <em>No source image · generated cover</em>
+          </div>
+        )}
         <div className="lightbox-foot">
           <span>{caption}</span>
           <a href={sourceUrl} target="_blank" rel="noreferrer">Open source page <ExternalLink size={13} /></a>
@@ -86,7 +91,7 @@ export function ImageLightbox({ imageUrl, sourceUrl, caption, onClose }: {
   );
 }
 
-export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'card' | 'row'; onZoom?: () => void }) {
+export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'card' | 'row'; onZoom?: (imageUrl: string | null) => void }) {
   const [failed, setFailed] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
   const Icon = typeIcon(pkg.type);
@@ -98,12 +103,15 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
       role={onZoom ? 'button' : undefined}
       tabIndex={onZoom ? 0 : undefined}
       aria-label={onZoom ? `Zoom ${pkg.name} image` : undefined}
-      onClickCapture={onZoom ? (event) => { event.stopPropagation(); onZoom(); } : undefined}
+      onClickCapture={onZoom ? (event) => {
+        event.stopPropagation();
+        onZoom(loaded && !failed ? `/api/thumbnail/${encodeURIComponent(pkg.key)}` : null);
+      } : undefined}
       onKeyDown={onZoom ? (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();
-          onZoom();
+          onZoom(loaded && !failed ? `/api/thumbnail/${encodeURIComponent(pkg.key)}` : null);
         }
       } : undefined}
     >
@@ -410,10 +418,10 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
   pkg: Package; onOpen: () => void; onWatch: () => void;
 }) {
   const Icon = typeIcon(pkg.type);
-  const [zoomed, setZoomed] = React.useState(false);
+  const [zoom, setZoom] = React.useState<{ url: string | null; hue: number } | null>(null);
   return (
     <article className={`pkg-card ${pkg.type} ${pkg.watch ? 'watched' : ''}`} onClick={onOpen}>
-      <Thumb pkg={pkg} onZoom={() => setZoomed(true)} />
+      <Thumb pkg={pkg} onZoom={(url) => setZoom({ url, hue: hash(pkg.slug) % 360 })} />
       <div className="card-head">
         <span className={`type-pill ${pkg.type}`}><Icon size={12} /> {TYPE_LABEL[pkg.type]}</span>
         <span className="badges">
@@ -451,11 +459,12 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
         <span>first seen {relative(pkg.first_seen_at)}</span>
         <span className="score-value">{pkg.score}</span>
       </div>
-      {zoomed && <ImageLightbox
-        imageUrl={`/api/thumbnail/${encodeURIComponent(pkg.key)}`}
+      {zoom && <ImageLightbox
+        imageUrl={zoom.url}
         sourceUrl={pkg.source_url || `https://foundryvtt.com/packages/${pkg.slug}`}
         caption={pkg.name}
-        onClose={() => setZoomed(false)}
+        hue={zoom.hue}
+        onClose={() => setZoom(null)}
       />}
     </article>
   );
