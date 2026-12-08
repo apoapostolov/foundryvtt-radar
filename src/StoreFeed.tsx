@@ -149,7 +149,6 @@ export function StoreFeedPanel({ feed, busy, sort, onSort, onSync, onLoadMore, l
           <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync feed</button>
         </div>
       </div>
-      {!!feed?.stats?.total && <div className="panel store-summary"><span><strong>{feed.stats.total}</strong> products tracked</span><span><strong>{feed.stats.priced}</strong> with prices</span></div>}
       {!items.length && <div className="panel updates-empty">No store products captured yet. Sync the feed to discover new releases.</div>}
       {mode === 'cards' ? (
         <div className="store-cards" ref={cardsRef}>

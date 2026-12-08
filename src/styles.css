@@ -678,8 +678,6 @@ td.fresh { color: var(--signal); }
 .store-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; }
 .store-head h2 { margin: 0 0 4px; font-size: 16px; }
 .store-head span { color: var(--muted); font-size: 11px; }
-.store-summary { display: flex; gap: 18px; padding: 10px 14px; color: var(--muted); font-size: 11px; }
-.store-summary strong { color: var(--text); }
 .store-list { padding: 6px 12px 12px; }
 .store-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 110px auto; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .store-row:last-child { border-bottom: 0; }
