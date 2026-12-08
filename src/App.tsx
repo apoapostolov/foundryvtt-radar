@@ -548,6 +548,7 @@ export default function App() {
                 try { setFoundryStatus(await api.foundryCapture()); setServiceMessage('Foundry Store JSON captured from the browser.'); }
                 catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
               }}
+              onFoundryData={() => { window.open('/api/foundry/data', '_blank', 'noopener,noreferrer'); }}
               onFoundryDisconnect={async () => {
                 setServiceBusy(true);
                 try { setFoundryStatus(await api.foundryDisconnect()); setServiceMessage('Foundry Store session cleared.'); }

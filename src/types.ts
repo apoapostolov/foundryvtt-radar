@@ -105,6 +105,13 @@ export interface Preset {
   created_at: string;
 }
 
+export interface FoundryStoreData {
+  connected: boolean;
+  capturedAt: string | null;
+  account: { id: string; name: string } | null;
+  responses: { url: string; status: number; body: unknown }[];
+}
+
 export interface FoundryStoreStatus {
   connected: boolean;
   loginUrl: string;

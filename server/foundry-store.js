@@ -5,10 +5,18 @@ const STORE_URL = 'https://www.foundryvtt.store/';
 const LOGIN_URL = 'https://foundryvtt.com/auth/login/?next=/_oauth/authorize/%3Fclient_id%3DH7ndnLPBKgueq7F2OPkAGlJ5qW5Pi4S1MtlFwTbJ%26scope%3Dlicenses%253Aread%2520content%253Aread%2520content%253Awrite%2520subscriptions%253Aread%2520usage%253Aread%2520badges%253Aread%2520providers%253Aread%2520openid%2520profile%2520email%26response_type%3Dcode%26redirect_uri%3Dhttps%253A%252F%252Fwww.foundryvtt.store%252Fapi%252Fauth%252Fcallback%252Ffvtt%26state%3DkLFy2640yk070_0Xs4TQVugrgJ8TjDieiwBDBnwiVu4%26approval_prompt%3Dauto%26code_challenge%3D2w9BgYSsG1v88JRK5yy1X0GsDPV7ApTRlNL7ZaMDa28%26code_challenge_method%3DS256';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function sanitizeResponses(responses) {
+  return (Array.isArray(responses) ? responses : []).filter((response) => !String(response.url || '').includes('/api/auth/session'));
+}
+
 function stored() {
   const row = getDb().prepare("SELECT value FROM settings WHERE key = 'foundryStore'").get();
   if (!row) return null;
-  try { return JSON.parse(row.value); } catch { return null; }
+  try {
+    const data = JSON.parse(row.value);
+    if (data?.responses) data.responses = sanitizeResponses(data.responses);
+    return data;
+  } catch { return null; }
 }
 
 function save(value) {
@@ -33,6 +41,12 @@ export async function openLogin() {
   if (!response.ok) throw new Error(`Could not open the Foundry login tab: HTTP ${response.status}`);
   await wait(500);
   return { opened: true };
+}
+
+export function data() {
+  const current = stored();
+  if (!current?.connected) return { connected: false, responses: [] };
+  return { connected: true, capturedAt: current.capturedAt, account: current.account || null, responses: current.responses };
 }
 
 export function disconnect() {
@@ -166,7 +180,7 @@ export async function capture() {
       capturedAt: new Date().toISOString(),
       account: result.account,
       sessionUser: result.user || null,
-      responses: [...(result.responses || []), ...network],
+      responses: sanitizeResponses([...(result.responses || []), ...network]),
     };
     save(data);
     return status();

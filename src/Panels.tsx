@@ -146,7 +146,7 @@ export function PatreonPanel({ status, posts, onConnect, onSync, onOpen }: {
   );
 }
 
-export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onFoundryLogin, onFoundryCapture, onFoundryDisconnect }: {
+export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onFoundryLogin, onFoundryCapture, onFoundryData, onFoundryDisconnect }: {
   patreon: PatreonStatus | null;
   foundry: FoundryStoreStatus | null;
   busy: boolean;
@@ -156,6 +156,7 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
   onPatreonDisconnect: () => void;
   onFoundryLogin: () => void;
   onFoundryCapture: () => void;
+  onFoundryData: () => void;
   onFoundryDisconnect: () => void;
 }) {
   return (
@@ -201,6 +202,7 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
           <div className="service-actions">
             <button className="ghost" onClick={onFoundryLogin}><ExternalLink size={14} /> Open Foundry login</button>
             <button className="primary" onClick={onFoundryCapture} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> Capture from browser</button>
+            {foundry?.connected && <button className="ghost" onClick={onFoundryData}><ExternalLink size={14} /> View captured data</button>}
             {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
           </div>
         </section>

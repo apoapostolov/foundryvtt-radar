@@ -166,6 +166,9 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/foundry/status' && method === 'GET') {
     return sendJson(res, 200, foundryStore.status());
   }
+  if (pathname === '/api/foundry/data' && method === 'GET') {
+    return sendJson(res, 200, foundryStore.data());
+  }
   if (pathname === '/api/foundry/login' && method === 'POST') {
     try { return sendJson(res, 200, await foundryStore.openLogin()); }
     catch (error) { return sendJson(res, 502, { error: error.message }); }

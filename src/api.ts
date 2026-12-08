@@ -1,5 +1,5 @@
 import type {
-  CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package,
+  CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package,
   PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -35,6 +35,7 @@ export const api = {
   savePreset: (name: string, query: string) => request<Preset>('/api/presets', { method: 'POST', body: JSON.stringify({ name, query }) }),
   deletePreset: (id: number) => request<{ ok: boolean }>(`/api/presets/${id}`, { method: 'DELETE' }),
   foundryStatus: () => request<FoundryStoreStatus>('/api/foundry/status'),
+  foundryData: () => request<FoundryStoreData>('/api/foundry/data'),
   foundryLogin: () => request<{ opened: boolean }>('/api/foundry/login', { method: 'POST' }),
   foundryCapture: () => request<FoundryStoreStatus>('/api/foundry/capture', { method: 'POST' }),
   foundryDisconnect: () => request<FoundryStoreStatus>('/api/foundry/disconnect', { method: 'POST' }),
