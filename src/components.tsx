@@ -4,7 +4,7 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info, Ban, Github, FileText, ShoppingBag,
+  LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag,
 } from 'lucide-react';
 import type {
   CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, Preset, Preview, Stats,
@@ -188,7 +188,6 @@ const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typ
   { label: 'Sources', items: [
     { id: 'services', label: 'Services', icon: Link2 },
     { id: 'patreon', label: 'Patreon posts', icon: Users },
-    { id: 'gallery', label: 'Product media', icon: Images },
     { id: 'hidden', label: 'Muted', icon: EyeOff },
     { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
