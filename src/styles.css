@@ -174,7 +174,8 @@ a { color: var(--blue); text-decoration: none; }
 .search-wrap kbd { border: 1px solid var(--line-bright); border-radius: 4px; padding: 1px 6px; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: var(--faint); }
 .filter-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 .chips { display: flex; gap: 5px; }
-.chip { border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 11px; padding: 6px 10px; border-radius: 7px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; line-height: 1; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 11px; padding: 6px 10px; border-radius: 7px; }
+.chip svg { display: block; }
 .chip:hover { color: var(--text); }
 .chip.on { background: rgba(255, 255, 255, 0.06); border-color: var(--line-bright); color: var(--text); }
 .filter-spacer { flex: 1; }
