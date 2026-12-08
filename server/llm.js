@@ -25,14 +25,56 @@ function envValue(name) {
 }
 
 export const PROVIDER_PRESETS = [
-  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', authMode: 'api_key', keyRequired: true },
-  { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', authMode: 'api_key', keyRequired: true },
-  { id: 'oauth', label: 'OAuth bearer token', baseUrl: '', model: '', authMode: 'oauth', keyRequired: true },
-  { id: 'opencode-go', label: 'OpenCode Go', baseUrl: envValue('OPENCODE_GO_BASE_URL') || 'https://opencode.ai/zen/go/v1', model: 'deepseek-v4.1-flash', authMode: 'env', keyRequired: false, session: true },
-  { id: 'opencodezen', label: 'OpenCode Zen', baseUrl: envValue('OPENCODE_ZEN_BASE_URL') || 'https://opencode.ai/zen/v1', model: 'deepseek-v4.1-flash-free', authMode: 'env', keyRequired: false },
-  { id: 'ollama', label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', authMode: 'none', keyRequired: false },
-  { id: 'custom', label: 'OpenAI-compatible', baseUrl: '', model: '', authMode: 'api_key', keyRequired: false },
+  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', authMode: 'api_key', wireApi: 'chat', tokenSource: 'manual', keyRequired: true },
+  { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', authMode: 'api_key', wireApi: 'chat', tokenSource: 'manual', keyRequired: true },
+  { id: 'oauth', label: 'OAuth bearer token', baseUrl: '', model: '', authMode: 'oauth', wireApi: 'chat', tokenSource: 'manual', keyRequired: true },
+  { id: 'codex-oauth', label: 'Codex (OAuth)', baseUrl: 'https://chatgpt.com/backend-api/codex', model: 'gpt-5.6-luna', authMode: 'oauth', wireApi: 'codex-responses', tokenSource: 'pi-codex', keyRequired: false },
+  { id: 'claude-oauth', label: 'Claude (OAuth)', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', authMode: 'oauth', wireApi: 'anthropic-messages', tokenSource: 'claude-file', keyRequired: false },
+  { id: 'grok-oauth', label: 'Grok (OAuth)', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.6', authMode: 'oauth', wireApi: 'chat', tokenSource: 'hermes-xai', keyRequired: false },
+  { id: 'opencode-go', label: 'OpenCode Go', baseUrl: envValue('OPENCODE_GO_BASE_URL') || 'https://opencode.ai/zen/go/v1', model: 'deepseek-v4.1-flash', authMode: 'env', wireApi: 'chat', tokenSource: 'env', keyRequired: false, session: true },
+  { id: 'opencodezen', label: 'OpenCode Zen', baseUrl: envValue('OPENCODE_ZEN_BASE_URL') || 'https://opencode.ai/zen/v1', model: 'deepseek-v4.1-flash-free', authMode: 'env', wireApi: 'chat', tokenSource: 'env', keyRequired: false },
+  { id: 'ollama', label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', authMode: 'none', wireApi: 'chat', tokenSource: 'none', keyRequired: false },
+  { id: 'custom', label: 'OpenAI-compatible', baseUrl: '', model: '', authMode: 'api_key', wireApi: 'chat', tokenSource: 'manual', keyRequired: false },
 ];
+
+function readJson(file) {
+  try { return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; }
+  catch { return null; }
+}
+
+function tokenFromSource(provider) {
+  const source = provider.token_source || 'manual';
+  if (source === 'manual') return provider.api_key || '';
+  if (source === 'none') return '';
+  if (source === 'env') {
+    return provider.preset === 'opencode-go'
+      ? envValue('OPENCODE_GO_API_KEY')
+      : envValue('OPENCODE_ZEN_API_KEY') || envValue('OPENCODE_GO_API_KEY');
+  }
+  if (source === 'pi-codex') {
+    return readJson(path.join(process.env.HOME || process.env.USERPROFILE || 'C:/Users/theap', '.pi/agent/auth.json'))?.['openai-codex']?.access || '';
+  }
+  if (source === 'hermes-xai') {
+    const home = process.env.HERMES_HOME || path.join(process.env.LOCALAPPDATA || 'C:/Users/theap/AppData/Local', 'hermes');
+    const auth = readJson(path.join(home, 'auth.json')) || {};
+    return auth.providers?.['xai-oauth']?.tokens?.access_token
+      || auth.credential_pool?.['xai-oauth']?.[0]?.access_token
+      || '';
+  }
+  if (source === 'claude-file') {
+    const claude = readJson(path.join(process.env.HOME || process.env.USERPROFILE || 'C:/Users/theap', '.claude/.credentials.json'));
+    return claude?.claudeAiOauth?.accessToken || provider.api_key || '';
+  }
+  return '';
+}
+
+function accountIdFromToken(token) {
+  try {
+    const payload = token.split('.')[1];
+    const claim = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))['https://api.openai.com/auth'];
+    return claim?.chatgpt_account_id || '';
+  } catch { return ''; }
+}
 
 const redact = (provider) => ({
   id: provider.id,
@@ -41,8 +83,10 @@ const redact = (provider) => ({
   baseUrl: provider.base_url ?? provider.baseUrl,
   model: provider.model,
   authMode: provider.auth_mode || 'api_key',
+  wireApi: provider.wire_api || 'chat',
+  tokenSource: provider.token_source || 'manual',
   sessionId: provider.session_id || '',
-  hasKey: Boolean(provider.api_key ?? provider.apiKey) || ['env', 'none'].includes(provider.auth_mode),
+  hasKey: Boolean(provider.api_key ?? provider.apiKey) || ['env', 'none'].includes(provider.auth_mode) || ['pi-codex', 'hermes-xai', 'claude-file'].includes(provider.token_source),
   enabled: Boolean(provider.enabled),
   isDefault: Boolean(provider.is_default ?? provider.isDefault),
   createdAt: provider.created_at,
@@ -57,12 +101,17 @@ function validateInput(input) {
   const baseUrl = normalizeUrl(input.baseUrl);
   const model = String(input.model || '').trim();
   const name = String(input.name || '').trim() || preset;
-  const authMode = String(input.authMode || PROVIDER_PRESETS.find((item) => item.id === preset)?.authMode || 'api_key');
+  const presetInfo = PROVIDER_PRESETS.find((item) => item.id === preset) || {};
+  const authMode = String(input.authMode || presetInfo.authMode || 'api_key');
+  const wireApi = String(input.wireApi || presetInfo.wireApi || 'chat');
+  const tokenSource = String(input.tokenSource || presetInfo.tokenSource || 'manual');
   if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) throw new Error('Base URL must be an http or https endpoint');
   if (!model) throw new Error('Model is required');
   if (!name) throw new Error('Name is required');
   if (!['api_key', 'oauth', 'env', 'none'].includes(authMode)) throw new Error('Unknown auth mode');
-  return { preset, baseUrl, model, name, authMode };
+  if (!['chat', 'anthropic-messages', 'codex-responses'].includes(wireApi)) throw new Error('Unknown wire API');
+  if (!['manual', 'env', 'none', 'pi-codex', 'hermes-xai', 'claude-file'].includes(tokenSource)) throw new Error('Unknown token source');
+  return { preset, baseUrl, model, name, authMode, wireApi, tokenSource };
 }
 
 export function listProviders() {
@@ -86,13 +135,13 @@ export function saveProvider(input, id = null) {
   const isDefault = Boolean(input.isDefault) || !db.prepare('SELECT id FROM llm_providers WHERE is_default = 1').get();
   if (isDefault) db.prepare('UPDATE llm_providers SET is_default = 0').run();
   if (existing) {
-    db.prepare(`UPDATE llm_providers SET name = ?, preset = ?, base_url = ?, api_key = ?, model = ?, auth_mode = ?, session_id = ?, enabled = ?, is_default = ? WHERE id = ?`)
-      .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, fields.authMode, sessionId, Number(enabled), Number(isDefault), existing.id);
+    db.prepare(`UPDATE llm_providers SET name = ?, preset = ?, base_url = ?, api_key = ?, model = ?, auth_mode = ?, session_id = ?, wire_api = ?, token_source = ?, enabled = ?, is_default = ? WHERE id = ?`)
+      .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, fields.authMode, sessionId, fields.wireApi, fields.tokenSource, Number(enabled), Number(isDefault), existing.id);
     return redact(db.prepare('SELECT * FROM llm_providers WHERE id = ?').get(existing.id));
   }
-  const result = db.prepare(`INSERT INTO llm_providers (name, preset, base_url, api_key, model, auth_mode, session_id, enabled, is_default, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, fields.authMode, sessionId, Number(enabled), Number(isDefault), new Date().toISOString());
+  const result = db.prepare(`INSERT INTO llm_providers (name, preset, base_url, api_key, model, auth_mode, session_id, wire_api, token_source, enabled, is_default, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(fields.name, fields.preset, fields.baseUrl, apiKey, fields.model, fields.authMode, sessionId, fields.wireApi, fields.tokenSource, Number(enabled), Number(isDefault), new Date().toISOString());
   return redact(db.prepare('SELECT * FROM llm_providers WHERE id = ?').get(Number(result.lastInsertRowid)));
 }
 
@@ -118,33 +167,97 @@ function activeProvider(id = null) {
   return provider;
 }
 
-async function chat(provider, messages, maxTokens) {
-  const headers = {
-    'Content-Type': 'application/json',
-    'User-Agent': 'FoundryRadar/0.1',
-  };
-  let apiKey = provider.api_key || '';
-  if (provider.auth_mode === 'env') {
-    apiKey = provider.preset === 'opencode-go'
-      ? envValue('OPENCODE_GO_API_KEY')
-      : envValue('OPENCODE_ZEN_API_KEY') || envValue('OPENCODE_GO_API_KEY');
-    if (!apiKey) throw new Error(`Set ${provider.preset === 'opencode-go' ? 'OPENCODE_GO_API_KEY' : 'OPENCODE_ZEN_API_KEY'} for the local service`);
-  }
-  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-  if (provider.preset === 'opencode-go') headers['x-opencode-session'] = provider.session_id || crypto.randomUUID();
-  const response = await fetch(`${normalizeUrl(provider.base_url)}/chat/completions`, {
+async function post(provider, path, headers, body) {
+  const response = await fetch(`${normalizeUrl(provider.base_url)}${path}`, {
     method: 'POST',
-    headers,
-    body: JSON.stringify({ model: provider.model, messages, temperature: 0.2, max_tokens: maxTokens }),
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'FoundryRadar/0.1', ...headers },
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(120000),
   });
   if (!response.ok) {
     const text = await response.text().catch(() => '');
     throw new Error(`Provider returned HTTP ${response.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
   }
+  return response;
+}
+
+async function chatWire(provider, messages, maxTokens, token) {
+  const headers = { Authorization: `Bearer ${token}` };
+  if (provider.preset === 'opencode-go') headers['x-opencode-session'] = provider.session_id || crypto.randomUUID();
+  const response = await post(provider, '/chat/completions', headers, {
+    model: provider.model, messages, temperature: 0.2, max_tokens: maxTokens,
+  });
   const payload = await response.json();
   const message = payload?.choices?.[0]?.message || {};
-  const content = message.content || message.reasoning || message.reasoning_content;
+  return message.content || message.reasoning || message.reasoning_content || '';
+}
+
+async function anthropicWire(provider, messages, maxTokens, token) {
+  const system = messages.filter((item) => item.role === 'system').map((item) => item.content).join('\n');
+  const user = messages.filter((item) => item.role !== 'system').map((item) => item.content).join('\n');
+  const body = { model: provider.model, max_tokens: maxTokens, messages: [{ role: 'user', content: user }] };
+  if (system) body.system = system;
+  const response = await post(provider, '/v1/messages', {
+    Authorization: `Bearer ${token}`,
+    'anthropic-version': '2023-06-01',
+    'anthropic-beta': 'oauth-2025-04-20',
+  }, body);
+  const payload = await response.json();
+  return (payload.content || []).filter((item) => item.type === 'text').map((item) => item.text).join('\n');
+}
+
+async function codexWire(provider, messages, maxTokens, token) {
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    originator: 'codex_cli_rs',
+    'OpenAI-Beta': 'responses=experimental',
+    'User-Agent': 'Mozilla/5.0',
+  };
+  const accountId = accountIdFromToken(token);
+  if (accountId) headers['chatgpt-account-id'] = accountId;
+  const input = messages.map((item) => ({ role: item.role, content: item.content }));
+  const response = await post(provider, '/responses', headers, {
+    model: provider.model, input, stream: true, store: false, max_output_tokens: maxTokens,
+  });
+  const text = await response.text();
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) {
+    const payload = JSON.parse(trimmed);
+    if (typeof payload.output_text === 'string') return payload.output_text;
+    return (payload.output || []).flatMap((item) => item.content || []).map((item) => item.text || '').join('');
+  }
+  let result = '';
+  for (const line of trimmed.split(/\r?\n/)) {
+    if (!line.startsWith('data:')) continue;
+    const raw = line.slice(5).trim();
+    if (!raw || raw === '[DONE]') continue;
+    try {
+      const event = JSON.parse(raw);
+      if (event.type === 'response.output_text.delta') result += event.delta || '';
+      if (event.type === 'response.completed' && !result) {
+        result = (event.response?.output || []).flatMap((item) => item.content || []).map((item) => item.text || '').join('');
+      }
+    } catch { /* skip a malformed frame */ }
+  }
+  return result;
+}
+
+async function chat(provider, messages, maxTokens) {
+  const token = tokenFromSource(provider);
+  if (!token) {
+    const hint = provider.token_source === 'pi-codex' ? 'No Codex OAuth token found in Pi auth.json'
+      : provider.token_source === 'hermes-xai' ? 'No Grok OAuth token found in Hermes auth.json'
+        : provider.token_source === 'claude-file' ? 'Set a Claude OAuth bearer token on the provider'
+          : provider.auth_mode === 'env' ? `Set ${provider.preset === 'opencode-go' ? 'OPENCODE_GO_API_KEY' : 'OPENCODE_ZEN_API_KEY'} for the local service`
+            : 'Set a credential for this provider';
+    throw new Error(hint);
+  }
+  const wire = provider.wire_api || 'chat';
+  const content = wire === 'anthropic-messages'
+    ? await anthropicWire(provider, messages, maxTokens, token)
+    : wire === 'codex-responses'
+      ? await codexWire(provider, messages, maxTokens, token)
+      : await chatWire(provider, messages, maxTokens, token);
   if (typeof content !== 'string' || !content.trim()) throw new Error('Provider returned no text');
   return content.trim();
 }

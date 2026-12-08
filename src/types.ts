@@ -183,6 +183,8 @@ export interface LlmProvider {
   baseUrl: string;
   model: string;
   authMode: 'api_key' | 'oauth' | 'env' | 'none';
+  wireApi: 'chat' | 'anthropic-messages' | 'codex-responses';
+  tokenSource: string;
   sessionId: string;
   hasKey: boolean;
   enabled: boolean;
@@ -196,6 +198,8 @@ export interface LlmPreset {
   baseUrl: string;
   model: string;
   authMode: 'api_key' | 'oauth' | 'env' | 'none';
+  wireApi: 'chat' | 'anthropic-messages' | 'codex-responses';
+  tokenSource: string;
   keyRequired: boolean;
   session?: boolean;
 }

@@ -214,6 +214,12 @@ export function openDb() {
   if (!llmColumns.some((column) => column.name === 'session_id')) {
     db.exec("ALTER TABLE llm_providers ADD COLUMN session_id TEXT NOT NULL DEFAULT ''");
   }
+  if (!llmColumns.some((column) => column.name === 'wire_api')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN wire_api TEXT NOT NULL DEFAULT 'chat'");
+  }
+  if (!llmColumns.some((column) => column.name === 'token_source')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN token_source TEXT NOT NULL DEFAULT ''");
+  }
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));
