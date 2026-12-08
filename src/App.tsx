@@ -105,7 +105,8 @@ export default function App() {
   const startRailDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const element = contentRef.current;
     if (!element) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const railElement = event.currentTarget;
+    railElement.setPointerCapture(event.pointerId);
     const startY = event.clientY;
     const startScroll = element.scrollTop;
     const travel = Math.max(1, element.clientHeight - rail.height);
@@ -115,6 +116,7 @@ export default function App() {
       updateRail();
     };
     const stop = () => {
+      if (railElement.hasPointerCapture(event.pointerId)) railElement.releasePointerCapture(event.pointerId);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
     };

@@ -538,6 +538,7 @@ export function setLocalSystemFavorite(id, favorite) {
 }
 
 export function setModuleSystems(key, systemIds, source) {
+  getDb().prepare('DELETE FROM module_systems WHERE package_key = ?').run(key);
   const statement = getDb().prepare('INSERT OR REPLACE INTO module_systems (package_key, system_id, source) VALUES (?, ?, ?)');
   for (const id of systemIds) statement.run(key, id, source);
 }
