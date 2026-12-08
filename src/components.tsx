@@ -26,6 +26,7 @@ export function relative(iso: string | null): string {
 }
 
 const uniqueLabels = (values: string[] | undefined) => [...new Set((values || []).map((value) => value.trim()).filter(Boolean))];
+const genericMedia = (media: { url: string; caption: string }) => /opengraph\.githubassets\.com|github\.githubassets\.com|patreon\.com\/ig\/card-teaser|creator-hero-placeholder/i.test(media.url) || media.caption.toLowerCase() === 'cover image';
 const plainSummary = (value: string) => value.replace(/\*\*/g, '').trim();
 const summaryParts = (value: string) => {
   const lines = plainSummary(value).split(/\n+/).filter(Boolean);
@@ -537,6 +538,9 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
 }) {
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const premium = (pkg.labels || []).includes('premium');
+  const drawerMedia = (preview?.media || []).filter((media) => !genericMedia(media));
+  const heroMedia = drawerMedia.find((media) => media.type === 'image') || null;
+  const galleryMedia = drawerMedia.filter((media) => media !== heroMedia);
   const protectionLabel = pkg.postAt ? 'PATREON' : 'STORE';
   React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
@@ -581,18 +585,22 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${pkg.name} details`} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-header-row">
-          <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
-          <h2>{pkg.name}</h2>
-          <button
-            className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
-            disabled={premium && !pkg.installed}
-            onClick={pkg.installed ? onUninstall : onInstall}
-            title={premium ? protectionLabel === 'PATREON' ? 'Patreon content: install through the Foundry Package Installer' : 'Store content: install through the Foundry Package Installer' : `Install into configured Foundry: ${pkg.name}`}
-          >
-            {pkg.installed ? 'Uninstall' : 'Install'}
-          </button>
-          <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
+        <header>
+          <div className="drawer-top-row">
+            <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
+            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
+          </div>
+          <div className="drawer-title-row">
+            <h2>{pkg.name}</h2>
+            <button
+              className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
+              disabled={premium && !pkg.installed}
+              onClick={pkg.installed ? onUninstall : onInstall}
+              title={premium ? protectionLabel === 'PATREON' ? 'Patreon content: install through the Foundry Package Installer' : 'Store content: install through the Foundry Package Installer' : `Install into configured Foundry: ${pkg.name}`}
+            >
+              {pkg.installed ? 'Uninstall' : 'Install'}
+            </button>
+          </div>
         </header>
         <div className="drawer-scroll">
           {notice && <p className="notice" role="status">{notice}</p>}
@@ -603,10 +611,19 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             {premium && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{protectionLabel}</span>}
           </div>
 
-          {!!preview?.media?.length && (
+          {heroMedia && (
             <div className="drawer-hero">
-              <img src={preview.media[0].url} alt={preview.media[0].caption || pkg.name} loading="lazy" />
-              <span>{preview.sourceName} · {preview.media[0].caption || 'source media'}</span>
+              <img src={heroMedia.url} alt={heroMedia.caption || pkg.name} loading="lazy" />
+              <span>{preview?.sourceName} · {heroMedia.caption || 'source media'}</span>
+            </div>
+          )}
+          {!!galleryMedia.length && (
+            <div className="drawer-gallery">
+              {galleryMedia.map((media) => (
+                <a href={mediaTarget(media.url, preview?.sourceUrl)} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
+                  {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
+                </a>
+              ))}
             </div>
           )}
 
@@ -675,15 +692,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             {preview ? (
               <>
                 {!summary && preview.description && <p className="description">{preview.description}</p>}
-                {!!preview.media?.length && (
-                  <div className="drawer-media">
-                    {preview.media.map((media) => (
-                      <a href={mediaTarget(media.url, preview?.sourceUrl)} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
-                        {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
-                      </a>
-                    ))}
-                  </div>
-                )}
                 <div className="link-row"><a href={preview.sourceUrl} target="_blank" rel="noreferrer">{preview.sourceName} <ExternalLink size={13} /></a></div>
               </>
             ) : <p className="muted">Source content is still loading.</p>}
