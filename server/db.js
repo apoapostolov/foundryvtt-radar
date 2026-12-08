@@ -183,6 +183,24 @@ export function openDb() {
       fetched_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS store_products (
+      key TEXT PRIMARY KEY,
+      slug TEXT NOT NULL,
+      title TEXT NOT NULL,
+      creator TEXT,
+      creator_url TEXT,
+      url TEXT NOT NULL,
+      price REAL,
+      currency TEXT,
+      image_url TEXT,
+      description TEXT,
+      systems TEXT,
+      tags TEXT,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      price_fetched_at TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS llm_summaries (
       package_key TEXT NOT NULL,
       provider_id INTEGER NOT NULL,
@@ -635,6 +653,46 @@ export function recordUpdate(row) {
 
 export function listUpdateHistory(limit = 30) {
   return getDb().prepare('SELECT * FROM update_history ORDER BY id DESC LIMIT ?').all(limit);
+}
+
+export function saveStoreProduct(row) {
+  getDb().prepare(`
+    INSERT INTO store_products (key, slug, title, creator, creator_url, url, image_url, description, systems, tags, first_seen_at, last_seen_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET
+      title = excluded.title, creator = excluded.creator, creator_url = excluded.creator_url,
+      url = excluded.url, image_url = COALESCE(excluded.image_url, store_products.image_url),
+      description = COALESCE(excluded.description, store_products.description),
+      systems = excluded.systems, tags = excluded.tags, last_seen_at = excluded.last_seen_at
+  `).run(row.key, row.slug, row.title, row.creator, row.creatorUrl, row.url, row.imageUrl, row.description, row.systems, row.tags, row.firstSeenAt, row.lastSeenAt);
+}
+
+export function storeProductExists(key) {
+  return Boolean(getDb().prepare('SELECT 1 FROM store_products WHERE key = ?').get(key));
+}
+
+export function setStoreProductPrice(key, price, currency) {
+  getDb().prepare('UPDATE store_products SET price = ?, currency = ?, price_fetched_at = ? WHERE key = ?')
+    .run(price, currency, new Date().toISOString(), key);
+}
+
+export function storeProductsNeedingPrice(limit = 200) {
+  return getDb().prepare(`SELECT key, url FROM store_products
+    WHERE price IS NULL AND price_fetched_at IS NULL
+    ORDER BY first_seen_at DESC LIMIT ?`).all(limit);
+}
+
+export function listStoreProducts(limit = 200) {
+  return getDb().prepare('SELECT * FROM store_products ORDER BY first_seen_at DESC LIMIT ?').all(limit).map((row) => ({
+    ...row,
+    systems: asJson(row.systems, []),
+    tags: asJson(row.tags, []),
+  }));
+}
+
+export function storeProductStats() {
+  const row = getDb().prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN price IS NOT NULL THEN 1 ELSE 0 END) AS priced FROM store_products').get();
+  return { total: row.total || 0, priced: row.priced || 0 };
 }
 
 export function closeDb() {

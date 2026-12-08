@@ -105,6 +105,29 @@ export interface Preset {
   created_at: string;
 }
 
+export interface StoreProduct {
+  key: string;
+  slug: string;
+  title: string;
+  creator: string | null;
+  creator_url: string | null;
+  url: string;
+  price: number | null;
+  currency: string | null;
+  image_url: string | null;
+  description: string | null;
+  systems: string[];
+  tags: string[];
+  first_seen_at: string;
+  last_seen_at: string;
+  price_fetched_at: string | null;
+}
+
+export interface StoreFeed {
+  items: StoreProduct[];
+  stats: { total: number; priced: number };
+}
+
 export interface FoundryStoreData {
   connected: boolean;
   capturedAt: string | null;

@@ -197,7 +197,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'services' | 'ai' | 'about';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'store' | 'services' | 'ai' | 'about';
 
 const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
   { label: 'Discover', items: [
@@ -214,6 +214,7 @@ const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typ
   ] },
   { label: 'Sources', items: [
     { id: 'services', label: 'Services', icon: Link2 },
+    { id: 'store', label: 'Store feed', icon: ShoppingBag },
     { id: 'patreon', label: 'Patreon posts', icon: Users },
     { id: 'hidden', label: 'Muted', icon: EyeOff },
     { id: 'ignored', label: 'Ignored updates', icon: Ban },
@@ -815,6 +816,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
     patreon: 'Connect Patreon in settings, then sync posts.',
+    store: 'No store products were captured yet. Sync the public feed.',
     services: 'No service is connected yet.',
     ai: 'No LLM provider yet. Add one in AI setup.',
     about: 'No information is available.',

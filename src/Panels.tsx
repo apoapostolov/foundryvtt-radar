@@ -1,9 +1,9 @@
 import React from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, KeyRound, Link2, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, KeyRound, Link2, RefreshCw, RotateCcw, ShoppingBag, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonPost, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonPost, PatreonStatus, StoreFeed,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -146,6 +146,35 @@ export function PatreonPanel({ status, posts, onConnect, onSync, onOpen }: {
   );
 }
 
+export function StoreFeedPanel({ feed, busy, onSync }: { feed: StoreFeed | null; busy: boolean; onSync: () => void }) {
+  return (
+    <div className="store-panel">
+      <div className="panel store-head">
+        <div>
+          <h2>Store feed</h2>
+          <span>Public Marketplace products, discovered in parallel with the catalog. Prices and product links are read from the store itself.</span>
+        </div>
+        <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync feed</button>
+      </div>
+      {!!feed?.stats?.total && <div className="panel store-summary"><span><strong>{feed.stats.total}</strong> products tracked</span><span><strong>{feed.stats.priced}</strong> with prices</span></div>}
+      <div className="panel store-list">
+        {!feed?.items?.length && <div className="updates-empty">No store products captured yet. Sync the feed to discover new releases.</div>}
+        {feed?.items?.map((product) => (
+          <div className="store-row" key={product.key}>
+            <span className="store-thumb">{product.image_url ? <img src={product.image_url} alt="" loading="lazy" /> : <ShoppingBag size={14} />}</span>
+            <span className="store-body">
+              <strong>{product.title}</strong>
+              <span>{product.creator || 'Unknown creator'} · first seen {relative(product.first_seen_at)}</span>
+            </span>
+            <span className="store-price">{product.price === null ? 'price pending' : `${product.currency || 'USD'} ${product.price.toFixed(2)}`}</span>
+            <a href={product.url} target="_blank" rel="noreferrer">Open product <ExternalLink size={12} /></a>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onFoundryLogin, onFoundryCapture, onFoundryData, onFoundryDisconnect }: {
   patreon: PatreonStatus | null;
   foundry: FoundryStoreStatus | null;
@@ -198,13 +227,13 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
           <div className={`service-status ${foundry?.connected ? 'ok' : ''}`}>
             {foundry?.connected ? `Connected${foundry.account?.name ? ` as ${foundry.account.name}` : ''}` : 'Not connected'}
           </div>
-          {foundry?.connected && <div className="service-stats"><span>{foundry.responseCount} JSON responses captured</span><span>{foundry.capturedAt ? `captured ${relative(foundry.capturedAt)}` : ''}</span></div>}
           <div className="service-actions">
-            <button className="ghost" onClick={onFoundryLogin}><ExternalLink size={14} /> Open Foundry login</button>
-            <button className="primary" onClick={onFoundryCapture} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> Capture from browser</button>
-            {foundry?.connected && <button className="ghost" onClick={onFoundryData}><ExternalLink size={14} /> View captured data</button>}
+            <button className="ghost" onClick={onFoundryLogin} title="Open Foundry login"><ExternalLink size={14} /> Login</button>
+            <button className="primary" onClick={onFoundryCapture} disabled={busy} title="Capture from browser"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Capture</button>
+            {foundry?.connected && <button className="ghost" onClick={onFoundryData} title="View captured data"><ExternalLink size={14} /> Data</button>}
             {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
           </div>
+          {foundry?.connected && <div className="service-stats"><span>{foundry.responseCount} JSON responses captured</span><span>{foundry.capturedAt ? `captured ${relative(foundry.capturedAt)}` : ''}</span></div>}
         </section>
       </div>
     </div>

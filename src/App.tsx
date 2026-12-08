@@ -5,11 +5,11 @@ import {
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
-import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
+import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, StoreFeedPanel, UpdatesPanel } from './Panels';
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
+  Package, PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function buildParams(view: ViewId, state: {
@@ -47,6 +47,7 @@ const TITLES: Record<ViewId, string> = {
   local: 'Local installation',
   gallery: 'Product media',
   patreon: 'Patreon posts',
+  store: 'Store feed',
   services: 'Services',
   ai: 'AI providers',
   about: 'About Radar',
@@ -83,6 +84,7 @@ const SUBTITLES: Record<ViewId, string> = {
   local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
   patreon: 'Posts from creators you support that carry a manifest URL or archive zip.',
+  store: 'Public Marketplace products with prices and direct product links.',
   services: 'Connect accounts that extend Radar with creator posts and store data.',
   ai: 'Connect a local or hosted model to summarize packages from the facts already in Radar.',
   about: 'What this catalog does, how it gets its data, and where its limits are.',
@@ -109,6 +111,8 @@ export default function App() {
   const [settings, setSettings] = useState<Record<string, string | number>>({});
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [storeFeed, setStoreFeed] = useState<StoreFeed | null>(null);
+  const [storeBusy, setStoreBusy] = useState(false);
   const [foundryStatus, setFoundryStatus] = useState<FoundryStoreStatus | null>(null);
   const [serviceBusy, setServiceBusy] = useState(false);
   const [serviceMessage, setServiceMessage] = useState<string | null>(null);
@@ -170,9 +174,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, foundry, patreon, patreonFeed, savedViews, llm] = await Promise.all([
+      const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonFeed, savedViews, llm] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.foundryStatus(), api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
+        api.storeProducts(), api.foundryStatus(), api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -182,6 +186,7 @@ export default function App() {
       setUpdates(available.items);
       setUpdateHistory(available.history);
       setGalleryItems(media.items);
+      setStoreFeed(store);
       setFoundryStatus(foundry);
       setPatreonStatus(patreon);
       setPatreonPosts(patreonFeed.items);
@@ -523,6 +528,15 @@ export default function App() {
                 } catch (err) { setError((err as Error).message); }
               }}
               onSelect={showSystemModules}
+            />
+          ) : view === 'store' ? (
+            <StoreFeedPanel
+              feed={storeFeed} busy={storeBusy}
+              onSync={async () => {
+                setStoreBusy(true);
+                try { await api.storeSync(); setError(null); setTimeout(() => refreshMeta(), 1500); }
+                catch (err) { setError((err as Error).message); } finally { setStoreBusy(false); }
+              }}
             />
           ) : view === 'services' ? (
             <ServicesPanel

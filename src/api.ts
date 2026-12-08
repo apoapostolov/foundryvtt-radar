@@ -1,6 +1,6 @@
 import type {
   CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package,
-  PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
+  PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -34,6 +34,8 @@ export const api = {
   presets: () => request<{ items: Preset[] }>('/api/presets'),
   savePreset: (name: string, query: string) => request<Preset>('/api/presets', { method: 'POST', body: JSON.stringify({ name, query }) }),
   deletePreset: (id: number) => request<{ ok: boolean }>(`/api/presets/${id}`, { method: 'DELETE' }),
+  storeProducts: () => request<StoreFeed>('/api/store/products'),
+  storeSync: () => request<{ started: boolean }>('/api/store/sync', { method: 'POST' }),
   foundryStatus: () => request<FoundryStoreStatus>('/api/foundry/status'),
   foundryData: () => request<FoundryStoreData>('/api/foundry/data'),
   foundryLogin: () => request<{ opened: boolean }>('/api/foundry/login', { method: 'POST' }),
