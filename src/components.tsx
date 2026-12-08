@@ -927,7 +927,6 @@ export function SettingsPanel({ settings, onSave, onClose }: {
               <input type="number" min={field.min} max={field.max} defaultValue={String(settings[field.key] ?? '')} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
             </section>
           ))}
-          <section><h4>Data location</h4><code>.data/radar.sqlite</code></section>
         </div>
       </aside>
     </div>
