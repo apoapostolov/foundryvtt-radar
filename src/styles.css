@@ -719,5 +719,5 @@ button.store-thumb { border: 0; padding: 0; cursor: zoom-in; }
 
 .type-pill.premium { color: #f6c453; border-color: rgba(246, 196, 83, .7); background: rgba(246, 196, 83, .12); }
 .pkg-card.premium { border-color: rgba(246, 196, 83, .35); }
-.card-price { display: inline-flex; align-items: center; gap: 5px; margin: 8px 0 2px; color: #ffd166; font-size: 17px; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 0 18px rgba(255, 209, 102, .22); }
+.card-price { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 0 auto; color: #ffd166; font-size: 15px; font-weight: 700; white-space: nowrap; letter-spacing: -.01em; text-shadow: 0 0 18px rgba(255, 209, 102, .22); }
 .row-price { display: inline-flex; align-items: center; gap: 3px; color: #ffd166; font-weight: 700; white-space: nowrap; }

@@ -453,7 +453,6 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
       </div>
       <h3 title={displayName(pkg)}>{displayName(pkg)}</h3>
       <div className="card-author"><User size={13} /> {pkg.author || 'unknown author'}</div>
-      {premium && <div className="card-price"><DollarSign size={14} /> {priceLabel}</div>}
       <div className="card-tags">
         {pkg.generation && <span className="mini-tag">v{pkg.generation}</span>}
         {(() => {
@@ -464,6 +463,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
             {mine.map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
           </>;
         })()}
+        {premium && <span className="card-price"><DollarSign size={14} /> {priceLabel}</span>}
       </div>
       <div className="card-meta">
         <span><GitBranch size={13} /> {pkg.version || 'no version'}</span>
