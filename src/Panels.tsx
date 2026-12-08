@@ -197,6 +197,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
   const pollTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedPreset = presets.find((preset) => preset.id === String(form.preset));
   const oauthFlow = selectedPreset?.oauthFlow;
+  const editingProvider = providers.find((provider) => provider.id === editing);
 
   const loadModels = React.useCallback(async (id: number, force = false) => {
     setModelsLoading(true);
@@ -289,7 +290,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
     const saved = await onSave(form, editing);
     if (saved && 'id' in saved) {
       setEditing(saved.id);
-      if (oauthFlow) await startLogin(saved.id);
+      if (oauthFlow && !saved.connected && !editingProvider?.connected) await startLogin(saved.id);
     } else {
       setForm(empty);
       setEditing(undefined);
@@ -352,7 +353,11 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             {oauthFlow && editing && (
               <div className="oauth-card">
                 <div className="oauth-head"><span className="oauth-step">1</span><strong>Device login</strong><span className="oauth-sub">Browser approval</span></div>
-                {!login && <button className="primary" disabled={loginBusy || busy} onClick={() => startLogin(editing)}>{loginBusy ? 'Starting' : 'Connect with this account'}</button>}
+                {!login && (editingProvider?.connected ? (
+                  <p className="muted small">Already connected. Restart login only if you want to replace the saved session.</p>
+                ) : (
+                  <button className="primary" disabled={loginBusy || busy} onClick={() => startLogin(editing)}>{loginBusy ? 'Starting' : 'Connect with this account'}</button>
+                ))}
                 {login?.code ? (
                   <>
                     <div className="oauth-code-row">
@@ -367,7 +372,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
                     </div>
                     {login.flow === 'pkce' && <input value={pastedCode} onChange={(event) => setPastedCode(event.target.value)} placeholder="paste code#state from the login page" />}
                   </>
-                ) : <p className="muted small">{login?.status || 'Start the browser login to connect this provider.'}</p>}
+                ) : <p className="muted small">{login?.status || (editingProvider?.connected ? 'Already connected.' : 'Start the browser login to connect this provider.')}</p>}
                 {login && <span className={`oauth-status ${login.status === 'Connected' ? 'ok' : ''}`}>{login.status}</span>}
               </div>
             )}
