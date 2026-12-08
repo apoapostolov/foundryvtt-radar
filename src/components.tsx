@@ -916,14 +916,13 @@ export function SettingsPanel({ settings, onSave, onClose }: {
   );
 }
 
-export function TopBar({ onSync, syncing, onSettings, onAi, onServices, onOperations, activeOperations, lastSync }: {
-  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; onServices: () => void; onOperations: () => void; activeOperations: number; lastSync: string | null;
+export function TopBar({ onSync, syncing, onSettings, onAi, onServices, onOperations, activeOperations }: {
+  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; onServices: () => void; onOperations: () => void; activeOperations: number;
 }) {
   return (
     <header className="topbar">
       <div className="crumbs"><span>Catalog</span><span className="sep">/</span><strong>Live discovery</strong></div>
       <div className="top-actions">
-        <span className="last-sync">synced {lastSync ? relative(lastSync) : 'never'}</span>
         <button className="ghost" onClick={onSettings}><Tag size={15} /> Settings</button>
         <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
         <button className="ghost" onClick={onServices}><Link2 size={15} /> Services</button>

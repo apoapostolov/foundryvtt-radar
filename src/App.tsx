@@ -457,7 +457,6 @@ export default function App() {
           onServices={() => setView('services')}
           onOperations={() => setOperationOpen(true)}
           activeOperations={operations.filter((operation) => operation.state === 'running').length}
-          lastSync={stats?.lastSync?.started_at || null}
         />
         <div className="content" ref={contentRef} tabIndex={0} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
           <div className="hero">
