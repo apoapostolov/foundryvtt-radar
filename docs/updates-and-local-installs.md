@@ -1,17 +1,27 @@
-# Update modules and scan a local install
+# Install, update and scan a local Foundry install
 
-Foundry VTT Radar compares the public catalog with the systems and modules installed in a local Foundry data folder. The default path is `C:/FoundryData.14/Data`. Set `RADAR_FOUNDRY_DATA` to point at another folder, or change `localDataPath` in the app's settings.
+Foundry VTT Radar compares the public catalog with the systems and modules in a Foundry installation. Settings accept a local data folder, a running Foundry server over HTTP, or both. The default folder is `C:/FoundryData.14/Data`. Set `RADAR_FOUNDRY_DATA` or change `localDataPath` in settings to use another path.
 
-## Scan the local folder
+## Choose the install source
 
-**Scan local installation** reads `system.json` and `module.json` manifests under the Foundry data folder. Radar marks the matching catalog entries as installed and reads each system's compatibility from its local manifest. The scan also fills the sidebar's system shortcuts, where you can favorite a system.
+The **folder** mode reads `system.json` and `module.json` from disk. Multiple folders can be separated with a semicolon or comma. The **remote** mode reads the same manifests from `http://host:port/systems/<id>/system.json` and `http://host:port/modules/<id>/module.json`. Use the UI port of a constantly running Foundry server. Settings has a Test button that checks `/game` and one manifest path before you scan. The **both** mode merges the two sources.
 
-## Review module updates
+## Scan and mark installed packages
 
-The **Updates available** view lists installed modules whose catalog version is newer. Version comparison parses numeric and string parts, so `1.10.0` sorts above `1.9.0`. Each row shows the installed version, the catalog version and when the catalog version was updated.
+**Scan install** reads the manifests, marks matching catalog entries as installed, and records the system IDs each module declares. Detected systems appear in the Installed systems view and in the sidebar. Modules that declare a system can be filtered with **Supports my systems** when that system is marked as a favorite.
 
-**Dry run** previews what an update would do before any file changes. You can then update selected modules or all of them.
+## Install a package
 
-## Backups and rollback
+Open a package and use **Install** in the detail panel. Radar reads the manifest URL from the Foundry catalog, downloads the release archive named by the manifest, verifies the package id, and copies the files into the configured data folder. An existing folder is copied to `.data/backups` before replacement. An install from a remote-only source is a link to the Foundry UI, since Radar does not write files over HTTP.
 
-Each applied update writes a backup under `.data/backups`. The update history records what was applied, and a previous version can be restored from that history with rollback. Rollback restores the backed-up files inside the Foundry data folder.
+Protected premium packages have no public download URL. Radar labels them **PROTECTED**, disables direct install and update, and links to the purchase page or the Foundry Package Installer instead.
+
+## Review and apply updates
+
+The **Updates available** view lists installed modules whose catalog version is newer. Version comparison parses numeric and string parts, so `1.10.0` sorts above `1.9.0`. Each row shows the installed version, the catalog version and the time of the catalog update. **Dry run** previews the plan without changing files. Update selected modules or all of them from the same view. A module may also be updated from its detail panel when an update is available.
+
+Each applied update writes a backup under `.data/backups` and records the result in update history. A previous version can be restored from that history with rollback.
+
+## Remove a package
+
+**Uninstall** in the detail panel moves the installed folder to the Windows Recycle Bin through `scripts/recycle-directory.ps1`. The catalog entry stays in Radar and is marked as no longer installed. Remote installs must be removed in Foundry itself.

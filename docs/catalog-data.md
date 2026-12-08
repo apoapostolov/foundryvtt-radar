@@ -14,8 +14,16 @@ The first real snapshot held 6,761 packages: 6,224 modules, 533 systems and 4 wo
 
 Packages are ranked by a discovery score. It combines update recency with a boost for first appearance, a boost for a version change, a boost for packages you watch and a smaller boost for packages you have marked installed. New arrivals use a 72-hour window and version changes use a 168-hour window by default.
 
-The score is a ranking aid for the local catalog. It is not a measure of package quality or compatibility.
+The score also boosts packages mentioned in a recent Patreon post. It is a ranking aid for the local catalog and is not a measure of package quality or compatibility.
 
-## Images
+## Capability data
 
-Grid view uses hero images cached on disk. The collector discovers them from Foundry catalog pages, GitHub READMEs and Patreon pages. When no image is available, the card uses a designed fallback. No image is fetched from an external host while you browse the catalog.
+The detail panel prefers manifest data when it has been fetched: Foundry version range, verified version, declared dependencies and protection status. Catalog detail pages supply a version range, supported game systems and a purchase link when no manifest is available. Missing metadata stays unknown rather than being reported as incompatible.
+
+## Patreon posts
+
+With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Radar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time, so linked packages can be sorted by post time. Tokens stay in the local SQLite file and are never returned by the API.
+
+## Images and media
+
+Grid view uses hero images cached on disk. Per-package media comes from the Foundry catalog article, GitHub README files and Patreon pages; it appears in the table preview and the detail panel. The Product media view is separate and shows the artwork shipped in this repository. When no image is available, a card uses a designed fallback. Catalog images are cached on first use, so browsing later snapshots does not refetch them.

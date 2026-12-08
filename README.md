@@ -2,7 +2,7 @@
 
 Foundry VTT Radar is a local discovery console for Foundry VTT systems, modules and worlds. It keeps a dated snapshot of the public Foundry package directory in SQLite, shows what changed between snapshots, and helps you decide what to install or update on your own Foundry server.
 
-The interface reads only cached data. A background collector snapshots the directory every 60 minutes by default, and **Sync now** starts a snapshot on demand. Package ranking uses a discovery score driven by update recency, first appearance and version bumps.
+The interface reads only cached data. A background collector snapshots the directory every 60 minutes by default, and **Sync now** starts a snapshot on demand. Package ranking uses a discovery score driven by update recency, first appearance and version updates. The table starts with 300 rows and can load the rest of the catalog in steps.
 
 ![Foundry VTT Radar](assets/hero.png)
 
@@ -15,17 +15,19 @@ npm install
 npm run dev
 ```
 
-The UI opens at `http://127.0.0.1:5173` and the API listens at `http://127.0.0.1:4173`. To run the built app instead, use `npm run build` followed by `npm start`. A one-off snapshot is available with `npm run sync`.
+The UI opens at `http://127.0.0.1:5173` and the API listens at `http://127.0.0.1:4173`. To run the built app instead, use `npm run build` followed by `npm start`. A one-off snapshot is available with `npm run sync`. For a persistent Windows service, run `scripts/install-service.ps1` from an elevated PowerShell. It installs NSSM service `FoundryRadar` with automatic start.
 
 ## What you can do
 
-**Browse and filter the catalog.** The table view is the default, with one-line rows and ellipsis normalization so names and descriptions stay readable. The grid view uses locally cached hero images discovered from Foundry catalog pages, GitHub READMEs and Patreon pages, with a designed fallback when no image is available. You can search by name, filter by type and Foundry version, and filter for packages compatible with your systems.
+**Browse and filter the catalog.** The table view is the default, with one-line rows and ellipsis normalization so names and descriptions stay readable. Hovering a row opens a preview with the normalized description and media found on the Foundry catalog page, GitHub or Patreon. The grid view uses locally cached hero images from the same sources, with a designed fallback when no image is available. Search, type and version filters, saved views, and a filter for packages that support your systems are available in the toolbar.
 
-**Track what matters.** The activity feed records new arrivals and version changes. Watch or star a package, add labels and notes, and mark packages as installed or muted. Favorite systems stay in the sidebar for quick access.
+**Track what matters.** The activity feed records new arrivals and version updates. Watch or star a package, add labels and notes, and mark packages as installed or muted. Detected systems stay in the sidebar for quick access.
 
-**Match the catalog to your install.** Radar scans the local Foundry data folder, marks installed systems and modules, and reads system compatibility from local manifests. The default data folder is `C:/FoundryData.14/Data`; set `RADAR_FOUNDRY_DATA` to use another path.
+**Match the catalog to your install.** Settings accept a local Foundry data folder, a running Foundry server over HTTP, or both. Radar reads `system.json` and `module.json` from either source, marks installed packages and records the systems each module declares. The default data folder is `C:/FoundryData.14/Data`; set `RADAR_FOUNDRY_DATA` or change `localDataPath` in settings.
 
-**Review and apply updates.** The updates list compares installed module versions with catalog versions. A dry run previews an update before any change. You can update selected packages or all of them, and each update gets a backup you can roll back. See [Updates and local installs](docs/updates-and-local-installs.md).
+**Install, update and remove packages.** The detail panel installs a package from the release archive named by its manifest, updates an outdated module, and moves an installed folder to the Recycle Bin. Each change keeps a backup, and updates can be rolled back from history. Protected premium packages link to the Foundry Package Installer instead. See [Updates and local installs](docs/updates-and-local-installs.md).
+
+**Follow Patreon creators.** With Patreon client credentials in the service environment, Radar reads posts from the creators you support and links manifests or archive zips found in those posts. Linked packages receive a Patreon badge and can be sorted by post time. See [How catalog data is collected](docs/catalog-data.md).
 
 The first real snapshot held 6,761 packages: 6,224 modules, 533 systems and 4 worlds.
 
