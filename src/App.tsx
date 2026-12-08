@@ -72,6 +72,8 @@ export default function App() {
     return saved === 'grid' || saved === 'table' ? saved : 'table';
   });
   const [items, setItems] = useState<Package[]>([]);
+  const [total, setTotal] = useState(0);
+  const [limit, setLimit] = useState(300);
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [settings, setSettings] = useState<Record<string, string | number>>({});
@@ -146,15 +148,16 @@ export default function App() {
   const refreshPackages = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await api.packages(buildParams(view, { type, q, sort, generation, compat, system }));
+      const result = await api.packages(buildParams(view, { type, q, sort, generation, compat, system, limit }));
       setItems(result.items);
+      setTotal(result.total);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [view, type, q, sort, generation, compat, system]);
+  }, [view, type, q, sort, generation, compat, system, limit]);
 
   const updateRail = useCallback(() => {
     const element = contentRef.current;
@@ -183,6 +186,8 @@ export default function App() {
   }, [updateRail]);
 
   useEffect(() => { refreshMeta(); }, [refreshMeta]);
+
+  useEffect(() => { setLimit(300); }, [view, type, q, generation, compat, system]);
   useEffect(() => { localStorage.setItem('radar.mode', mode); }, [mode]);
   useEffect(() => {
     const timer = setTimeout(refreshPackages, q ? 250 : 0);
@@ -353,7 +358,7 @@ export default function App() {
                 q={q} setQ={setQ} sort={sort} setSort={setSort}
                 type={type} setType={setType} mode={mode} setMode={setMode}
                 generation={generation} setGeneration={setGeneration}
-                resultCount={items.length}
+                resultCount={total}
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
                 presets={presets}
@@ -392,6 +397,11 @@ export default function App() {
                   items={items} onOpen={openPackage}
                   onWatch={(pkg) => patchPackage(pkg.key, { watch: pkg.watch ? 0 : 1 })}
                 />
+              )}
+              {items.length < total && (
+                <button className="load-more" onClick={() => setLimit((current) => current + 300)}>
+                  Load 300 more of {total.toLocaleString()}
+                </button>
               )}
             </>
           )}
