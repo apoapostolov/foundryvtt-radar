@@ -44,6 +44,19 @@ const TITLES: Record<ViewId, string> = {
   gallery: 'Product media',
 };
 
+const SUBTITLES: Record<ViewId, string> = {
+  radar: 'Every system, module and world, ordered by what changed most recently.',
+  new: 'Packages that first appeared in the catalog inside your new window.',
+  updated: 'Packages whose catalog version changed inside your bump window.',
+  watchlist: 'Packages you starred for a closer look.',
+  hidden: 'Packages you muted from the normal browse view.',
+  activity: 'New arrivals and version bumps from the cached snapshot history.',
+  favorites: 'Systems from your installation that you marked as favorites.',
+  updates: 'Local modules with a newer version in the cached catalog.',
+  local: 'Systems and modules detected from your configured Foundry install.',
+  gallery: 'Images and video from the product page, arranged like a chat media group.',
+};
+
 export default function App() {
   const [view, setView] = useState<ViewId>('radar');
   const [type, setType] = useState('');
@@ -271,9 +284,7 @@ export default function App() {
                     : type === 'world' ? 'Discover Foundry VTT Worlds'
                       : TITLES[view])
                 : TITLES[view]}</h1>
-              <p>{view === 'updates'
-                ? 'Local modules with a newer version in the cached catalog.'
-                : 'Every system, module and world, ordered by what changed most recently.'}</p>
+              <p>{SUBTITLES[view]}</p>
             </div>
             <div className="metrics">
               <Metric label="Tracked" value={stats?.total || 0} />

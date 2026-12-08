@@ -97,7 +97,7 @@ export function GalleryPanel({ items }: { items: GalleryItem[] }) {
       {!items.length && <div className="updates-empty">No product media found in the repository assets folder or README.</div>}
       <div className={`tg-grid ${layout}`}>
         {visible.map((item, index) => (
-          <figure className="tg-cell" key={item.src}>
+          <figure className={`tg-cell ${item.name.startsWith('hero') ? 'hero' : ''}`} key={item.src}>
             {item.type === 'video'
               ? <video src={item.src} controls preload="metadata" />
               : <img src={item.src} alt={item.caption} />}
