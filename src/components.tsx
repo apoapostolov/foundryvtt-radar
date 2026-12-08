@@ -528,11 +528,12 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${pkg.name} details`} onClick={(e) => e.stopPropagation()}>
         <header>
-          <div className="drawer-title">
+          <div className="drawer-top-row">
             <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
-            <h2>{pkg.name}</h2>
+            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
           </div>
-          <div className="drawer-header-actions">
+          <div className="drawer-title-row">
+            <h2>{pkg.name}</h2>
             <button
               className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
               disabled={premium && !pkg.installed}
@@ -541,7 +542,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             >
               {pkg.installed ? 'Uninstall' : 'Install'}
             </button>
-            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
           </div>
         </header>
         <div className="drawer-scroll">
