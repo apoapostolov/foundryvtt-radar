@@ -2,7 +2,7 @@ import { USER_AGENT } from './config.js';
 import { getDb, getDetail, getPreview, savePreview } from './db.js';
 import { textOf } from './parse.js';
 
-const PREVIEW_VERSION = 3;
+const PREVIEW_VERSION = 4;
 const SKIP = /icon|logo|avatar|emoji|badge|pixel|spacer|button|separator|data:|svg|img\.shields\.io|shields\.io|foundryshields\.com/i;
 const BOILERPLATE = /^(sign up|log in|subscribe|support me on patreon|get more from|install this module|foundry virtual tabletop)/i;
 
@@ -55,6 +55,65 @@ function tinyImageTag(tag) {
   const width = dimension('width');
   const height = dimension('height');
   return (width !== null && width < 96) || (height !== null && height < 96);
+}
+
+function imageDimensions(buffer) {
+  if (buffer.length < 30) return null;
+  if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+  }
+  if (buffer.toString('ascii', 0, 3) === 'GIF') {
+    return { width: buffer.readUInt16LE(6), height: buffer.readUInt16LE(8) };
+  }
+  if (buffer[0] === 0xff && buffer[1] === 0xd8) {
+    let offset = 2;
+    while (offset < buffer.length - 9) {
+      if (buffer[offset] !== 0xff) { offset += 1; continue; }
+      const marker = buffer[offset + 1];
+      if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+        return { width: buffer.readUInt16BE(offset + 7), height: buffer.readUInt16BE(offset + 5) };
+      }
+      if (marker === 0xd9 || marker === 0xda) break;
+      const size = buffer.readUInt16BE(offset + 2);
+      offset += size + 2;
+    }
+  }
+  if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+    const chunk = buffer.toString('ascii', 12, 16);
+    if (chunk === 'VP8X') return { width: 1 + buffer.readUIntLE(24, 3), height: 1 + buffer.readUIntLE(27, 3) };
+    if (chunk === 'VP8L') {
+      const b1 = buffer[21], b2 = buffer[22], b3 = buffer[23], b4 = buffer[24];
+      return { width: 1 + ((b2 & 0x3f) << 8) + b1, height: 1 + ((b4 & 0x0f) << 10) + (b3 << 2) + ((b2 & 0xc0) >> 6) };
+    }
+    if (chunk === 'VP8 ') return { width: buffer.readUInt16LE(26) & 0x3fff, height: buffer.readUInt16LE(28) & 0x3fff };
+  }
+  return null;
+}
+
+async function imageSize(url) {
+  if (!/^https?:\/\//i.test(url)) return null;
+  const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'image/*' }, signal: AbortSignal.timeout(8000) });
+  if (!response.ok || !response.body) return null;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (received < 65536) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(Buffer.from(value));
+    received += value.length;
+  }
+  await reader.cancel().catch(() => {});
+  return imageDimensions(Buffer.concat(chunks));
+}
+
+async function rankMedia(items) {
+  const measured = await Promise.all(items.map(async (item) => {
+    if (item.type !== 'image') return { ...item, area: 0 };
+    const size = await imageSize(item.url).catch(() => null);
+    return { ...item, width: size?.width, height: size?.height, area: size ? size.width * size.height : 0 };
+  }));
+  return measured.sort((a, b) => b.area - a.area).map(({ area, ...item }) => item);
 }
 
 function mediaFromHtml(html, base) {
@@ -166,7 +225,8 @@ export async function getPreviewFor(key) {
     }
   }
 
-  result.media = [...new Map(result.media.map((item) => [item.url, item])).values()].slice(0, 6);
+  const uniqueMedia = [...new Map(result.media.map((item) => [item.url, item])).values()];
+  result.media = (await rankMedia(uniqueMedia.slice(0, 12))).slice(0, 6);
   if (!result.media.length) {
     const thumb = getDb().prepare(`SELECT url FROM image_cache WHERE package_key = ? AND status = 'ok' AND url IS NOT NULL`).get(key);
     if (thumb) result.media.push({ url: `/api/thumbnail/${encodeURIComponent(key)}`, type: 'image', caption: 'catalog cover' });

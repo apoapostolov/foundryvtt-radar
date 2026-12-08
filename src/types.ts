@@ -178,7 +178,7 @@ export interface Preview {
   title: string | null;
   description: string | null;
   imageUrl: string | null;
-  media: { url: string; type: 'image' | 'video'; caption: string }[];
+  media: { url: string; type: 'image' | 'video'; caption: string; width?: number; height?: number }[];
   facts: string[];
   fetchedAt?: string;
   cached?: boolean;
