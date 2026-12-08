@@ -317,7 +317,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
         <div className="generation">
           <Download size={14} />
           <select value={installed} onChange={(e) => setInstalled(e.target.value)} aria-label="Install state">
-            <option value="">All install states</option>
+            <option value="">All</option>
             <option value="installed">Installed</option>
             <option value="uninstalled">Uninstalled</option>
           </select>
