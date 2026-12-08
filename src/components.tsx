@@ -26,6 +26,10 @@ export function relative(iso: string | null): string {
 }
 
 const plainSummary = (value: string) => value.replace(/\*\*/g, '').trim();
+const summaryParts = (value: string) => {
+  const lines = plainSummary(value).split(/\n+/).filter(Boolean);
+  return { headline: lines[0] || '', bullets: lines.slice(1) };
+};
 
 function mediaTarget(mediaUrl: string, sourceUrl?: string | null): string {
   try {
@@ -122,7 +126,13 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
       </div>
       {loading && !preview && <p className="muted">Reading source page…</p>}
       {hero && <div className="hover-hero"><img src={hero.url} alt={hero.caption} loading="lazy" /></div>}
-      {summary && <div className="hover-ai"><strong>Description · AI</strong><p>{plainSummary(summary.summary).split(/\n+/).slice(0, 3).join('\n')}</p></div>}
+      {summary && (() => { const parts = summaryParts(summary.summary); return (
+        <div className="hover-ai">
+          <strong>Description · AI</strong>
+          <p className="summary-headline">{parts.headline}</p>
+          {!!parts.bullets.length && <ul className="summary-bullets">{parts.bullets.slice(0, 2).map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>}
+        </div>
+      ); })()}
       {!!detail?.capability && (
         <div className="hover-facts">
           <span>Foundry {detail.capability.core.minimum || '?'}{detail.capability.core.maximum ? ` - ${detail.capability.core.maximum}` : '+'}</span>
@@ -186,7 +196,7 @@ const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typ
   ] },
 ];
 
-export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount, onSelectSystem }: {
+export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount, onSelectSystem, onFavoriteSystem }: {
   view: ViewId;
   setView: (view: ViewId) => void;
   stats: Stats | null;
@@ -195,6 +205,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
   galleryItems: GalleryItem[];
   patreonCount: number;
   onSelectSystem: (id: string) => void;
+  onFavoriteSystem: (id: string, favorite: boolean) => void;
 }) {
   const [showSystems, setShowSystems] = React.useState(false);
   const counts: Partial<Record<ViewId, number>> = {
@@ -230,13 +241,23 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
       {!!localSystems.length && (
         <div className="sidebar-systems">
           <button className="systems-toggle" onClick={() => setShowSystems((current) => !current)} aria-expanded={showSystems}>
-            <span>Your systems</span><em>{localSystems.filter((system) => system.favorite).length}</em>
+            <span>Your systems</span><em>{localSystems.length}</em>
           </button>
-          {showSystems && localSystems.filter((system) => system.favorite).map((system) => (
-            <button key={system.id} className="system-shortcut" onClick={() => onSelectSystem(system.id)} title={system.title || system.id}>
-              <span className="system-dot" />
-              <span>{system.title || system.id}</span>
-            </button>
+          {showSystems && localSystems.map((system) => (
+            <div className="system-shortcut-row" key={system.id}>
+              <button className="system-shortcut" onClick={() => onSelectSystem(system.id)} title={system.title || system.id}>
+                <span className={`system-dot ${system.favorite ? 'favorite' : ''}`} />
+                <span>{system.title || system.id}</span>
+              </button>
+              <button
+                className={`system-star ${system.favorite ? 'on' : ''}`}
+                onClick={() => onFavoriteSystem(system.id, !system.favorite)}
+                title={system.favorite ? 'Remove favorite' : 'Add favorite'}
+                aria-label={system.favorite ? `Remove ${system.title || system.id} from favorites` : `Favorite ${system.title || system.id}`}
+              >
+                <Star size={13} fill={system.favorite ? 'currentColor' : 'none'} />
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -288,7 +309,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
               {value ? TYPE_LABEL[value] : 'All types'}
             </button>
           ))}
-          <button className={`chip ${compat ? 'on' : ''}`} onClick={() => setCompat(!compat)}>Supports my systems</button>
+          <button className={`chip ${compat ? 'on' : ''}`} onClick={() => setCompat(!compat)}>Supports my favorite systems</button>
           {system && <button className="chip on" onClick={() => setSystem('')}>{system} <X size={11} /></button>}
         </div>
         <div className="filter-spacer" />
@@ -588,7 +609,8 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
             {summary ? (
               <>
-                <p>{plainSummary(summary.summary)}</p>
+                <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
+                <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
                 <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
               </>
             ) : (

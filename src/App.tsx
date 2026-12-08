@@ -344,6 +344,14 @@ export default function App() {
         galleryItems={galleryItems}
         patreonCount={patreonPosts.filter((post) => post.manifest_url || post.archive_url).length}
         onSelectSystem={showSystemModules}
+        onFavoriteSystem={async (id, favorite) => {
+          try {
+            const result = await api.favoriteLocal(id, favorite);
+            setLocalSystems(result.systems);
+            refreshMeta();
+            refreshPackages();
+          } catch (err) { setError((err as Error).message); }
+        }}
       />
       <main className="main">
         <TopBar

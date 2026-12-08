@@ -564,3 +564,17 @@ td.fresh { color: var(--signal); }
 .drawer-install.uninstall { color: var(--amber); border-color: rgba(242, 186, 92, 0.4); background: rgba(242, 186, 92, 0.08); }
 .drawer-install.uninstall:hover { background: rgba(242, 186, 92, 0.16); }
 .drawer-install:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.system-shortcut-row { display: flex; align-items: center; gap: 2px; }
+.system-shortcut-row .system-shortcut { flex: 1; min-width: 0; }
+.system-dot.favorite { background: var(--violet); box-shadow: 0 0 7px rgba(179, 156, 255, 0.5); }
+.system-star { flex: 0 0 auto; width: 24px; height: 24px; display: grid; place-items: center; border: 0; background: transparent; color: var(--faint); border-radius: 5px; cursor: pointer; }
+.system-star:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.system-star.on { color: var(--violet); }
+
+.summary-bullets { list-style: none; padding: 0; margin: 6px 0 0; }
+.summary-bullets li { position: relative; padding-left: 13px; color: var(--text); font-size: 11px; line-height: 1.6; }
+.summary-bullets li::before { content: '•'; position: absolute; left: 0; color: var(--violet); font-weight: 700; }
+.ai-summary .summary-headline { color: var(--text); font-size: 12px; line-height: 1.6; margin: 6px 0 0; }
+.hover-ai .summary-headline { color: var(--text); font-size: 11px; line-height: 1.5; margin: 4px 0 0; }
+.hover-ai .summary-bullets li { font-size: 10px; max-height: 54px; overflow: hidden; }
