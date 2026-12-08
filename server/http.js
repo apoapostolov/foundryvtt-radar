@@ -102,6 +102,7 @@ function stats(packages, settings) {
   let changedWeek = 0;
   let watched = 0;
   let muted = 0;
+  let ignored = 0;
 
   for (const pkg of packages) {
     perType[pkg.type] = (perType[pkg.type] || 0) + 1;
@@ -111,6 +112,7 @@ function stats(packages, settings) {
     if (within(pkg.changed_at, 168)) changedWeek += 1;
     if (pkg.watch) watched += 1;
     if (pkg.muted) muted += 1;
+    if (pkg.ignoreUpdates) ignored += 1;
   }
 
   return {
@@ -122,6 +124,7 @@ function stats(packages, settings) {
     changedWeek,
     watched,
     muted,
+    ignored,
     lastSync: syncStatus().last,
     newWindowHours: settings.newWindowHours,
     changedWindowHours: settings.changedWindowHours,
@@ -293,6 +296,7 @@ async function handleApi(req, res, url) {
       includeAbsent: searchParams.get('absent') === '1',
       favorite: searchParams.get('favorite') === '1',
       compatible: searchParams.get('compatible') === '1',
+      ignoredUpdates: searchParams.get('ignoreUpdates') === '1',
       system: searchParams.get('system') || null,
     }).map((pkg) => withDerived(pkg, settings, postMap.get(pkg.key) || null));
 

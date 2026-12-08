@@ -4,7 +4,7 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info,
+  LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info, Ban, Github,
 } from 'lucide-react';
 import type {
   CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, Preset, Preview, Stats,
@@ -143,7 +143,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'ai' | 'about';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'ai' | 'about';
 
 const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
   { label: 'Discover', items: [
@@ -162,6 +162,7 @@ const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typ
     { id: 'patreon', label: 'Patreon posts', icon: Users },
     { id: 'gallery', label: 'Product media', icon: Images },
     { id: 'hidden', label: 'Muted', icon: EyeOff },
+    { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
   { label: 'Learn', items: [
     { id: 'about', label: 'About Radar', icon: Info },
@@ -185,6 +186,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
     watchlist: stats?.watched,
     activity: stats?.newToday,
     hidden: stats?.muted,
+    ignored: stats?.ignored,
     radar: stats?.total,
     updates: updateCount,
     favorites: localSystems.filter((system) => system.favorite).length,
@@ -222,9 +224,8 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
         </div>
       )}
       <footer className="sidebar-footer">
-        <span>Local catalog</span>
-        <span>Foundry VTT Radar v0.1.0</span>
-        <a href="https://github.com/apoapostolov/foundryvtt-radar" target="_blank" rel="noreferrer">Source repository</a>
+        <span title="Foundry VTT Radar v0.1.0 · local catalog">{(stats?.total || 0).toLocaleString()} packages · synced {stats?.lastSync ? relative(stats.lastSync.started_at) : 'never'}</span>
+        <a href="https://github.com/apoapostolov/foundryvtt-radar" target="_blank" rel="noreferrer" title="Source repository" aria-label="Source repository"><Github size={14} /></a>
       </footer>
     </aside>
   );
@@ -239,13 +240,12 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, resultCount, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
+export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
   q: string; setQ: (q: string) => void;
   sort: string; setSort: (sort: string) => void;
   type: string; setType: (type: string) => void;
   mode: 'grid' | 'table'; setMode: (mode: 'grid' | 'table') => void;
   generation: string; setGeneration: (value: string) => void;
-  resultCount: number;
   compat: boolean; setCompat: (value: boolean) => void;
   system: string; setSystem: (value: string) => void;
   presets: Preset[];
@@ -313,7 +313,6 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
         </select>
         <button className="ghost" disabled={!selectedPreset} onClick={() => selectedPreset && onApplyPreset(selectedPreset)}>Apply</button>
         <button className="ghost" disabled={!selectedPreset} onClick={() => { if (selectedPreset) { onDeletePreset(selectedPreset.id); setPresetId(''); } }}>Delete</button>
-        <span className="result-count">{resultCount.toLocaleString()} packages in view</span>
       </div>
     </div>
   );
@@ -335,7 +334,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           {!!pkg.favorite && <span className="badge favorite">FAV</span>}
           {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
           {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
-          {(pkg.labels || []).includes('premium') && <span className="badge patreon">PROTECTED</span>}
+          {(pkg.labels || []).includes('premium') && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{pkg.postAt ? 'PATREON' : 'STORE'}</span>}
         </span>
         <button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(); }} aria-label="Toggle watch">
           <Star size={17} fill={pkg.watch ? 'currentColor' : 'none'} />
@@ -420,6 +419,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {!!pkg.favorite && <span className="badge favorite">FAV</span>}
                   {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
                   {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
+                  {(pkg.labels || []).includes('premium') && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{pkg.postAt ? 'PATREON' : 'STORE'}</span>}
                 </td>
                 <td>{TYPE_LABEL[pkg.type]}</td>
                 <td>{pkg.author || '-'}</td>
@@ -485,6 +485,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
 }) {
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const premium = (pkg.labels || []).includes('premium');
+  const protectionLabel = pkg.postAt ? 'PATREON' : 'STORE';
   React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
@@ -515,6 +516,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             {pkg.isNew && <span className="badge new">NEW ARRIVAL</span>}
             {pkg.isChanged && <span className="badge changed">VERSION UPDATED</span>}
             {pkg.watch ? <span className="badge watched">WATCHED</span> : null}
+            {premium && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{protectionLabel}</span>}
           </div>
 
           {!!preview?.media?.length && (
@@ -553,10 +555,10 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             <button className={`action ${pkg.installed ? 'on' : ''}`} onClick={() => onPatch({ installed: pkg.installed ? 0 : 1 })}>
               <Bookmark size={15} /> {pkg.installed ? 'Installed' : 'Mark installed'}
             </button>
-            <button className={`action ${pkg.muted ? 'on' : ''}`} onClick={() => onPatch({ muted: pkg.muted ? 0 : 1 })}>
+            <button className={`action muted-action ${pkg.muted ? 'on' : ''}`} onClick={() => onPatch({ muted: pkg.muted ? 0 : 1 })}>
               <EyeOff size={15} /> {pkg.muted ? 'Muted' : 'Mute'}
             </button>
-            <button className={`action ${pkg.ignoreUpdates ? 'on' : ''}`} onClick={() => onPatch({ ignoreUpdates: pkg.ignoreUpdates ? 0 : 1 })}>
+            <button className={`action ignored-action ${pkg.ignoreUpdates ? 'on' : ''}`} onClick={() => onPatch({ ignoreUpdates: pkg.ignoreUpdates ? 0 : 1 })}>
               <RefreshCw size={15} /> {pkg.ignoreUpdates ? 'Ignoring updates' : 'Ignore updates'}
             </button>
             {pkg.type === 'system' && (
@@ -574,7 +576,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
               {!!pkg.installed && <button className="ghost danger" onClick={onUninstall}>Uninstall</button>}
             </div>
             <p className="muted small">{premium
-              ? 'Protected content has no public download URL. Install it through the Foundry Package Installer after entitlement.'
+              ? `${protectionLabel === 'PATREON' ? 'Patreon content' : 'Store content'} has no public download URL. Install it through the Foundry Package Installer after entitlement.`
               : 'Downloads the release archive named by the manifest, verifies its id, and backs up an existing folder before replacing it.'}</p>
           </section>
 
@@ -684,6 +686,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     watchlist: 'Star a package to keep it here.',
     activity: 'No activity recorded yet.',
     hidden: 'Nothing is muted.',
+    ignored: 'No packages are ignored. Use Ignore in an updates row or the package drawer.',
     favorites: 'No installed systems were detected at the configured Foundry data path.',
     updates: 'No local module has a newer catalog version.',
     local: 'No local Foundry installation was detected at the configured data path.',

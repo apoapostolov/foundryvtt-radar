@@ -43,6 +43,7 @@ export interface Stats {
   changedWeek: number;
   watched: number;
   muted: number;
+  ignored: number;
   lastSync: { id: number; started_at: string; status: string; counts: Record<string, number> } | null;
   newWindowHours: number;
   changedWindowHours: number;

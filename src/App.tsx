@@ -28,6 +28,7 @@ function buildParams(view: ViewId, state: {
   if (view === 'updated') params.set('changed', '1');
   if (view === 'watchlist') params.set('watch', '1');
   if (view === 'favorites') params.set('favorite', '1');
+  if (view === 'ignored') params.set('ignoreUpdates', '1');
   return params;
 }
 
@@ -38,6 +39,7 @@ const TITLES: Record<ViewId, string> = {
   watchlist: 'Your watchlist',
   activity: 'Activity feed',
   hidden: 'Muted packages',
+  ignored: 'Ignored updates',
   favorites: 'Installed systems',
   updates: 'Updates available',
   local: 'Local installation',
@@ -53,6 +55,7 @@ const SUBTITLES: Record<ViewId, string> = {
   updated: 'Packages whose catalog version changed inside your update window.',
   watchlist: 'Packages you starred for a closer look.',
   hidden: 'Packages you muted from the normal browse view.',
+  ignored: 'Packages hidden from the updates list until you clear their ignore flag.',
   activity: 'New arrivals and version updates from the cached snapshot history.',
   favorites: 'Systems detected in your configured Foundry installation.',
   updates: 'Local modules with a newer version in the cached catalog.',
@@ -420,7 +423,6 @@ export default function App() {
                 q={q} setQ={setQ} sort={sort} setSort={setSort}
                 type={type} setType={setType} mode={mode} setMode={setMode}
                 generation={generation} setGeneration={setGeneration}
-                resultCount={total}
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
                 presets={presets}
