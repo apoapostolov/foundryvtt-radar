@@ -85,6 +85,13 @@ export interface LocalModule {
   package_key: string;
 }
 
+export interface Preset {
+  id: number;
+  name: string;
+  query: string;
+  created_at: string;
+}
+
 export interface PatreonStatus {
   configured: boolean;
   connected: boolean;

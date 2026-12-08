@@ -7,15 +7,15 @@ import {
 } from './components';
 import { GalleryPanel, LocalPanel, PatreonPanel, UpdatesPanel } from './Panels';
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preset, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function buildParams(view: ViewId, state: {
-  type: string; q: string; sort: string; generation: string; compat: boolean; system: string;
+  type: string; q: string; sort: string; generation: string; compat: boolean; system: string; limit?: number;
 }): URLSearchParams {
   const params = new URLSearchParams();
-  params.set('limit', '500');
+  params.set('limit', String(state.limit || 300));
   params.set('sort', state.sort);
   params.set('order', state.sort === 'name' || state.sort === 'author' ? 'asc' : 'desc');
   if (state.type) params.set('type', state.type);
@@ -38,7 +38,7 @@ const TITLES: Record<ViewId, string> = {
   watchlist: 'Your watchlist',
   activity: 'Activity feed',
   hidden: 'Muted packages',
-  favorites: 'Favorite systems',
+  favorites: 'Installed systems',
   updates: 'Updates available',
   local: 'Local installation',
   gallery: 'Product media',
@@ -52,7 +52,7 @@ const SUBTITLES: Record<ViewId, string> = {
   watchlist: 'Packages you starred for a closer look.',
   hidden: 'Packages you muted from the normal browse view.',
   activity: 'New arrivals and version updates from the cached snapshot history.',
-  favorites: 'Systems from your installation that you marked as favorites.',
+  favorites: 'Systems detected in your configured Foundry installation.',
   updates: 'Local modules with a newer version in the cached catalog.',
   local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
@@ -79,6 +79,7 @@ export default function App() {
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [patreonStatus, setPatreonStatus] = useState<PatreonStatus | null>(null);
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
+  const [presets, setPresets] = useState<Preset[]>([]);
   const [localModules, setLocalModules] = useState<LocalModule[]>([]);
   const [updates, setUpdates] = useState<UpdateItem[]>([]);
   const [updateHistory, setUpdateHistory] = useState<UpdateHistory[]>([]);
@@ -119,9 +120,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, patreon, patreonFeed] = await Promise.all([
+      const [bootstrap, feed, local, available, media, patreon, patreonFeed, savedViews] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.patreonStatus(), api.patreonPosts(),
+        api.patreonStatus(), api.patreonPosts(), api.presets(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -133,6 +134,7 @@ export default function App() {
       setGalleryItems(media.items);
       setPatreonStatus(patreon);
       setPatreonPosts(patreonFeed.items);
+      setPresets(savedViews.items);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -352,6 +354,20 @@ export default function App() {
                 resultCount={items.length}
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
+                presets={presets}
+                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, compat, system, limit: 300 }).toString())
+                  .then(() => refreshMeta())
+                  .catch((err) => setError((err as Error).message))}
+                onApplyPreset={(preset) => {
+                  const params = new URLSearchParams(preset.query);
+                  setType(params.get('type') || '');
+                  setQ(params.get('q') || '');
+                  setSort(params.get('sort') || 'score');
+                  setGeneration(params.get('generation') || '');
+                  setCompat(params.get('compatible') === '1');
+                  setSystem(params.get('system') || '');
+                }}
+                onDeletePreset={(id) => api.deletePreset(id).then(() => refreshMeta()).catch((err) => setError((err as Error).message))}
               />
               {loading && items.length === 0 ? (
                 <div className="skeleton-grid">{Array.from({ length: 8 }, (_, index) => <div className="skeleton" key={index} />)}</div>

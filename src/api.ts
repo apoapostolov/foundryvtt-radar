@@ -1,5 +1,5 @@
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preview, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preset, Preview, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -31,6 +31,9 @@ export const api = {
   }),
   sync: () => request<{ started: boolean; reason?: string }>('/api/sync', { method: 'POST' }),
   gallery: () => request<{ items: GalleryItem[] }>('/api/gallery'),
+  presets: () => request<{ items: Preset[] }>('/api/presets'),
+  savePreset: (name: string, query: string) => request<Preset>('/api/presets', { method: 'POST', body: JSON.stringify({ name, query }) }),
+  deletePreset: (id: number) => request<{ ok: boolean }>(`/api/presets/${id}`, { method: 'DELETE' }),
   patreonStatus: () => request<PatreonStatus>('/api/patreon/status'),
   patreonConnect: () => request<{ url: string }>('/api/patreon/connect'),
   patreonSync: () => request<PatreonStatus>('/api/patreon/sync', { method: 'POST' }),

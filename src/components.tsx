@@ -6,7 +6,7 @@ import {
   Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
   LayoutGrid, EyeOff, Globe2, Box, Images, Users,
 } from 'lucide-react';
-import type { Detail, FeedEvent, GalleryItem, LocalSystem, Package, Preview, Stats } from './types';
+import type { Detail, FeedEvent, GalleryItem, LocalSystem, Package, Preset, Preview, Stats } from './types';
 
 export function relative(iso: string | null): string {
   if (!iso) return 'unknown';
@@ -127,7 +127,7 @@ const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'new', label: 'New arrivals', icon: Sparkles },
   { id: 'updated', label: 'Recently updated', icon: Clock },
   { id: 'watchlist', label: 'Watchlist', icon: Star },
-  { id: 'favorites', label: 'Favorite systems', icon: Bookmark },
+  { id: 'favorites', label: 'Installed systems', icon: Bookmark },
   { id: 'updates', label: 'Updates available', icon: RefreshCw },
   { id: 'local', label: 'Local installation', icon: Layers },
   { id: 'gallery', label: 'Product media', icon: Images },
@@ -199,7 +199,7 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, resultCount, compat, setCompat, system, setSystem }: {
+export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, resultCount, compat, setCompat, system, setSystem, presets, onSavePreset, onApplyPreset, onDeletePreset }: {
   q: string; setQ: (q: string) => void;
   sort: string; setSort: (sort: string) => void;
   type: string; setType: (type: string) => void;
@@ -208,7 +208,14 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
   resultCount: number;
   compat: boolean; setCompat: (value: boolean) => void;
   system: string; setSystem: (value: string) => void;
+  presets: Preset[];
+  onSavePreset: (name: string) => void;
+  onApplyPreset: (preset: Preset) => void;
+  onDeletePreset: (id: number) => void;
 }) {
+  const [presetName, setPresetName] = React.useState('');
+  const [presetId, setPresetId] = React.useState('');
+  const selectedPreset = presets.find((preset) => String(preset.id) === presetId) || null;
   return (
     <div className="filterbar">
       <div className="search-wrap">
@@ -253,7 +260,17 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
           <button className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')} aria-label="Table view"><List size={16} /></button>
         </div>
       </div>
-      <div className="result-count">{resultCount.toLocaleString()} packages in view</div>
+      <div className="preset-row">
+        <input value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="name this view" aria-label="Preset name" />
+        <button className="ghost" disabled={!presetName.trim()} onClick={() => { onSavePreset(presetName.trim()); setPresetName(''); }}>Save view</button>
+        <select value={presetId} onChange={(event) => setPresetId(event.target.value)} aria-label="Saved views">
+          <option value="">Saved views</option>
+          {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+        </select>
+        <button className="ghost" disabled={!selectedPreset} onClick={() => selectedPreset && onApplyPreset(selectedPreset)}>Apply</button>
+        <button className="ghost" disabled={!selectedPreset} onClick={() => { if (selectedPreset) { onDeletePreset(selectedPreset.id); setPresetId(''); } }}>Delete</button>
+        <span className="result-count">{resultCount.toLocaleString()} packages in view</span>
+      </div>
     </div>
   );
 }
@@ -532,7 +549,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     watchlist: 'Star a package to keep it here.',
     activity: 'No activity recorded yet.',
     hidden: 'Nothing is muted.',
-    favorites: 'Favorite a system from its detail panel or from your local installation.',
+    favorites: 'No installed systems were detected at the configured Foundry data path.',
     updates: 'No local module has a newer catalog version.',
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
