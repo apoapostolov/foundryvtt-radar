@@ -86,6 +86,7 @@ const redact = (provider) => ({
   tokenSource: provider.token_source || 'manual',
   sessionId: provider.session_id || '',
   hasKey: Boolean(provider.api_key ?? provider.apiKey) || ['env', 'none'].includes(provider.auth_mode) || ['pi-codex', 'hermes-xai', 'claude-file'].includes(provider.token_source),
+  connected: Boolean(provider.api_key ?? provider.apiKey) || ['env', 'none'].includes(provider.auth_mode) || Boolean(tokenFromSource(provider)),
   enabled: Boolean(provider.enabled),
   isDefault: Boolean(provider.is_default ?? provider.isDefault),
   createdAt: provider.created_at,

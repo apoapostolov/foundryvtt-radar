@@ -311,11 +311,15 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             </label>}
             {oauthFlow && editing && (
               <div className="oauth-card">
-                <div className="oauth-head"><KeyRound size={15} /><strong>Device login</strong></div>
+                <div className="oauth-head"><span className="oauth-step">1</span><strong>Device login</strong><span className="oauth-sub">Browser approval</span></div>
                 {!login && <button className="primary" disabled={loginBusy || busy} onClick={() => startLogin(editing)}>{loginBusy ? 'Starting' : 'Connect with this account'}</button>}
                 {login?.code ? (
                   <>
-                    <div className="oauth-code"><code>{login.code}</code><button onClick={copyCode} title="Copy code" aria-label="Copy code"><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div>
+                    <div className="oauth-code-row">
+                      <span className="oauth-code-label">Device code</span>
+                      <code>{login.code}</code>
+                      <button onClick={copyCode} title={copied ? 'Copied' : 'Copy code'} aria-label="Copy device code">{copied ? <Check size={15} /> : <Copy size={15} />}</button>
+                    </div>
                     <div className="oauth-actions">
                       <button className="ghost" onClick={() => window.open(login.verificationUrl, '_blank', 'noopener,noreferrer')}><ExternalLink size={14} /> Open approval page</button>
                       <button className="ghost" disabled={loginBusy || busy} onClick={() => startLogin(editing)}>{loginBusy ? 'Starting' : 'Restart login'}</button>
@@ -324,7 +328,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
                     {login.flow === 'pkce' && <input value={pastedCode} onChange={(event) => setPastedCode(event.target.value)} placeholder="paste code#state from the login page" />}
                   </>
                 ) : <p className="muted small">{login?.status || 'Start the browser login to connect this provider.'}</p>}
-                {login && <p className={`settings-test ${login.status === 'Connected' ? 'ok' : 'bad'}`}>{login.status}</p>}
+                {login && <span className={`oauth-status ${login.status === 'Connected' ? 'ok' : ''}`}>{login.status}</span>}
               </div>
             )}
             {form.tokenSource === 'pi-codex' && <p className="muted small">Opens the Codex approval page and stores the resulting session in Radar.</p>}
@@ -351,7 +355,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             <div className="provider-row" key={provider.id}>
               <span className="provider-mark"><Sparkles size={15} /></span>
               <span className="provider-body">
-                <strong>{provider.name} {provider.isDefault && <em>default</em>} {!provider.enabled && <em>disabled</em>}</strong>
+                <strong>{provider.name} {provider.isDefault && <em>default</em>} {provider.authMode === 'oauth' && <em className={provider.connected ? 'ok' : ''}>{provider.connected ? 'oauth connected' : 'oauth not connected'}</em>} {!provider.enabled && <em>disabled</em>}</strong>
                 <small>{provider.preset} · {provider.model} · {provider.authMode} · {provider.wireApi}</small>
                 <small className="mono">{provider.baseUrl}{provider.hasKey ? ' · key saved' : ' · no key'}</small>
               </span>

@@ -187,6 +187,7 @@ export interface LlmProvider {
   tokenSource: string;
   sessionId: string;
   hasKey: boolean;
+  connected: boolean;
   enabled: boolean;
   isDefault: boolean;
   createdAt: string;
