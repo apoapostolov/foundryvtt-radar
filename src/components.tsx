@@ -596,13 +596,16 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   const drawerMedia = (preview?.media || []).filter((media) => !genericMedia(media));
   const heroMedia = drawerMedia.find((media) => media.type === 'image') || null;
   const galleryMedia = drawerMedia.filter((media) => media !== heroMedia);
-  const heroUrl = heroMedia?.url || `/api/thumbnail/${encodeURIComponent(pkg.key)}`;
-  const heroCaption = heroMedia?.caption || 'catalog cover';
+  const [heroFailed, setHeroFailed] = React.useState(false);
+  React.useEffect(() => setHeroFailed(false), [pkg.key]);
+  const heroHue = hash(pkg.slug) % 360;
+  const heroUrl = heroMedia?.url || (heroFailed ? null : `/api/thumbnail/${encodeURIComponent(pkg.key)}`);
+  const heroCaption = heroMedia?.caption || (heroFailed ? 'generated cover' : 'catalog cover');
   const protectionLabel = pkg.postAt ? 'PATREON' : 'STORE';
   React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
-  const [zoom, setZoom] = React.useState<{ url: string; source: string; caption: string } | null>(null);
+  const [zoom, setZoom] = React.useState<{ url: string | null; source: string; caption: string; hue: number } | null>(null);
   const links = React.useMemo(() => {
     const found: { label: string; url: string }[] = [];
     const add = (label: string, url: string | null | undefined) => {
@@ -669,14 +672,24 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             {premium && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{protectionLabel}</span>}
           </div>
 
-          <div className="drawer-hero">
-            <img
-              src={heroUrl}
-              alt={heroCaption || pkg.name}
-              loading="lazy"
-              onError={(event) => { event.currentTarget.style.display = 'none'; }}
-              onClick={() => setZoom({ url: heroUrl, source: mediaTarget(heroUrl, preview?.sourceUrl || pkg.source_url), caption: heroCaption || pkg.name })}
-            />
+          <div className={`drawer-hero ${heroUrl ? '' : 'generated'}`} style={{ '--hue': heroHue } as React.CSSProperties}>
+            {heroUrl ? (
+              <img
+                src={heroUrl}
+                alt={heroCaption || pkg.name}
+                loading="lazy"
+                onError={() => setHeroFailed(true)}
+                onClick={() => setZoom({ url: heroUrl, source: mediaTarget(heroUrl, preview?.sourceUrl || pkg.source_url), caption: heroCaption || pkg.name, hue: heroHue })}
+              />
+            ) : (
+              <button
+                className="drawer-hero-fallback"
+                onClick={() => setZoom({ url: null, source: preview?.sourceUrl || pkg.source_url || `https://foundryvtt.com/packages/${pkg.slug}`, caption: pkg.name, hue: heroHue })}
+                aria-label={`Zoom generated cover for ${pkg.name}`}
+              >
+                <span>{pkg.name.slice(0, 1).toUpperCase()}</span>
+              </button>
+            )}
             <span>{preview?.sourceName || 'Catalog'} · {heroCaption}</span>
           </div>
           {!!galleryMedia.length && (
@@ -690,7 +703,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
                   title={media.caption}
                   onClick={media.type === 'video' ? undefined : (event) => {
                     event.preventDefault();
-                    setZoom({ url: media.url, source: mediaTarget(media.url, preview?.sourceUrl), caption: media.caption || pkg.name });
+                    setZoom({ url: media.url, source: mediaTarget(media.url, preview?.sourceUrl), caption: media.caption || pkg.name, hue: heroHue });
                   }}
                 >
                   {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
@@ -818,7 +831,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             ) : <p className="muted">Description and version history load on demand from the Foundry catalog.</p>}
           </section>
         </div>
-        {zoom && <ImageLightbox imageUrl={zoom.url} sourceUrl={zoom.source} caption={zoom.caption} onClose={() => setZoom(null)} />}
+        {zoom && <ImageLightbox imageUrl={zoom.url} sourceUrl={zoom.source} caption={zoom.caption} hue={zoom.hue} onClose={() => setZoom(null)} />}
       </aside>
     </div>
   );
