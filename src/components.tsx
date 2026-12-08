@@ -92,7 +92,21 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
   const Icon = typeIcon(pkg.type);
   const hue = hash(pkg.slug) % 360;
   return (
-    <div className={`thumb ${size}`} style={{ '--hue': hue } as React.CSSProperties}>
+    <div
+      className={`thumb ${size}`}
+      style={{ '--hue': hue } as React.CSSProperties}
+      role={onZoom ? 'button' : undefined}
+      tabIndex={onZoom ? 0 : undefined}
+      aria-label={onZoom ? `Zoom ${pkg.name} image` : undefined}
+      onClickCapture={onZoom ? (event) => { event.stopPropagation(); onZoom(); } : undefined}
+      onKeyDown={onZoom ? (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          onZoom();
+        }
+      } : undefined}
+    >
       <div className="thumb-fallback">
         <span>{pkg.name.slice(0, 1).toUpperCase()}</span>
         <Icon size={size === 'row' ? 13 : 22} strokeWidth={1.3} />
@@ -105,7 +119,6 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
           className={loaded ? 'shown' : ''}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
-          onClick={onZoom ? (event) => { event.stopPropagation(); onZoom(); } : undefined}
           title={onZoom ? 'Zoom image' : undefined}
         />
       )}
