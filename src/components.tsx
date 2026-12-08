@@ -63,7 +63,30 @@ function hash(value: string): number {
   return result;
 }
 
-export function Thumb({ pkg, size = 'card' }: { pkg: Package; size?: 'card' | 'row' }) {
+export function ImageLightbox({ imageUrl, sourceUrl, caption, onClose }: {
+  imageUrl: string; sourceUrl: string; caption: string; onClose: () => void;
+}) {
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom" onClick={onClose}>
+      <button className="lightbox-close icon-btn" onClick={onClose} aria-label="Close image zoom"><X size={20} /></button>
+      <div className="lightbox-body" onClick={(event) => event.stopPropagation()}>
+        <img src={imageUrl} alt={caption} />
+        <div className="lightbox-foot">
+          <span>{caption}</span>
+          <a href={sourceUrl} target="_blank" rel="noreferrer">Open source page <ExternalLink size={13} /></a>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'card' | 'row'; onZoom?: () => void }) {
   const [failed, setFailed] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
   const Icon = typeIcon(pkg.type);
@@ -82,6 +105,8 @@ export function Thumb({ pkg, size = 'card' }: { pkg: Package; size?: 'card' | 'r
           className={loaded ? 'shown' : ''}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
+          onClick={onZoom ? (event) => { event.stopPropagation(); onZoom(); } : undefined}
+          title={onZoom ? 'Zoom image' : undefined}
         />
       )}
     </div>
@@ -371,9 +396,10 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
   pkg: Package; onOpen: () => void; onWatch: () => void;
 }) {
   const Icon = typeIcon(pkg.type);
+  const [zoomed, setZoomed] = React.useState(false);
   return (
     <article className={`pkg-card ${pkg.type} ${pkg.watch ? 'watched' : ''}`} onClick={onOpen}>
-      <Thumb pkg={pkg} />
+      <Thumb pkg={pkg} onZoom={() => setZoomed(true)} />
       <div className="card-head">
         <span className={`type-pill ${pkg.type}`}><Icon size={12} /> {TYPE_LABEL[pkg.type]}</span>
         <span className="badges">
@@ -411,6 +437,12 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
         <span>first seen {relative(pkg.first_seen_at)}</span>
         <span className="score-value">{pkg.score}</span>
       </div>
+      {zoomed && <ImageLightbox
+        imageUrl={`/api/thumbnail/${encodeURIComponent(pkg.key)}`}
+        sourceUrl={pkg.source_url || `https://foundryvtt.com/packages/${pkg.slug}`}
+        caption={pkg.name}
+        onClose={() => setZoomed(false)}
+      />}
     </article>
   );
 }
@@ -547,6 +579,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
+  const [zoom, setZoom] = React.useState<{ url: string; source: string; caption: string } | null>(null);
   const links = React.useMemo(() => {
     const found: { label: string; url: string }[] = [];
     const add = (label: string, url: string | null | undefined) => {
@@ -614,13 +647,29 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
           </div>
 
           <div className="drawer-hero">
-            <img src={heroUrl} alt={heroCaption || pkg.name} loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+            <img
+              src={heroUrl}
+              alt={heroCaption || pkg.name}
+              loading="lazy"
+              onError={(event) => { event.currentTarget.style.display = 'none'; }}
+              onClick={() => setZoom({ url: heroUrl, source: mediaTarget(heroUrl, preview?.sourceUrl || pkg.source_url), caption: heroCaption || pkg.name })}
+            />
             <span>{preview?.sourceName || 'Catalog'} · {heroCaption}</span>
           </div>
           {!!galleryMedia.length && (
             <div className="drawer-gallery">
               {galleryMedia.map((media) => (
-                <a href={mediaTarget(media.url, preview?.sourceUrl)} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
+                <a
+                  href={mediaTarget(media.url, preview?.sourceUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  key={media.url}
+                  title={media.caption}
+                  onClick={media.type === 'video' ? undefined : (event) => {
+                    event.preventDefault();
+                    setZoom({ url: media.url, source: mediaTarget(media.url, preview?.sourceUrl), caption: media.caption || pkg.name });
+                  }}
+                >
                   {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
                 </a>
               ))}
@@ -746,6 +795,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             ) : <p className="muted">Description and version history load on demand from the Foundry catalog.</p>}
           </section>
         </div>
+        {zoom && <ImageLightbox imageUrl={zoom.url} sourceUrl={zoom.source} caption={zoom.caption} onClose={() => setZoom(null)} />}
       </aside>
     </div>
   );
