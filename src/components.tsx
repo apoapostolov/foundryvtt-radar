@@ -273,6 +273,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
     favorites: localSystems.filter((system) => system.favorite).length,
     gallery: galleryItems.length,
     patreon: patreonCount,
+    store: stats?.storeTotal,
   };
   return (
     <aside className="sidebar">

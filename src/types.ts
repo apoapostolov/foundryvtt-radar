@@ -54,6 +54,7 @@ export interface Stats {
   lastSync: { id: number; started_at: string; status: string; counts: Record<string, number> } | null;
   newWindowHours: number;
   changedWindowHours: number;
+  storeTotal: number;
 }
 
 export interface FeedEvent {

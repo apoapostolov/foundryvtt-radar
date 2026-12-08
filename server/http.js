@@ -337,13 +337,14 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
     const settings = getSettings();
+    const storeFeed = storeProducts(500, 'updated');
     const packages = [
       ...allPackages(),
-      ...storeProducts(500, 'updated').items.map((row) => storePackage(row, settings)),
+      ...storeFeed.items.map((row) => storePackage(row, settings)),
     ];
     return sendJson(res, 200, {
       settings,
-      stats: stats(packages, settings),
+      stats: { ...stats(packages, settings), storeTotal: storeFeed.stats.total },
       sync: syncStatus(),
     });
   }
