@@ -157,6 +157,8 @@ export function getDb() {
   return db;
 }
 
+const normalizeKey = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
 const asJson = (value, fallback) => {
   try {
     return JSON.parse(value);
@@ -401,7 +403,24 @@ export function savePreview(key, payload) {
 }
 
 export function getLocalSystems() {
-  return getDb().prepare('SELECT * FROM local_systems ORDER BY favorite DESC, title COLLATE NOCASE').all();
+  const rows = getDb().prepare('SELECT * FROM local_systems').all();
+  const catalog = new Set(getDb().prepare('SELECT key FROM packages').all().map((row) => row.key));
+  rows.sort((a, b) => (
+    (b.favorite || 0) - (a.favorite || 0)
+    || String(a.title || a.id).localeCompare(String(b.title || b.id))
+    || Number(catalog.has(b.package_key)) - Number(catalog.has(a.package_key))
+    || String(a.id).length - String(b.id).length
+  ));
+  const titles = new Set();
+  const keys = new Set();
+  return rows.filter((row) => {
+    const title = normalizeKey(row.title || row.id);
+    const key = row.package_key ? `pkg:${row.package_key}` : `id:${row.id}`;
+    if (titles.has(title) || keys.has(key)) return false;
+    titles.add(title);
+    keys.add(key);
+    return true;
+  });
 }
 
 export function saveLocalSystem(row) {
@@ -417,9 +436,17 @@ export function saveLocalSystem(row) {
 }
 
 export function setLocalSystemFavorite(id, favorite) {
-  getDb().prepare('UPDATE local_systems SET favorite = ? WHERE id = ?').run(favorite ? 1 : 0, id);
-  const row = getDb().prepare('SELECT package_key FROM local_systems WHERE id = ?').get(id);
-  if (row?.package_key) saveUserState(row.package_key, { favorite });
+  const db = getDb();
+  const target = db.prepare('SELECT * FROM local_systems WHERE id = ?').get(id);
+  if (!target) return getLocalSystems();
+  const title = normalizeKey(target.title || target.id);
+  const related = db.prepare('SELECT id, package_key FROM local_systems').all().filter((row) => (
+    row.package_key === target.package_key || normalizeKey(row.id) === title || row.id === id
+  ));
+  const update = db.prepare('UPDATE local_systems SET favorite = ? WHERE id = ?');
+  for (const row of related) update.run(favorite ? 1 : 0, row.id);
+  const packageKeys = [...new Set(related.map((row) => row.package_key).filter(Boolean))];
+  for (const key of packageKeys) saveUserState(key, { favorite: key === target.package_key && favorite ? 1 : 0 });
   return getLocalSystems();
 }
 
