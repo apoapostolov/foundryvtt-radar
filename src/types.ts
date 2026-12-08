@@ -58,6 +58,15 @@ export interface FeedEvent {
   slug: string;
 }
 
+export interface Capability {
+  core: { minimum: string | null; verified: string | null; maximum: string | null; source: string };
+  systems: { id: string; source: string }[];
+  requires: { id: string | null; type: string | null; manifest: string | null }[];
+  protection: string;
+  directInstall: boolean | null;
+  purchaseUrl: string | null;
+}
+
 export interface Detail {
   manifestUrl?: string | null;
   description?: string | null;
@@ -66,6 +75,7 @@ export interface Detail {
   fetchedAt?: string;
   cached?: boolean;
   systems?: { system_id: string; source: string }[];
+  capability?: Capability | null;
   post?: { published_at: string; title: string | null; url: string | null; manifest_url: string | null; archive_url: string | null } | null;
 }
 

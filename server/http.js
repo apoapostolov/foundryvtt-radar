@@ -23,6 +23,7 @@ import {
 } from './db.js';
 import { configureSchedule, fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
 import { getThumbnail } from './images.js';
+import { capabilityFromCatalog } from './parse.js';
 import { getPreviewFor } from './preview.js';
 import { assetPath, galleryItems } from './gallery.js';
 import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
@@ -276,7 +277,8 @@ async function handleApi(req, res, url) {
       const detail = getDetail(key);
       const history = getEvents({ key, limit: 100 });
       const post = getDb().prepare('SELECT published_at, url FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(key);
-      return sendJson(res, 200, { package: withDerived(pkg, settings, post?.published_at || null), detail, history, systems: getModuleSystems(key), post });
+      const capability = detail?.capability || (detail ? capabilityFromCatalog({ ...detail, labels: pkg.labels }) : null);
+      return sendJson(res, 200, { package: withDerived(pkg, settings, post?.published_at || null), detail, history, systems: getModuleSystems(key), post, capability });
     }
     if (method === 'POST') {
       const patch = await readBody(req);
@@ -385,7 +387,7 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     if (!body.key) return sendJson(res, 400, { error: 'key is required' });
     try {
-      return sendJson(res, 200, await fetchDetail(body.key));
+      return sendJson(res, 200, await fetchDetail(body.key, Boolean(body.force)));
     } catch (error) {
       return sendJson(res, 502, { error: error.message });
     }

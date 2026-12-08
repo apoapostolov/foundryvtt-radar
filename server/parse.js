@@ -139,16 +139,23 @@ export function parseDetail(html, nowMs = Date.now()) {
   const manifest = html.match(/href="([^"]+)"\s+title="Manifest Installation URL"/i);
   const descriptionMatch = html.match(/<article\s+class="primary-content package-description">([\s\S]*?)<\/article>/i);
   let description = descriptionMatch ? textOf(descriptionMatch[1]) : null;
-  if (description) {
-    description = description
-      .replace(/^(?:author:|source:|project:)[^]{0,80}?(?=[A-Z])/i, '')
-      .slice(0, 4000);
-  }
+  if (description) description = description.slice(0, 4000);
 
   const categoryBlocks = [...html.matchAll(/<h2>Categories<\/h2>([\s\S]*?)<\/section>/gi)];
   const categories = categoryBlocks.length
     ? [...categoryBlocks[0][1].matchAll(/title="([^"]+)"/g)].map((m) => m[1])
     : [];
+
+  const generationMatch = html.match(/class="tag generation"[^>]*>([\s\S]*?)<\/span>/i);
+  const generationText = generationMatch ? textOf(generationMatch[1]) : null;
+  const supportedMatch = html.match(/<h2>Supported Game Systems<\/h2>([\s\S]*?)<\/section>/i);
+  const catalogSystems = supportedMatch
+    ? [...supportedMatch[1].matchAll(/title="([^"]+)"/g)].map((match) => match[1])
+    : [];
+  const marketplaceMatch = html.match(/<a[^>]+class="[^"]*marketplace[^"]*"[^>]*>/i)
+    || html.match(/<a[^>]+title="[^"]*Purchase[^"]*"[^>]*>/i);
+  const purchaseRaw = marketplaceMatch ? (marketplaceMatch[0].match(/href="([^"]+)"/i) || [])[1] || null : null;
+  const purchaseUrl = purchaseRaw && /^https?:\/\//i.test(purchaseRaw) ? purchaseRaw : null;
 
   const versionItems = [...html.matchAll(/<li\s+class="package-version flexrow">([\s\S]*?)<\/li>/g)];
   const versions = versionItems.map((m) => {
@@ -158,5 +165,25 @@ export function parseDetail(html, nowMs = Date.now()) {
     return { version: version.replace(/^version\s*/i, ''), createdAt: parseRelativeTime(createdText, nowMs), createdText };
   });
 
-  return { manifestUrl: manifest ? manifest[1] : null, description, categories, versions };
+  return { manifestUrl: manifest ? manifest[1] : null, description, categories, versions, generationText, catalogSystems, purchaseUrl };
+}
+
+export function capabilityFromCatalog(detail = {}) {
+  const text = String(detail.generationText || '');
+  const verified = (text.match(/Verified\s+(\d+(?:\.\d+)?)/i) || [])[1] || null;
+  const range = text.match(/Versions?\s+(\d+(?:\.\d+)?)\s+(?:to|-)\s+(\d+(?:\.\d+)?)/i);
+  const numbers = text.match(/\d+(?:\.\d+)?/g) || [];
+  return {
+    core: {
+      minimum: range ? range[1] : numbers[0] || null,
+      maximum: range ? range[2] : null,
+      verified,
+      source: 'catalog',
+    },
+    systems: (detail.catalogSystems || []).map((id) => ({ id, source: 'catalog' })),
+    requires: [],
+    protection: (detail.labels || []).includes('premium') ? 'premium' : 'free',
+    directInstall: null,
+    purchaseUrl: detail.purchaseUrl || null,
+  };
 }

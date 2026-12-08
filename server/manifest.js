@@ -1,5 +1,5 @@
 import { USER_AGENT } from './config.js';
-import { getDetail, getPackage, setModuleSystems } from './db.js';
+import { getDetail, getPackage, saveDetail, setModuleSystems } from './db.js';
 import { fetchDetail } from './sync.js';
 
 function addSystems(target, value) {
@@ -13,6 +13,27 @@ export function manifestSystems(manifest) {
   if (Array.isArray(manifest.relationships?.systems)) manifest.relationships.systems.forEach((entry) => addSystems(ids, entry));
   if (typeof manifest.system === 'string') addSystems(ids, manifest.system);
   return ids;
+}
+
+export function capabilityFromManifest(manifest) {
+  const compatibility = manifest.compatibility || {};
+  const requires = (manifest.relationships?.requires || []).map((entry) => ({
+    id: entry.id || null,
+    type: entry.type || null,
+    manifest: entry.manifest || null,
+  }));
+  return {
+    core: {
+      minimum: compatibility.minimum ?? null,
+      verified: compatibility.verified ?? null,
+      maximum: compatibility.maximum ?? null,
+      source: 'manifest',
+    },
+    requires,
+    protection: manifest.protected ? 'protected' : 'free',
+    directInstall: Boolean(manifest.download) && !manifest.protected,
+    purchaseUrl: null,
+  };
 }
 
 export function downloadUrl(manifest, base) {
@@ -42,6 +63,8 @@ export async function fetchManifest(key) {
   const manifest = await response.json();
   const systems = manifestSystems(manifest);
   if (systems.length) setModuleSystems(key, systems, 'manifest');
+  const capability = capabilityFromManifest(manifest);
+  saveDetail(key, { capability, manifestFetchedAt: new Date().toISOString() });
   return {
     key,
     url,
@@ -50,6 +73,7 @@ export async function fetchManifest(key) {
     id: manifest.id || null,
     download: downloadUrl(manifest, url),
     protected: Boolean(manifest.protected),
+    capability,
     systems,
   };
 }

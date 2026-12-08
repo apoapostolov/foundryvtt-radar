@@ -559,6 +559,23 @@ export function DetailDrawer({ pkg, detail, preview, onClose, onPatch, onLoadDet
             </div>
           </section>
 
+          {detail?.capability && (
+            <section>
+              <h4>Capability</h4>
+              <div className="facts compact">
+                <div><small>Foundry versions</small><strong>{detail.capability.core.minimum || '?'}
+                  {detail.capability.core.maximum ? ` - ${detail.capability.core.maximum}` : '+'}</strong></div>
+                <div><small>Verified</small><strong>{detail.capability.core.verified || 'unknown'}</strong></div>
+              </div>
+              {!!detail.capability.requires.length && (
+                <div className="label-row"><span className="mini-tag">requires</span>
+                  {detail.capability.requires.map((entry) => <span className="mini-tag" key={entry.id || entry.manifest || ''}>{entry.id || entry.type || 'dependency'}</span>)}
+                </div>
+              )}
+              {detail.capability.purchaseUrl && <div className="link-row"><a href={detail.capability.purchaseUrl} target="_blank" rel="noreferrer">Purchase page <ExternalLink size={13} /></a></div>}
+            </section>
+          )}
+
           {pkg.type === 'module' && (
             <section>
               <div className="section-head"><h4>Compatible systems</h4><button onClick={onIndexSystems}>Index from manifest</button></div>

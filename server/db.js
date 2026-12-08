@@ -407,7 +407,7 @@ export function getDetail(key) {
 
 export function saveDetail(key, payload) {
   getDb()
-    .prepare('INSERT INTO detail_cache (package_key, payload, fetched_at) VALUES (?, ?, ?) ON CONFLICT(package_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at')
+    .prepare('INSERT INTO detail_cache (package_key, payload, fetched_at) VALUES (?, ?, ?) ON CONFLICT(package_key) DO UPDATE SET payload = json_patch(payload, excluded.payload), fetched_at = excluded.fetched_at')
     .run(key, JSON.stringify(payload), new Date().toISOString());
 }
 

@@ -20,10 +20,10 @@ export const api = {
   packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
   events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
   detail: async (key: string) => {
-    const response = await request<{ detail: Detail; systems: { system_id: string; source: string }[]; post: Detail['post'] }>(
+    const response = await request<{ detail: Detail; systems: { system_id: string; source: string }[]; post: Detail['post']; capability: Detail['capability'] }>(
       `/api/package/${encodeURIComponent(key)}`,
     );
-    return { ...(response.detail || {}), systems: response.systems || [], post: response.post || null };
+    return { ...(response.detail || {}), systems: response.systems || [], post: response.post || null, capability: response.capability || null };
   },
   loadDetail: (key: string) => request<Detail>('/api/detail', { method: 'POST', body: JSON.stringify({ key }) }),
   mark: (key: string, patch: Partial<Package>) => request<{ package: Package }>(`/api/package/${encodeURIComponent(key)}`, {
