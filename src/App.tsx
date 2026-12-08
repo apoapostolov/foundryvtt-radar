@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from './api';
 import {
-  ActivityFeed, DetailDrawer, EmptyState, FilterBar, ImageLightbox, Metric, PackageCard,
+  ActivityFeed, CardGrid, DetailDrawer, EmptyState, FilterBar, ImageLightbox, Metric, PackageCard,
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
@@ -659,7 +659,7 @@ export default function App() {
               ) : items.length === 0 ? (
                 <EmptyState view={view} onSync={triggerSync} />
               ) : mode === 'grid' ? (
-                <div className="card-grid">
+                <CardGrid>
                   {items.map((pkg) => (
                     <PackageCard
                       key={pkg.key} pkg={pkg}
@@ -667,7 +667,7 @@ export default function App() {
                       onWatch={() => patchPackage(pkg.key, { watch: pkg.watch ? 0 : 1 })}
                     />
                   ))}
-                </div>
+                </CardGrid>
               ) : (
                 <PackageTable
                   items={items} onOpen={openPackage}

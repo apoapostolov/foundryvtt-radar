@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink, LayoutGrid, List, RefreshCw, ShoppingBag, X } from 'lucide-react';
 import { ImageLightbox, relative } from './components';
+import { useCardTitleRows } from './useCardTitleRows';
 import type { Package, StoreFeed, StoreProduct } from './types';
 
 type StoreSort = 'updated' | 'seen' | 'price';
@@ -117,6 +118,8 @@ export function StoreFeedPanel({ feed, busy, sort, onSort, onSync }: {
     const saved = localStorage.getItem('radar.storeMode');
     return saved === 'cards' || saved === 'table' ? saved : 'cards';
   });
+  const cardsRef = React.useRef<HTMLDivElement>(null);
+  useCardTitleRows(cardsRef, '.store-card', '.store-card-main strong');
   const [selected, setSelected] = React.useState<StoreProduct | null>(null);
   const [zoom, setZoom] = React.useState<{ url: string; caption: string; source: string } | null>(null);
   React.useEffect(() => { localStorage.setItem('radar.storeMode', mode); }, [mode]);
@@ -147,7 +150,7 @@ export function StoreFeedPanel({ feed, busy, sort, onSort, onSync }: {
       {!!feed?.stats?.total && <div className="panel store-summary"><span><strong>{feed.stats.total}</strong> products tracked</span><span><strong>{feed.stats.priced}</strong> with prices</span></div>}
       {!items.length && <div className="panel updates-empty">No store products captured yet. Sync the feed to discover new releases.</div>}
       {mode === 'cards' ? (
-        <div className="store-cards">
+        <div className="store-cards" ref={cardsRef}>
           {items.map((product) => (
             <article className="panel store-card" key={product.key}>
               <StoreThumb product={product} onZoom={() => openZoom(product.image_url, `${product.title} cover`, product.url)} />

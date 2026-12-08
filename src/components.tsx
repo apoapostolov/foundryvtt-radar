@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { api } from './api';
+import { useCardTitleRows } from './useCardTitleRows';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
@@ -425,6 +426,12 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSo
       </div>
     </div>
   );
+}
+
+export function CardGrid({ children }: { children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  useCardTitleRows(ref, '.pkg-card', 'h3');
+  return <div className="card-grid" ref={ref}>{children}</div>;
 }
 
 export function PackageCard({ pkg, onOpen, onWatch }: {
