@@ -17,6 +17,51 @@ npm run dev
 
 The UI opens at `http://127.0.0.1:5173` and the API listens at `http://127.0.0.1:4173`. To run the built app instead, use `npm run build` followed by `npm start`. A one-off snapshot is available with `npm run sync`. For a persistent Windows service, run `scripts/install-service.ps1` from an elevated PowerShell. It installs NSSM service `FoundryRadar` with automatic start.
 
+## MCP for AI agents
+
+The repository includes a stdio MCP server in `mcp-server/`. It uses the same local API as the web UI, so agents can search the catalog, inspect metadata and source links, sync feeds, and manage installed packages. Start Radar before connecting an agent.
+
+Install the MCP dependencies from the repository root:
+
+```bash
+cd mcp-server
+npm install
+```
+
+Add this server to an MCP client that starts local processes. Replace the path when the checkout lives elsewhere. The `RADAR_API_URL` value may be omitted when the API uses `http://127.0.0.1:4173`.
+
+```json
+{
+  "mcpServers": {
+    "foundryvtt-radar": {
+      "command": "node",
+      "args": ["C:/git-public/foundryvtt-radar/mcp-server/server.js"],
+      "env": {
+        "RADAR_API_URL": "http://127.0.0.1:4173"
+      }
+    }
+  }
+}
+```
+
+The server exposes 15 tools. Discovery tools cover catalog search, package facts, preview media and source links, store products, updates, and detected local packages. Sync tools start the feed sync and report progress. Change tools install, update, uninstall, roll back, rescan, and mark packages. Agents should call `radar_install` or `radar_update` with `dryRun: true` before applying a change.
+
+## Agent setup
+
+An AI agent can install the app and configure the MCP server from a shell. Skip `git clone` when the checkout already exists.
+
+```bash
+git clone https://github.com/apoapostolov/foundryvtt-radar.git
+cd foundryvtt-radar
+npm install
+cd mcp-server && npm install && cd ..
+npm run dev
+```
+
+The agent then writes the MCP JSON above into the client config. Restart the client so it loads the new server. Verify the connection by calling `radar_status`.
+
+See [MCP server setup](mcp-server/README.md) and the [Radar agent skill](skills/foundry-vtt-radar/SKILL.md) for the full tool and API contract.
+
 ## What you can do
 
 **Browse and filter the catalog.** The table view is the default, with one-line rows and ellipsis normalization so names and descriptions stay readable. Hovering a row opens a preview with the normalized description and media found on the Foundry catalog page, GitHub or Patreon. The grid view uses locally cached hero images from the same sources, with a designed fallback when no image is available. Search, type and version filters, saved views, and a filter for packages that support your systems are available in the toolbar.
@@ -41,6 +86,8 @@ There is no public JSON API for the Foundry package directory. The collector fet
 
 - [How catalog data is collected](docs/catalog-data.md)
 - [Updates and local installs](docs/updates-and-local-installs.md)
+- [MCP server setup](mcp-server/README.md)
+- [Radar agent skill](skills/foundry-vtt-radar/SKILL.md)
 
 ## Assets
 
