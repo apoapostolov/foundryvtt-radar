@@ -12,7 +12,7 @@ import type {
 } from './types';
 
 function buildParams(view: ViewId, state: {
-  type: string; q: string; sort: string; generation: string; compat: boolean; system: string; limit?: number;
+  type: string; q: string; sort: string; generation: string; installed: string; compat: boolean; system: string; limit?: number;
 }): URLSearchParams {
   const params = new URLSearchParams();
   params.set('limit', String(state.limit || 300));
@@ -21,6 +21,7 @@ function buildParams(view: ViewId, state: {
   if (state.type) params.set('type', state.type);
   if (state.q) params.set('q', state.q);
   if (state.generation) params.set('generation', state.generation);
+  if (state.installed) params.set('installed', state.installed === 'installed' ? '1' : '0');
   if (state.compat) params.set('compatible', '1');
   if (state.system) params.set('system', state.system);
   params.set('muted', view === 'hidden' ? '1' : '0');
@@ -72,6 +73,7 @@ export default function App() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('score');
   const [generation, setGeneration] = useState('');
+  const [installed, setInstalled] = useState('');
   const [compat, setCompat] = useState(false);
   const [system, setSystem] = useState('');
   const [mode, setMode] = useState<'grid' | 'table'>(() => {
@@ -165,7 +167,7 @@ export default function App() {
   const refreshPackages = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await api.packages(buildParams(view, { type, q, sort, generation, compat, system, limit }));
+      const result = await api.packages(buildParams(view, { type, q, sort, generation, installed, compat, system, limit }));
       setItems(result.items);
       setTotal(result.total);
       setError(null);
@@ -174,7 +176,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [view, type, q, sort, generation, compat, system, limit]);
+  }, [view, type, q, sort, generation, installed, compat, system, limit]);
 
   const updateRail = useCallback(() => {
     const element = contentRef.current;
@@ -204,7 +206,7 @@ export default function App() {
 
   useEffect(() => { refreshMeta(); }, [refreshMeta]);
 
-  useEffect(() => { setLimit(300); }, [view, type, q, generation, compat, system]);
+  useEffect(() => { setLimit(300); }, [view, type, q, generation, installed, compat, system]);
   useEffect(() => { localStorage.setItem('radar.mode', mode); }, [mode]);
   useEffect(() => {
     const timer = setTimeout(refreshPackages, q ? 250 : 0);
@@ -442,11 +444,12 @@ export default function App() {
                 q={q} setQ={setQ} sort={sort} setSort={setSort}
                 type={type} setType={setType} mode={mode} setMode={setMode}
                 generation={generation} setGeneration={setGeneration}
+                installed={installed} setInstalled={setInstalled}
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
                 presets={presets}
                 searchRef={searchRef}
-                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, compat, system, limit: 300 }).toString())
+                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, installed, compat, system, limit: 300 }).toString())
                   .then(() => refreshMeta())
                   .catch((err) => setError((err as Error).message))}
                 onApplyPreset={(preset) => {
@@ -456,6 +459,7 @@ export default function App() {
                   setQ(params.get('q') || '');
                   setSort(params.get('sort') || 'score');
                   setGeneration(params.get('generation') || '');
+                  setInstalled(params.get('installed') === '1' ? 'installed' : params.get('installed') === '0' ? 'uninstalled' : '');
                   setCompat(params.get('compatible') === '1');
                   setSystem(params.get('system') || '');
                 }}

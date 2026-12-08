@@ -298,6 +298,7 @@ async function handleApi(req, res, url) {
       compatible: searchParams.get('compatible') === '1',
       ignoredUpdates: searchParams.get('ignoreUpdates') === '1',
       system: searchParams.get('system') || null,
+      installed: searchParams.get('installed') === '1' ? true : searchParams.get('installed') === '0' ? false : null,
     }).map((pkg) => withDerived(pkg, settings, postMap.get(pkg.key) || null));
 
     if (searchParams.get('new') === '1') items = items.filter((item) => item.isNew);

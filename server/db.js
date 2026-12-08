@@ -408,6 +408,8 @@ export function filterPackages(filters = {}) {
   if (filters.muted === false) where.push('COALESCE(u.muted, 0) = 0');
   if (filters.includeAbsent !== true) where.push('p.absent_since IS NULL');
   if (filters.ignoredUpdates === true) where.push('COALESCE(u.ignore_updates, 0) = 1');
+  if (filters.installed === true) where.push('COALESCE(u.installed, 0) = 1');
+  if (filters.installed === false) where.push('COALESCE(u.installed, 0) = 0');
 
   const sql = `
     SELECT p.*, u.watch, u.muted, u.installed, u.favorite, u.ignore_updates, u.labels AS user_labels, u.note

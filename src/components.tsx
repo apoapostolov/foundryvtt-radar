@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
-  Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
+  Download, Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
   LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info, Ban, Github, FileText, ShoppingBag,
 } from 'lucide-react';
 import type {
@@ -278,12 +278,13 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
+export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, installed, setInstalled, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
   q: string; setQ: (q: string) => void;
   sort: string; setSort: (sort: string) => void;
   type: string; setType: (type: string) => void;
   mode: 'grid' | 'table'; setMode: (mode: 'grid' | 'table') => void;
   generation: string; setGeneration: (value: string) => void;
+  installed: string; setInstalled: (value: string) => void;
   compat: boolean; setCompat: (value: boolean) => void;
   system: string; setSystem: (value: string) => void;
   presets: Preset[];
@@ -313,6 +314,14 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
           {system && <button className="chip on" onClick={() => setSystem('')}>{system} <X size={11} /></button>}
         </div>
         <div className="filter-spacer" />
+        <div className="generation">
+          <Download size={14} />
+          <select value={installed} onChange={(e) => setInstalled(e.target.value)} aria-label="Install state">
+            <option value="">All install states</option>
+            <option value="installed">Installed</option>
+            <option value="uninstalled">Uninstalled</option>
+          </select>
+        </div>
         <div className="generation">
           <Filter size={14} />
           <select value={generation} onChange={(e) => setGeneration(e.target.value)} aria-label="Foundry version">
