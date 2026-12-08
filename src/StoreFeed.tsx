@@ -58,7 +58,7 @@ export function StoreDrawer({ product, onClose, onZoom }: { product: StoreProduc
             {priceLabel(product) && <span className="store-price">{priceLabel(product)}</span>}
           </div>
         </header>
-        <div className="drawer-body">
+        <div className="drawer-scroll">
           {product.image_url && (
             <button className="drawer-hero" onClick={() => onZoom(product.image_url!, `${product.title} cover`, product.url)} aria-label={`Zoom ${product.title} cover`}>
               <img src={product.image_url} alt="" />
