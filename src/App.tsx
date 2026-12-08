@@ -22,7 +22,8 @@ function buildParams(view: ViewId, state: {
   if (state.type) params.set('type', state.type);
   if (state.q) params.set('q', state.q);
   if (state.generation) params.set('generation', state.generation);
-  if (state.installed) params.set('installed', state.installed === 'installed' ? '1' : '0');
+  if (state.installed === 'pending') params.set('pending', '1');
+  else if (state.installed) params.set('installed', state.installed === 'installed' ? '1' : '0');
   if (state.compat) params.set('compatible', '1');
   if (state.system) params.set('system', state.system);
   params.set('muted', view === 'hidden' ? '1' : '0');
@@ -638,7 +639,7 @@ export default function App() {
                   setQ(params.get('q') || '');
                   setSort(params.get('sort') || 'score');
                   setGeneration(params.get('generation') || '');
-                  setInstalled(params.get('installed') === '1' ? 'installed' : params.get('installed') === '0' ? 'uninstalled' : '');
+                  setInstalled(params.get('pending') === '1' ? 'pending' : params.get('installed') === '1' ? 'installed' : params.get('installed') === '0' ? 'uninstalled' : '');
                   setCompat(params.get('compatible') === '1');
                   setSystem(params.get('system') || '');
                 }}

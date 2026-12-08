@@ -339,6 +339,10 @@ async function handleApi(req, res, url) {
       installed: searchParams.get('installed') === '1' ? true : searchParams.get('installed') === '0' ? false : null,
     }).map((pkg) => withDerived(pkg, settings, postMap.get(pkg.key) || null));
 
+    if (searchParams.get('pending') === '1') {
+      const pending = new Set(availableUpdates().map((item) => item.key));
+      items = items.filter((item) => pending.has(item.key));
+    }
     if (searchParams.get('new') === '1') items = items.filter((item) => item.isNew);
     if (searchParams.get('changed') === '1') items = items.filter((item) => item.isChanged);
 
