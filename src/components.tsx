@@ -541,6 +541,8 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   const drawerMedia = (preview?.media || []).filter((media) => !genericMedia(media));
   const heroMedia = drawerMedia.find((media) => media.type === 'image') || null;
   const galleryMedia = drawerMedia.filter((media) => media !== heroMedia);
+  const heroUrl = heroMedia?.url || `/api/thumbnail/${encodeURIComponent(pkg.key)}`;
+  const heroCaption = heroMedia?.caption || 'catalog cover';
   const protectionLabel = pkg.postAt ? 'PATREON' : 'STORE';
   React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
@@ -611,12 +613,10 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             {premium && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{protectionLabel}</span>}
           </div>
 
-          {heroMedia && (
-            <div className="drawer-hero">
-              <img src={heroMedia.url} alt={heroMedia.caption || pkg.name} loading="lazy" />
-              <span>{preview?.sourceName} · {heroMedia.caption || 'source media'}</span>
-            </div>
-          )}
+          <div className="drawer-hero">
+            <img src={heroUrl} alt={heroCaption || pkg.name} loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+            <span>{preview?.sourceName || 'Catalog'} · {heroCaption}</span>
+          </div>
           {!!galleryMedia.length && (
             <div className="drawer-gallery">
               {galleryMedia.map((media) => (
@@ -685,22 +685,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
           <section>
             <h4>Note</h4>
             <textarea value={draftNote} onChange={(e) => setDraftNote(e.target.value)} onBlur={() => draftNote !== pkg.note && onPatch({ note: draftNote })} placeholder="Why does this package matter to you?" rows={3} />
-          </section>
-
-          <section>
-            <h4>Source content</h4>
-            {preview ? (
-              <>
-                {!summary && preview.description && <p className="description">{preview.description}</p>}
-                <div className="link-row"><a href={preview.sourceUrl} target="_blank" rel="noreferrer">{preview.sourceName} <ExternalLink size={13} /></a></div>
-              </>
-            ) : <p className="muted">Source content is still loading.</p>}
-            {detail?.post && (
-              <p className="patreon-source">
-                <Sparkles size={13} /> {detail.post.title || 'Patreon post'} · {relative(detail.post.published_at)}
-                {detail.post.url && <a href={detail.post.url} target="_blank" rel="noreferrer"> open post</a>}
-              </p>
-            )}
           </section>
 
           <section>
