@@ -1,0 +1,46 @@
+import type {
+  Detail, FeedEvent, LocalModule, LocalSystem, Package, Preview, Stats,
+  UpdateHistory, UpdateItem, UpdateResult,
+} from './types';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || `Request failed: ${response.status}`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  bootstrap: () => request<{ settings: Record<string, number>; stats: Stats }>('/api/bootstrap'),
+  packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
+  events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
+  detail: (key: string) => request<Detail>('/api/detail', { method: 'POST', body: JSON.stringify({ key }) }),
+  mark: (key: string, patch: Partial<Package>) => request<{ package: Package }>(`/api/package/${encodeURIComponent(key)}`, {
+    method: 'POST', body: JSON.stringify(patch),
+  }),
+  sync: () => request<{ started: boolean; reason?: string }>('/api/sync', { method: 'POST' }),
+  preview: (key: string) => request<Preview>(`/api/preview/${encodeURIComponent(key)}`),
+  local: () => request<{ dataPath: string; systems: LocalSystem[]; modules: LocalModule[] }>('/api/local'),
+  scanLocal: () => request<{ systems: number; modules: number; matchedSystems: number; matchedModules: number }>('/api/local/scan', { method: 'POST' }),
+  favoriteLocal: (id: string, favorite: boolean) => request<{ systems: LocalSystem[] }>('/api/local/favorite', {
+    method: 'POST', body: JSON.stringify({ id, favorite }),
+  }),
+  updates: () => request<{ items: UpdateItem[]; history: UpdateHistory[] }>('/api/updates'),
+  applyUpdates: (keys: string[], dryRun = false) => request<{ results: UpdateResult[] }>('/api/updates/apply', {
+    method: 'POST', body: JSON.stringify({ keys, dryRun }),
+  }),
+  rollback: (id: number) => request<{ ok: boolean; key: string }>('/api/updates/rollback', {
+    method: 'POST', body: JSON.stringify({ id }),
+  }),
+  manifestSystems: (key: string) => request<{ systems: string[] }>('/api/manifest/systems', {
+    method: 'POST', body: JSON.stringify({ key }),
+  }),
+  settings: (patch: Record<string, number>) => request<Record<string, number>>('/api/settings', {
+    method: 'PUT', body: JSON.stringify(patch),
+  }),
+};

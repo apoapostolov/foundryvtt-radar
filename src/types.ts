@@ -1,0 +1,138 @@
+export type PackageType = 'module' | 'system' | 'world';
+
+export interface Package {
+  key: string;
+  type: PackageType;
+  slug: string;
+  name: string;
+  author: string | null;
+  author_url: string | null;
+  source_url: string | null;
+  manifest_url: string | null;
+  version: string | null;
+  previous_version: string | null;
+  generation: string | null;
+  labels: string[];
+  description: string | null;
+  updated_at: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  changed_at: string | null;
+  absent_since: string | null;
+  watch: number;
+  muted: number;
+  installed: number;
+  favorite: number;
+  userLabels: string[];
+  note: string;
+  isNew: boolean;
+  isChanged: boolean;
+  recency: number;
+  score: number;
+}
+
+export interface Stats {
+  total: number;
+  perType: Record<string, number>;
+  newToday: number;
+  changedToday: number;
+  newWeek: number;
+  changedWeek: number;
+  watched: number;
+  muted: number;
+  lastSync: { id: number; started_at: string; status: string; counts: Record<string, number> } | null;
+  newWindowHours: number;
+  changedWindowHours: number;
+}
+
+export interface FeedEvent {
+  id: number;
+  package_key: string;
+  kind: 'new' | 'version' | string;
+  payload: { from?: string; to?: string; version?: string };
+  at: string;
+  name: string;
+  type: PackageType;
+  slug: string;
+}
+
+export interface Detail {
+  manifestUrl?: string | null;
+  description?: string | null;
+  categories?: string[];
+  versions?: { version: string; createdAt: string | null; createdText: string }[];
+  fetchedAt?: string;
+  cached?: boolean;
+}
+
+export interface LocalSystem {
+  id: string;
+  title: string;
+  version: string | null;
+  package_key: string | null;
+  favorite: number;
+  scanned_at: string;
+}
+
+export interface LocalModule {
+  id: string;
+  title: string;
+  version: string | null;
+  folder: string;
+  package_key: string;
+}
+
+export interface Preview {
+  key: string;
+  sourceUrl: string;
+  sourceName: string;
+  title: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  facts: string[];
+  fetchedAt?: string;
+  cached?: boolean;
+}
+
+export interface UpdateItem {
+  key: string;
+  name: string;
+  localId: string;
+  installedVersion: string;
+  catalogVersion: string;
+  catalogUpdatedAt: string;
+  sourceUrl: string | null;
+}
+
+export interface UpdateHistory {
+  id: number;
+  package_key: string;
+  from_version: string;
+  to_version: string;
+  backup_path: string | null;
+  status: string;
+  error: string | null;
+  at: string;
+}
+
+export interface UpdateResult {
+  key: string;
+  status: string;
+  fromVersion?: string;
+  toVersion?: string;
+  downloadUrl?: string | null;
+  error?: string;
+}
+
+export interface PackageQuery {
+  type: string;
+  q: string;
+  sort: string;
+  order: string;
+  generation: string;
+  watch: boolean;
+  muted: boolean;
+  isNew: boolean;
+  changed: boolean;
+  userLabel: string;
+}

@@ -1,0 +1,189 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import AdmZip from 'adm-zip';
+import { DATA_DIR, USER_AGENT } from './config.js';
+import { getDb, getLocalModules, listUpdateHistory, recordUpdate } from './db.js';
+import { dataPath, scanLocalInstall } from './local-foundry.js';
+import { fetchManifest } from './manifest.js';
+
+const UPDATE_DIR = path.join(DATA_DIR, 'updates');
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+
+function parts(version) {
+  return String(version || '').replace(/^v/i, '').split(/[.\-_]/).map((piece) => (/^\d+$/.test(piece) ? Number(piece) : piece));
+}
+
+export function compareVersions(left, right) {
+  const a = parts(left);
+  const b = parts(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    if (a[index] === undefined) return -1;
+    if (b[index] === undefined) return 1;
+    if (a[index] === b[index]) continue;
+    if (typeof a[index] === 'number' && typeof b[index] === 'number') return a[index] < b[index] ? -1 : 1;
+    return String(a[index]) < String(b[index]) ? -1 : 1;
+  }
+  return 0;
+}
+
+export function availableUpdates() {
+  const db = getDb();
+  const updates = [];
+  for (const local of getLocalModules()) {
+    const pkg = db.prepare('SELECT name, version, updated_at, source_url FROM packages WHERE key = ?').get(local.package_key);
+    if (!pkg || !local.version || !pkg.version) continue;
+    if (compareVersions(local.version, pkg.version) >= 0) continue;
+    updates.push({
+      key: local.package_key,
+      name: pkg.name || local.title,
+      localId: local.id,
+      installedVersion: local.version,
+      catalogVersion: pkg.version,
+      catalogUpdatedAt: pkg.updated_at,
+      sourceUrl: pkg.source_url,
+    });
+  }
+  return updates.sort((a, b) => Date.parse(b.catalogUpdatedAt || 0) - Date.parse(a.catalogUpdatedAt || 0));
+}
+
+function safeName(key) {
+  return key.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+function insideData(folder) {
+  const root = path.resolve(dataPath()) + path.sep;
+  const target = path.resolve(folder);
+  return target.startsWith(root);
+}
+
+function findModuleDir(root, expectedId) {
+  if (fs.existsSync(path.join(root, 'module.json'))) return root;
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const candidate = path.join(root, entry.name);
+    const manifestPath = path.join(candidate, 'module.json');
+    if (!fs.existsSync(manifestPath)) continue;
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
+      if (!expectedId || String(manifest.id).toLowerCase() === String(expectedId).toLowerCase()) return candidate;
+    } catch { /* try the next folder */ }
+  }
+  throw new Error('No matching module.json found in the downloaded archive');
+}
+
+export async function applyUpdates(keys, { dryRun = false } = {}) {
+  fs.mkdirSync(UPDATE_DIR, { recursive: true });
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const results = [];
+  const localModules = getLocalModules();
+
+  for (const key of keys) {
+    const local = localModules.find((row) => row.package_key === key);
+    if (!local) { results.push({ key, status: 'error', error: 'Local module not found' }); continue; }
+    if (!insideData(local.folder)) { results.push({ key, status: 'error', error: 'Local folder is outside the Foundry data path' }); continue; }
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    let manifest;
+    try {
+      manifest = await fetchManifest(key);
+    } catch (error) {
+      results.push({ key, status: 'error', error: error.message });
+      continue;
+    }
+
+    const plan = {
+      key,
+      name: local.title,
+      fromVersion: local.version,
+      toVersion: manifest.version,
+      manifestUrl: manifest.url,
+      downloadUrl: manifest.download,
+      systems: manifest.systems,
+    };
+
+    if (dryRun || !manifest.download) {
+      results.push({ ...plan, status: dryRun ? 'planned' : 'error', error: dryRun ? undefined : 'Manifest has no download URL' });
+      continue;
+    }
+
+    const target = path.join(UPDATE_DIR, `${safeName(key)}-${stamp}`);
+    try {
+      const response = await fetch(manifest.download, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(120000),
+      });
+      if (!response.ok) throw new Error(`Download HTTP ${response.status}`);
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > 150 * 1024 * 1024) throw new Error('Update archive is larger than 150 MB');
+      const zipPath = `${target}.zip`;
+      fs.writeFileSync(zipPath, buffer);
+      const extraction = `${target}-extracted`;
+      fs.mkdirSync(extraction, { recursive: true });
+      new AdmZip(zipPath).extractAllTo(extraction, true);
+      const newDir = findModuleDir(extraction, local.id);
+
+      const backup = path.join(BACKUP_DIR, safeName(local.id), `${local.version || 'unknown'}-${stamp}`);
+      fs.mkdirSync(path.dirname(backup), { recursive: true });
+      fs.cpSync(local.folder, backup, { recursive: true });
+
+      const stash = `${local.folder}.radar-stash-${stamp}`;
+      fs.renameSync(local.folder, stash);
+      try {
+        fs.renameSync(newDir, local.folder);
+      } catch (error) {
+        fs.renameSync(stash, local.folder);
+        throw error;
+      }
+      fs.rmSync(stash, { recursive: true, force: true });
+      fs.rmSync(zipPath, { force: true });
+      fs.rmSync(extraction, { recursive: true, force: true });
+
+      recordUpdate({
+        packageKey: key,
+        fromVersion: local.version,
+        toVersion: manifest.version,
+        manifestUrl: manifest.url,
+        downloadUrl: manifest.download,
+        backupPath: backup,
+        status: 'done',
+      });
+      results.push({ ...plan, status: 'done', backupPath: backup });
+    } catch (error) {
+      recordUpdate({
+        packageKey: key,
+        fromVersion: local.version,
+        toVersion: manifest.version,
+        manifestUrl: manifest.url,
+        downloadUrl: manifest.download,
+        status: 'failed',
+        error: error.message,
+      });
+      results.push({ ...plan, status: 'error', error: error.message });
+    }
+  }
+
+  if (keys.length && !dryRun) scanLocalInstall();
+  return results;
+}
+
+export function rollbackUpdate(historyId) {
+  const row = getDb().prepare('SELECT * FROM update_history WHERE id = ?').get(Number(historyId));
+  if (!row) throw new Error('Update record not found');
+  if (row.status !== 'done' || !row.backup_path || !fs.existsSync(row.backup_path)) throw new Error('No usable backup for this update');
+  const local = getLocalModules().find((module) => module.package_key === row.package_key);
+  if (!local || !insideData(local.folder)) throw new Error('Local module folder not found');
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const stash = `${local.folder}.radar-stash-${stamp}`;
+  fs.renameSync(local.folder, stash);
+  try {
+    fs.cpSync(row.backup_path, local.folder, { recursive: true });
+  } catch (error) {
+    fs.renameSync(stash, local.folder);
+    throw error;
+  }
+  fs.rmSync(stash, { recursive: true, force: true });
+  scanLocalInstall();
+  return { ok: true, key: row.package_key, restoredFrom: row.backup_path };
+}
+
+export { listUpdateHistory };

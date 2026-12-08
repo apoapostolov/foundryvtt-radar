@@ -1,0 +1,30 @@
+{
+  "name": "foundryvtt-radar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local discovery console for Foundry VTT systems, modules and worlds",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"node server/index.js\" \"vite\"",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "sync": "node server/sync-cli.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}

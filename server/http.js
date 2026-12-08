@@ -1,0 +1,365 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { DB_PATH, HOST, PORT, ROOT } from './config.js';
+import {
+  addPreset,
+  allPackages,
+  deletePreset,
+  filterPackages,
+  getEvents,
+  getPackage,
+  getSettings,
+  getDetail,
+  getLocalModules,
+  getLocalSystems,
+  listPresets,
+  listSnapshots,
+  saveUserState,
+  setLocalSystemFavorite,
+  setSettings,
+} from './db.js';
+import { fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
+import { getThumbnail } from './images.js';
+import { getPreviewFor } from './preview.js';
+import { dataPath, scanLocalInstall } from './local-foundry.js';
+import { fetchManifest } from './manifest.js';
+import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
+
+const DIST = path.join(ROOT, 'dist');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8',
+};
+
+function sendJson(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(payload),
+    'Cache-Control': 'no-store',
+  });
+  res.end(payload);
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+
+const hours = (ms) => ms / 3600000;
+
+function withDerived(packageRow, settings) {
+  const now = Date.now();
+  const updatedHours = packageRow.updated_at ? hours(now - Date.parse(packageRow.updated_at)) : 24 * 365;
+  const seenHours = hours(now - Date.parse(packageRow.first_seen_at));
+  const changedHours = packageRow.changed_at ? hours(now - Date.parse(packageRow.changed_at)) : 24 * 365;
+  const isNew = seenHours <= Number(settings.newWindowHours);
+  const isChanged = changedHours <= Number(settings.changedWindowHours);
+  const recency = 100 * Math.exp(-Math.max(0, updatedHours) / 72);
+  const score = Math.round(
+    recency
+    + (isNew ? 45 : 0)
+    + (isChanged ? 22 : 0)
+    + (packageRow.watch ? 30 : 0)
+    + (packageRow.installed ? 12 : 0),
+  );
+  return { ...packageRow, isNew, isChanged, recency: Math.round(recency), score };
+}
+
+function stats(packages, settings) {
+  const now = Date.now();
+  const within = (value, windowHours) => value && now - Date.parse(value) <= windowHours * 3600000;
+  const perType = { module: 0, system: 0, world: 0 };
+  let newToday = 0;
+  let changedToday = 0;
+  let newWeek = 0;
+  let changedWeek = 0;
+  let watched = 0;
+  let muted = 0;
+
+  for (const pkg of packages) {
+    perType[pkg.type] = (perType[pkg.type] || 0) + 1;
+    if (within(pkg.first_seen_at, 24)) newToday += 1;
+    if (within(pkg.changed_at, 24)) changedToday += 1;
+    if (within(pkg.first_seen_at, 168)) newWeek += 1;
+    if (within(pkg.changed_at, 168)) changedWeek += 1;
+    if (pkg.watch) watched += 1;
+    if (pkg.muted) muted += 1;
+  }
+
+  return {
+    total: packages.length,
+    perType,
+    newToday,
+    changedToday,
+    newWeek,
+    changedWeek,
+    watched,
+    muted,
+    lastSync: syncStatus().last,
+    newWindowHours: settings.newWindowHours,
+    changedWindowHours: settings.changedWindowHours,
+  };
+}
+
+function sortPackages(items, sort, order) {
+  const direction = order === 'asc' ? 1 : -1;
+  const value = (item) => {
+    switch (sort) {
+      case 'name': return item.name.toLowerCase();
+      case 'seen': return Date.parse(item.first_seen_at) || 0;
+      case 'changed': return Date.parse(item.changed_at) || 0;
+      case 'score': return item.score;
+      case 'author': return (item.author || '').toLowerCase();
+      case 'updated':
+      default: return Date.parse(item.updated_at) || 0;
+    }
+  };
+  return items.sort((a, b) => {
+    const av = value(a);
+    const bv = value(b);
+    if (av < bv) return -1 * direction;
+    if (av > bv) return 1 * direction;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+async function handleApi(req, res, url) {
+  const { pathname, searchParams } = url;
+  const method = req.method;
+
+  if (pathname === '/api/health' && method === 'GET') {
+    return sendJson(res, 200, { ok: true, db: DB_PATH, uptime: process.uptime() });
+  }
+
+  if (pathname === '/api/bootstrap' && method === 'GET') {
+    const settings = getSettings();
+    const packages = allPackages();
+    return sendJson(res, 200, {
+      settings,
+      stats: stats(packages, settings),
+      sync: syncStatus(),
+    });
+  }
+
+  if (pathname === '/api/stats' && method === 'GET') {
+    const settings = getSettings();
+    return sendJson(res, 200, stats(allPackages(), settings));
+  }
+
+  if (pathname === '/api/packages' && method === 'GET') {
+    const settings = getSettings();
+    const types = searchParams.get('type')?.split(',').filter(Boolean) || [];
+    const q = searchParams.get('q')?.trim() || '';
+    const sort = searchParams.get('sort') || 'updated';
+    const order = searchParams.get('order') || 'desc';
+    const limit = Math.min(Number(searchParams.get('limit')) || 200, 500);
+    const offset = Math.max(0, Number(searchParams.get('offset')) || 0);
+
+    let items = filterPackages({
+      types,
+      q,
+      generation: searchParams.get('generation') || null,
+      label: searchParams.get('label') || null,
+      userLabel: searchParams.get('userLabel') || null,
+      watch: searchParams.get('watch') === '1',
+      muted: searchParams.get('muted') === null ? false : searchParams.get('muted') === '1',
+      includeAbsent: searchParams.get('absent') === '1',
+      favorite: searchParams.get('favorite') === '1',
+      compatible: searchParams.get('compatible') === '1',
+      system: searchParams.get('system') || null,
+    }).map((pkg) => withDerived(pkg, settings));
+
+    if (searchParams.get('new') === '1') items = items.filter((item) => item.isNew);
+    if (searchParams.get('changed') === '1') items = items.filter((item) => item.isChanged);
+
+    sortPackages(items, sort, order);
+    const total = items.length;
+    return sendJson(res, 200, { items: items.slice(offset, offset + limit), total, offset, limit });
+  }
+
+  if (pathname.startsWith('/api/preview/') && method === 'GET') {
+    const key = decodeURIComponent(pathname.slice('/api/preview/'.length));
+    try {
+      const preview = await getPreviewFor(key);
+      if (!preview) return sendJson(res, 404, { error: 'Package not found' });
+      return sendJson(res, 200, preview);
+    } catch (error) {
+      return sendJson(res, 502, { error: error.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/thumbnail/') && method === 'GET') {
+    const key = decodeURIComponent(pathname.slice('/api/thumbnail/'.length));
+    try {
+      const result = await getThumbnail(key);
+      if (!result) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': result.contentType, 'Cache-Control': 'public, max-age=86400' });
+      return fs.createReadStream(result.file).pipe(res);
+    } catch (error) {
+      res.writeHead(502, { 'Content-Type': 'text/plain' });
+      return res.end(error.message);
+    }
+  }
+
+  if (pathname.startsWith('/api/package/')) {
+    const key = decodeURIComponent(pathname.slice('/api/package/'.length));
+    const pkg = getPackage(key);
+    if (!pkg) return sendJson(res, 404, { error: 'Package not found' });
+    if (method === 'GET') {
+      const settings = getSettings();
+      const detail = getDetail(key);
+      const history = getEvents({ key, limit: 100 });
+      return sendJson(res, 200, { package: withDerived(pkg, settings), detail, history });
+    }
+    if (method === 'POST') {
+      const patch = await readBody(req);
+      return sendJson(res, 200, { package: saveUserState(key, patch) });
+    }
+  }
+
+  if (pathname === '/api/local' && method === 'GET') {
+    return sendJson(res, 200, { dataPath: dataPath(), systems: getLocalSystems(), modules: getLocalModules() });
+  }
+
+  if (pathname === '/api/local/scan' && method === 'POST') {
+    try { return sendJson(res, 200, scanLocalInstall()); } catch (error) { return sendJson(res, 500, { error: error.message }); }
+  }
+
+  if (pathname === '/api/local/favorite' && method === 'POST') {
+    const body = await readBody(req);
+    return sendJson(res, 200, { systems: setLocalSystemFavorite(body.id, body.favorite) });
+  }
+
+  if (pathname === '/api/updates' && method === 'GET') {
+    return sendJson(res, 200, { items: availableUpdates(), history: listUpdateHistory(30) });
+  }
+
+  if (pathname === '/api/updates/apply' && method === 'POST') {
+    const body = await readBody(req);
+    const keys = Array.isArray(body.keys) ? body.keys : [];
+    if (!keys.length) return sendJson(res, 400, { error: 'Select at least one module' });
+    try { return sendJson(res, 200, { results: await applyUpdates(keys, { dryRun: Boolean(body.dryRun) }) }); }
+    catch (error) { return sendJson(res, 500, { error: error.message }); }
+  }
+
+  if (pathname === '/api/updates/rollback' && method === 'POST') {
+    try { return sendJson(res, 200, rollbackUpdate((await readBody(req)).id)); }
+    catch (error) { return sendJson(res, 500, { error: error.message }); }
+  }
+
+  if (pathname === '/api/manifest/systems' && method === 'POST') {
+    try { return sendJson(res, 200, await fetchManifest((await readBody(req)).key)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/events' && method === 'GET') {
+    const limit = Math.min(Number(searchParams.get('limit')) || 60, 200);
+    return sendJson(res, 200, { items: getEvents({ limit, since: searchParams.get('since') }) });
+  }
+
+  if (pathname === '/api/sync' && method === 'GET') {
+    return sendJson(res, 200, syncStatus());
+  }
+
+  if (pathname === '/api/sync' && method === 'POST') {
+    const result = await runSync();
+    return sendJson(res, 200, result);
+  }
+
+  if (pathname === '/api/snapshots' && method === 'GET') {
+    return sendJson(res, 200, { items: listSnapshots(20) });
+  }
+
+  if (pathname === '/api/settings' && method === 'GET') {
+    return sendJson(res, 200, getSettings());
+  }
+
+  if (pathname === '/api/settings' && method === 'PUT') {
+    return sendJson(res, 200, setSettings(await readBody(req)));
+  }
+
+  if (pathname === '/api/presets' && method === 'GET') {
+    return sendJson(res, 200, { items: listPresets() });
+  }
+
+  if (pathname === '/api/presets' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.name || !body.query) return sendJson(res, 400, { error: 'name and query are required' });
+    return sendJson(res, 201, addPreset(String(body.name), String(body.query)));
+  }
+
+  if (pathname.startsWith('/api/presets/') && method === 'DELETE') {
+    deletePreset(Number(pathname.split('/').pop()));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/detail' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.key) return sendJson(res, 400, { error: 'key is required' });
+    try {
+      return sendJson(res, 200, await fetchDetail(body.key));
+    } catch (error) {
+      return sendJson(res, 502, { error: error.message });
+    }
+  }
+
+  return sendJson(res, 404, { error: 'Unknown API route' });
+}
+
+function serveStatic(res, pathname) {
+  const safe = path.normalize(pathname).replace(/^([/\\])+/, '');
+  const target = path.join(DIST, safe);
+  if (!target.startsWith(DIST)) {
+    res.writeHead(403); return res.end('Forbidden');
+  }
+  const file = fs.existsSync(target) && fs.statSync(target).isFile() ? target : path.join(DIST, 'index.html');
+  if (!fs.existsSync(file)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    return res.end('Build the frontend with npm run build, or run npm run dev.');
+  }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+
+export function createServer() {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    try {
+      if (url.pathname === '/api/stream') return streamEvents(req, res);
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      return serveStatic(res, url.pathname === '/' ? '/index.html' : url.pathname);
+    } catch (error) {
+      if (!res.headersSent) sendJson(res, 500, { error: error.message });
+      else res.end();
+    }
+  });
+}
+
+function streamEvents(req, res) {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+  });
+  res.write('data: {"type":"connected"}\n\n');
+  const unsubscribe = subscribe((message) => res.write(`data: ${JSON.stringify(message)}\n\n`));
+  const heartbeat = setInterval(() => res.write(': keepalive\n\n'), 25000);
+  req.on('close', () => { clearInterval(heartbeat); unsubscribe(); });
+}
+
+export function startServer() {
+  const server = createServer();
+  server.listen(PORT, HOST, () => {
+    console.log(`Foundry Radar API listening on http://${HOST}:${PORT}`);
+  });
+  return server;
+}

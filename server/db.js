@@ -1,0 +1,467 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { DATA_DIR, DB_PATH, DEFAULT_SETTINGS } from './config.js';
+
+let db;
+
+export function openDb() {
+  if (db) return db;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  db = new DatabaseSync(DB_PATH);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS packages (
+      key TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      name TEXT NOT NULL,
+      author TEXT,
+      author_url TEXT,
+      source_url TEXT,
+      manifest_url TEXT,
+      version TEXT,
+      previous_version TEXT,
+      generation TEXT,
+      labels TEXT NOT NULL DEFAULT '[]',
+      description TEXT,
+      updated_at TEXT,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      changed_at TEXT,
+      absent_since TEXT,
+      UNIQUE(type, slug)
+    );
+
+    CREATE TABLE IF NOT EXISTS snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      status TEXT NOT NULL DEFAULT 'running',
+      counts TEXT,
+      errors TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      package_key TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL DEFAULT '{}',
+      at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_state (
+      package_key TEXT PRIMARY KEY,
+      watch INTEGER NOT NULL DEFAULT 0,
+      muted INTEGER NOT NULL DEFAULT 0,
+      installed INTEGER NOT NULL DEFAULT 0,
+      favorite INTEGER NOT NULL DEFAULT 0,
+      labels TEXT NOT NULL DEFAULT '[]',
+      note TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_systems (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      version TEXT,
+      package_key TEXT,
+      favorite INTEGER NOT NULL DEFAULT 1,
+      scanned_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS module_systems (
+      package_key TEXT NOT NULL,
+      system_id TEXT NOT NULL,
+      source TEXT NOT NULL,
+      PRIMARY KEY (package_key, system_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS local_modules (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      version TEXT,
+      folder TEXT NOT NULL,
+      package_key TEXT,
+      scanned_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS update_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      package_key TEXT NOT NULL,
+      from_version TEXT,
+      to_version TEXT,
+      manifest_url TEXT,
+      download_url TEXT,
+      backup_path TEXT,
+      status TEXT NOT NULL,
+      error TEXT,
+      at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS detail_cache (
+      package_key TEXT PRIMARY KEY,
+      payload TEXT NOT NULL,
+      fetched_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS preview_cache (
+      package_key TEXT PRIMARY KEY,
+      payload TEXT NOT NULL,
+      fetched_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS image_cache (
+      package_key TEXT PRIMARY KEY,
+      url TEXT,
+      file TEXT,
+      content_type TEXT,
+      status TEXT NOT NULL,
+      error TEXT,
+      fetched_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS presets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      query TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_packages_updated ON packages(updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_packages_seen ON packages(first_seen_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_packages_type ON packages(type);
+    CREATE INDEX IF NOT EXISTS idx_events_at ON events(at DESC);
+  `);
+
+  const stateColumns = db.prepare('PRAGMA table_info(user_state)').all();
+  if (!stateColumns.some((column) => column.name === 'favorite')) {
+    db.exec('ALTER TABLE user_state ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
+  }
+
+  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+    db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));
+  }
+  return db;
+}
+
+export function getDb() {
+  if (!db) openDb();
+  return db;
+}
+
+const asJson = (value, fallback) => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+};
+
+export function getSettings() {
+  const rows = getDb().prepare('SELECT key, value FROM settings').all();
+  return Object.fromEntries(rows.map((r) => [r.key, asJson(r.value, r.value)]));
+}
+
+export function setSettings(patch) {
+  const stmt = getDb().prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  for (const [key, value] of Object.entries(patch)) stmt.run(key, JSON.stringify(value));
+  return getSettings();
+}
+
+export function createSnapshot() {
+  const at = new Date().toISOString();
+  const info = getDb().prepare('INSERT INTO snapshots (started_at, status) VALUES (?, ?)').run(at, 'running');
+  return Number(info.lastInsertRowid);
+}
+
+export function finishSnapshot(id, counts, errors, status = 'done') {
+  getDb()
+    .prepare('UPDATE snapshots SET finished_at = ?, status = ?, counts = ?, errors = ? WHERE id = ?')
+    .run(new Date().toISOString(), status, JSON.stringify(counts), JSON.stringify(errors), id);
+}
+
+export function listSnapshots(limit = 10) {
+  return getDb()
+    .prepare('SELECT * FROM snapshots ORDER BY id DESC LIMIT ?')
+    .all(limit)
+    .map((row) => ({ ...row, counts: asJson(row.counts, {}), errors: asJson(row.errors, []) }));
+}
+
+export function upsertPackage(item, now, baseline = false) {
+  const db = getDb();
+  const existing = db.prepare('SELECT version FROM packages WHERE key = ?').get(item.key);
+  const labels = JSON.stringify(item.labels || []);
+
+  if (!existing) {
+    const seededAt = baseline ? (item.updatedAt || now) : now;
+    db.prepare(`
+      INSERT INTO packages (
+        key, type, slug, name, author, author_url, source_url, manifest_url,
+        version, generation, labels, updated_at, first_seen_at, last_seen_at, changed_at, absent_since
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)
+    `).run(
+      item.key, item.type, item.slug, item.name, item.author, item.authorUrl, item.sourceUrl,
+      item.manifest_url || null, item.version, item.generation, labels, item.updatedAt, seededAt, now,
+    );
+    if (!baseline) {
+      db.prepare('INSERT INTO events (package_key, kind, payload, at) VALUES (?, ?, ?, ?)').run(
+        item.key, 'new', JSON.stringify({ version: item.version, source: item.sourceUrl }), now,
+      );
+    }
+    return { isNew: !baseline, versionChanged: false, previousVersion: null };
+  }
+
+  const versionChanged = existing.version && item.version && existing.version !== item.version;
+  db.prepare(`
+    UPDATE packages SET
+      name = ?, author = ?, author_url = ?, source_url = ?, generation = ?, labels = ?,
+      version = ?, previous_version = CASE WHEN ? THEN ? ELSE previous_version END,
+      updated_at = ?, last_seen_at = ?, changed_at = CASE WHEN ? THEN ? ELSE changed_at END,
+      absent_since = NULL
+    WHERE key = ?
+  `).run(
+    item.name, item.author, item.authorUrl, item.sourceUrl, item.generation, labels,
+    item.version, versionChanged ? 1 : 0, versionChanged ? existing.version : null,
+    item.updatedAt, now, versionChanged ? 1 : 0, versionChanged ? now : null, item.key,
+  );
+
+  if (versionChanged) {
+    db.prepare('INSERT INTO events (package_key, kind, payload, at) VALUES (?, ?, ?, ?)').run(
+      item.key, 'version', JSON.stringify({ from: existing.version, to: item.version, source: item.sourceUrl }), now,
+    );
+  }
+  return { isNew: false, versionChanged, previousVersion: existing.version };
+}
+
+export function markAbsent(keys, now) {
+  if (!keys.length) return;
+  const stmt = getDb().prepare('UPDATE packages SET absent_since = COALESCE(absent_since, ?) WHERE key = ?');
+  for (const key of keys) stmt.run(now, key);
+}
+
+export function getPackage(key) {
+  const row = getDb().prepare('SELECT * FROM packages WHERE key = ?').get(key);
+  if (!row) return null;
+  const state = getDb().prepare('SELECT * FROM user_state WHERE package_key = ?').get(key);
+  return hydrate({ ...row, ...state });
+}
+
+function hydrate(row) {
+  return {
+    ...row,
+    labels: asJson(row.labels, []),
+    userLabels: asJson(row.user_labels || row.labels, []),
+    watch: row.watch ?? 0,
+    muted: row.muted ?? 0,
+    installed: row.installed ?? 0,
+    favorite: row.favorite ?? 0,
+    note: row.note || '',
+  };
+}
+
+export function allPackages() {
+  return getDb()
+    .prepare(`
+      SELECT p.*, u.watch, u.muted, u.installed, u.favorite, u.labels AS user_labels, u.note
+      FROM packages p LEFT JOIN user_state u ON u.package_key = p.key
+    `)
+    .all()
+    .map(hydrate);
+}
+
+export function filterPackages(filters = {}) {
+  const where = [];
+  const params = [];
+
+  if (filters.types?.length) {
+    where.push(`p.type IN (${filters.types.map(() => '?').join(',')})`);
+    params.push(...filters.types);
+  }
+  if (filters.q) {
+    const like = `%${filters.q.replace(/[%_]/g, '\\$&')}%`;
+    where.push('(p.name LIKE ? ESCAPE \'\\\' OR p.author LIKE ? ESCAPE \'\\\' OR p.description LIKE ? ESCAPE \'\\\')');
+    params.push(like, like, like);
+  }
+  if (filters.generation) {
+    where.push('p.generation = ?');
+    params.push(String(filters.generation));
+  }
+  if (filters.label) {
+    where.push('EXISTS (SELECT 1 FROM json_each(p.labels) WHERE json_each.value = ?)');
+    params.push(filters.label);
+  }
+  if (filters.userLabel) {
+    where.push('EXISTS (SELECT 1 FROM json_each(COALESCE(u.labels, \'[]\')) WHERE json_each.value = ?)');
+    params.push(filters.userLabel);
+  }
+  if (filters.watch) where.push('COALESCE(u.watch, 0) = 1');
+  if (filters.favorite) where.push('COALESCE(u.favorite, 0) = 1 AND p.type = \'system\'');
+  if (filters.compatible) {
+    where.push("p.type = 'module' AND EXISTS (SELECT 1 FROM module_systems ms JOIN local_systems ls ON ls.id = ms.system_id WHERE ms.package_key = p.key AND ls.favorite = 1)");
+  }
+  if (filters.system) {
+    where.push("p.type = 'module' AND EXISTS (SELECT 1 FROM module_systems ms WHERE ms.package_key = p.key AND ms.system_id = ?)");
+    params.push(filters.system);
+  }
+  if (filters.muted === true) where.push('COALESCE(u.muted, 0) = 1');
+  if (filters.muted === false) where.push('COALESCE(u.muted, 0) = 0');
+  if (filters.includeAbsent !== true) where.push('p.absent_since IS NULL');
+
+  const sql = `
+    SELECT p.*, u.watch, u.muted, u.installed, u.labels AS user_labels, u.note
+    FROM packages p LEFT JOIN user_state u ON u.package_key = p.key
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+  `;
+  return getDb().prepare(sql).all(...params).map(hydrate);
+}
+
+export function getEvents({ limit = 60, since = null, key = null } = {}) {
+  const where = [];
+  const params = [];
+  if (since) { where.push('e.at > ?'); params.push(since); }
+  if (key) { where.push('e.package_key = ?'); params.push(key); }
+  const sql = `
+    SELECT e.*, p.name, p.type, p.slug
+    FROM events e LEFT JOIN packages p ON p.key = e.package_key
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY e.at DESC, e.id DESC LIMIT ?
+  `;
+  return getDb().prepare(sql).all(...params, limit).map((row) => ({
+    ...row,
+    payload: asJson(row.payload, {}),
+  }));
+}
+
+export function saveUserState(key, patch) {
+  const current = getDb().prepare('SELECT * FROM user_state WHERE package_key = ?').get(key) || {};
+  const next = {
+    watch: patch.watch === undefined ? (current.watch || 0) : Number(Boolean(patch.watch)),
+    muted: patch.muted === undefined ? (current.muted || 0) : Number(Boolean(patch.muted)),
+    installed: patch.installed === undefined ? (current.installed || 0) : Number(Boolean(patch.installed)),
+    favorite: patch.favorite === undefined ? (current.favorite || 0) : Number(Boolean(patch.favorite)),
+    labels: JSON.stringify(patch.labels === undefined ? asJson(current.labels, []) : patch.labels),
+    note: patch.note === undefined ? (current.note || '') : String(patch.note),
+  };
+  getDb()
+    .prepare(`
+      INSERT INTO user_state (package_key, watch, muted, installed, favorite, labels, note, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(package_key) DO UPDATE SET
+        watch = excluded.watch, muted = excluded.muted, installed = excluded.installed,
+        favorite = excluded.favorite, labels = excluded.labels, note = excluded.note,
+        updated_at = excluded.updated_at
+    `)
+    .run(key, next.watch, next.muted, next.installed, next.favorite, next.labels, next.note, new Date().toISOString());
+  return getPackage(key);
+}
+
+export function getDetail(key) {
+  const row = getDb().prepare('SELECT payload, fetched_at FROM detail_cache WHERE package_key = ?').get(key);
+  return row ? { ...asJson(row.payload, {}), fetchedAt: row.fetched_at } : null;
+}
+
+export function saveDetail(key, payload) {
+  getDb()
+    .prepare('INSERT INTO detail_cache (package_key, payload, fetched_at) VALUES (?, ?, ?) ON CONFLICT(package_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at')
+    .run(key, JSON.stringify(payload), new Date().toISOString());
+}
+
+export function listPresets() {
+  return getDb().prepare('SELECT * FROM presets ORDER BY id DESC').all();
+}
+
+export function addPreset(name, query) {
+  const info = getDb()
+    .prepare('INSERT INTO presets (name, query, created_at) VALUES (?, ?, ?)')
+    .run(name, query, new Date().toISOString());
+  return getDb().prepare('SELECT * FROM presets WHERE id = ?').get(Number(info.lastInsertRowid));
+}
+
+export function deletePreset(id) {
+  getDb().prepare('DELETE FROM presets WHERE id = ?').run(id);
+}
+
+export function getPreview(key) {
+  const row = getDb().prepare('SELECT payload, fetched_at FROM preview_cache WHERE package_key = ?').get(key);
+  return row ? { ...asJson(row.payload, {}), fetchedAt: row.fetched_at } : null;
+}
+
+export function savePreview(key, payload) {
+  getDb()
+    .prepare('INSERT INTO preview_cache (package_key, payload, fetched_at) VALUES (?, ?, ?) ON CONFLICT(package_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at')
+    .run(key, JSON.stringify(payload), new Date().toISOString());
+}
+
+export function getLocalSystems() {
+  return getDb().prepare('SELECT * FROM local_systems ORDER BY favorite DESC, title COLLATE NOCASE').all();
+}
+
+export function saveLocalSystem(row) {
+  getDb()
+    .prepare(`
+      INSERT INTO local_systems (id, title, version, package_key, favorite, scanned_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title, version = excluded.version, package_key = excluded.package_key,
+        scanned_at = excluded.scanned_at
+    `)
+    .run(row.id, row.title, row.version, row.packageKey, row.favorite ?? 1, row.scannedAt);
+}
+
+export function setLocalSystemFavorite(id, favorite) {
+  getDb().prepare('UPDATE local_systems SET favorite = ? WHERE id = ?').run(favorite ? 1 : 0, id);
+  const row = getDb().prepare('SELECT package_key FROM local_systems WHERE id = ?').get(id);
+  if (row?.package_key) saveUserState(row.package_key, { favorite });
+  return getLocalSystems();
+}
+
+export function setModuleSystems(key, systemIds, source) {
+  const statement = getDb().prepare('INSERT OR REPLACE INTO module_systems (package_key, system_id, source) VALUES (?, ?, ?)');
+  for (const id of systemIds) statement.run(key, id, source);
+}
+
+export function getModuleSystems(key) {
+  return getDb().prepare('SELECT system_id, source FROM module_systems WHERE package_key = ?').all(key);
+}
+
+export function getLocalModules() {
+  return getDb().prepare('SELECT * FROM local_modules ORDER BY title COLLATE NOCASE').all();
+}
+
+export function saveLocalModule(row) {
+  getDb()
+    .prepare(`
+      INSERT INTO local_modules (id, title, version, folder, package_key, scanned_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title, version = excluded.version, folder = excluded.folder,
+        package_key = excluded.package_key, scanned_at = excluded.scanned_at
+    `)
+    .run(row.id, row.title, row.version, row.folder, row.packageKey, row.scannedAt);
+}
+
+export function recordUpdate(row) {
+  const info = getDb()
+    .prepare(`
+      INSERT INTO update_history (package_key, from_version, to_version, manifest_url, download_url, backup_path, status, error, at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(row.packageKey, row.fromVersion, row.toVersion, row.manifestUrl, row.downloadUrl, row.backupPath, row.status, row.error || null, new Date().toISOString());
+  return Number(info.lastInsertRowid);
+}
+
+export function listUpdateHistory(limit = 30) {
+  return getDb().prepare('SELECT * FROM update_history ORDER BY id DESC LIMIT ?').all(limit);
+}
+
+export function closeDb() {
+  if (db) { db.close(); db = undefined; }
+}

@@ -1,0 +1,349 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from './api';
+import {
+  ActivityFeed, DetailDrawer, EmptyState, FilterBar, Metric, PackageCard,
+  PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
+  type ViewId,
+} from './components';
+import { LocalPanel, UpdatesPanel } from './Panels';
+import type {
+  Detail, FeedEvent, LocalModule, LocalSystem, Package, Stats,
+  UpdateHistory, UpdateItem, UpdateResult,
+} from './types';
+
+function buildParams(view: ViewId, state: {
+  type: string; q: string; sort: string; generation: string; compat: boolean; system: string;
+}): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set('limit', '500');
+  params.set('sort', state.sort);
+  params.set('order', state.sort === 'name' || state.sort === 'author' ? 'asc' : 'desc');
+  if (state.type) params.set('type', state.type);
+  if (state.q) params.set('q', state.q);
+  if (state.generation) params.set('generation', state.generation);
+  if (state.compat) params.set('compatible', '1');
+  if (state.system) params.set('system', state.system);
+  params.set('muted', view === 'hidden' ? '1' : '0');
+  if (view === 'new') { params.set('new', '1'); params.set('sort', 'seen'); }
+  if (view === 'updated') { params.set('changed', '1'); params.set('sort', 'changed'); }
+  if (view === 'watchlist') params.set('watch', '1');
+  if (view === 'favorites') { params.set('favorite', '1'); params.set('type', 'system'); }
+  return params;
+}
+
+const TITLES: Record<ViewId, string> = {
+  radar: 'Discover Foundry VTT Packages',
+  new: 'New arrivals',
+  updated: 'Recently updated',
+  watchlist: 'Your watchlist',
+  activity: 'Activity feed',
+  hidden: 'Muted packages',
+  favorites: 'Favorite systems',
+  updates: 'Updates available',
+  local: 'Local installation',
+};
+
+export default function App() {
+  const [view, setView] = useState<ViewId>('radar');
+  const [type, setType] = useState('');
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('score');
+  const [generation, setGeneration] = useState('');
+  const [compat, setCompat] = useState(false);
+  const [system, setSystem] = useState('');
+  const [mode, setMode] = useState<'grid' | 'table'>(() => {
+    const saved = localStorage.getItem('radar.mode');
+    return saved === 'grid' || saved === 'table' ? saved : 'table';
+  });
+  const [items, setItems] = useState<Package[]>([]);
+  const [events, setEvents] = useState<FeedEvent[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [settings, setSettings] = useState<Record<string, number>>({});
+  const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
+  const [localModules, setLocalModules] = useState<LocalModule[]>([]);
+  const [updates, setUpdates] = useState<UpdateItem[]>([]);
+  const [updateHistory, setUpdateHistory] = useState<UpdateHistory[]>([]);
+  const [selectedUpdates, setSelectedUpdates] = useState<Set<string>>(new Set());
+  const [updateResults, setUpdateResults] = useState<UpdateResult[]>([]);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncCounts, setSyncCounts] = useState<Record<string, number> | undefined>();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const railTimer = useRef<number | null>(null);
+  const [rail, setRail] = useState({ height: 40, top: 0, visible: false });
+
+  const refreshMeta = useCallback(async () => {
+    try {
+      const [bootstrap, feed, local, available] = await Promise.all([
+        api.bootstrap(), api.events(100), api.local(), api.updates(),
+      ]);
+      setStats(bootstrap.stats);
+      setSettings(bootstrap.settings);
+      setEvents(feed.items);
+      setLocalSystems(local.systems);
+      setLocalModules(local.modules);
+      setUpdates(available.items);
+      setUpdateHistory(available.history);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }, []);
+
+  const refreshPackages = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await api.packages(buildParams(view, { type, q, sort, generation, compat, system }));
+      setItems(result.items);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [view, type, q, sort, generation, compat, system]);
+
+  const updateRail = useCallback(() => {
+    const element = contentRef.current;
+    if (!element) return;
+    const ratio = element.clientHeight / Math.max(1, element.scrollHeight);
+    const height = Math.max(40, element.clientHeight * ratio);
+    const maxScroll = element.scrollHeight - element.clientHeight;
+    const top = maxScroll > 0 ? (element.scrollTop / maxScroll) * (element.clientHeight - height) : 0;
+    setRail({ height, top, visible: true });
+    if (railTimer.current) window.clearTimeout(railTimer.current);
+    railTimer.current = window.setTimeout(() => setRail((current) => ({ ...current, visible: false })), 900);
+  }, []);
+
+  useEffect(() => {
+    const element = contentRef.current;
+    if (!element) return;
+    element.addEventListener('scroll', updateRail, { passive: true });
+    const observer = new ResizeObserver(updateRail);
+    observer.observe(element);
+    updateRail();
+    return () => {
+      element.removeEventListener('scroll', updateRail);
+      observer.disconnect();
+      if (railTimer.current) window.clearTimeout(railTimer.current);
+    };
+  }, [updateRail]);
+
+  useEffect(() => { refreshMeta(); }, [refreshMeta]);
+  useEffect(() => { localStorage.setItem('radar.mode', mode); }, [mode]);
+  useEffect(() => {
+    const timer = setTimeout(refreshPackages, q ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [refreshPackages, q]);
+
+  useEffect(() => {
+    searchRef.current = document.querySelector<HTMLInputElement>('input[aria-label="Search packages"]');
+  }, []);
+
+  useEffect(() => {
+    const source = new EventSource('/api/stream');
+    source.onmessage = (message) => {
+      let payload: { type?: string; phase?: string; counts?: Record<string, number> };
+      try { payload = JSON.parse(message.data); } catch { return; }
+      if (payload.type !== 'sync') return;
+      if (payload.phase === 'start') setSyncing(true);
+      if (payload.phase === 'done' || payload.phase === 'error') {
+        setSyncing(false);
+        setSyncCounts(payload.counts);
+        refreshMeta();
+        refreshPackages();
+      }
+    };
+    return () => source.close();
+  }, [refreshMeta, refreshPackages]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const tag = document.activeElement?.tagName;
+      if (event.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === 'Escape') { setSelectedKey(null); setSettingsOpen(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const selected = useMemo(() => items.find((pkg) => pkg.key === selectedKey) || null, [items, selectedKey]);
+
+  const openPackage = async (pkgOrKey: Package | string) => {
+    const key = typeof pkgOrKey === 'string' ? pkgOrKey : pkgOrKey.key;
+    setSelectedKey(key);
+    setDetail(null);
+    try { setDetail(await api.detail(key)); } catch { setDetail({}); }
+  };
+
+  const patchPackage = async (key: string, patch: Partial<Package>) => {
+    try {
+      const result = await api.mark(key, patch);
+      setItems((current) => current.map((pkg) => pkg.key === key ? { ...pkg, ...result.package } : pkg));
+      refreshMeta();
+    } catch (err) { setError((err as Error).message); }
+  };
+
+  const triggerSync = async () => {
+    setSyncing(true);
+    try { await api.sync(); } catch (err) { setSyncing(false); setError((err as Error).message); }
+  };
+
+  const rescanLocal = async () => {
+    setUpdateBusy(true);
+    try {
+      await api.scanLocal();
+      await refreshMeta();
+      await refreshPackages();
+    } catch (err) { setError((err as Error).message); } finally { setUpdateBusy(false); }
+  };
+
+  const applyUpdate = async (keys: string[], dryRun: boolean) => {
+    setUpdateBusy(true);
+    setUpdateResults([]);
+    try {
+      const result = await api.applyUpdates(keys, dryRun);
+      setUpdateResults(result.results);
+      if (!dryRun) {
+        setSelectedUpdates(new Set());
+        await refreshMeta();
+      }
+    } catch (err) { setError((err as Error).message); } finally { setUpdateBusy(false); }
+  };
+
+  const showSystemModules = (id: string) => {
+    setSystem(id);
+    setType('module');
+    setView('radar');
+  };
+
+  return (
+    <div className="app">
+      <Sidebar
+        view={view} setView={setView} stats={stats} syncing={syncing}
+        localSystems={localSystems} updateCount={updates.length}
+      />
+      <main className="main">
+        <TopBar
+          onSync={triggerSync} syncing={syncing}
+          onSettings={() => setSettingsOpen(true)}
+          lastSync={stats?.lastSync?.started_at || null}
+        />
+        <div className="content" ref={contentRef}>
+          <div className="hero">
+            <div>
+              <h1>{['radar', 'new', 'updated', 'watchlist', 'hidden'].includes(view)
+                ? (type === 'module' ? 'Discover Foundry VTT Modules'
+                  : type === 'system' ? 'Discover Foundry VTT Systems'
+                    : type === 'world' ? 'Discover Foundry VTT Worlds'
+                      : TITLES[view])
+                : TITLES[view]}</h1>
+              <p>{view === 'updates'
+                ? 'Local modules with a newer version in the cached catalog.'
+                : 'Every system, module and world, ordered by what changed most recently.'}</p>
+            </div>
+            <div className="metrics">
+              <Metric label="Tracked" value={stats?.total || 0} />
+              <Metric label="New this week" value={stats?.newWeek || 0} tone="new" />
+              <Metric label="Bumped this week" value={stats?.changedWeek || 0} tone="changed" />
+              <Metric label="Updates ready" value={updates.length} tone="watch" />
+            </div>
+          </div>
+
+          {error && <div className="error-bar">{error} <button onClick={() => { refreshMeta(); refreshPackages(); }}>retry</button></div>}
+
+          {view === 'updates' ? (
+            <UpdatesPanel
+              items={updates} history={updateHistory} selected={selectedUpdates}
+              setSelected={setSelectedUpdates} onApply={applyUpdate} busy={updateBusy}
+              results={updateResults} onScan={rescanLocal}
+              onRollback={async (id) => {
+                setUpdateBusy(true);
+                try { await api.rollback(id); await refreshMeta(); } catch (err) { setError((err as Error).message); }
+                finally { setUpdateBusy(false); }
+              }}
+            />
+          ) : view === 'local' ? (
+            <LocalPanel
+              dataPath={String(settings.localDataPath || 'Foundry data folder')}
+              systems={localSystems} moduleCount={localModules.length}
+              onScan={rescanLocal}
+              onFavorite={async (id, favorite) => {
+                try {
+                  const result = await api.favoriteLocal(id, favorite);
+                  setLocalSystems(result.systems);
+                  refreshPackages();
+                } catch (err) { setError((err as Error).message); }
+              }}
+              onSelect={showSystemModules}
+            />
+          ) : view === 'activity' ? (
+            <div className="panel activity-panel">
+              <div className="panel-head"><h2>Catalog activity</h2><span>New arrivals and version bumps as our snapshots see them</span></div>
+              <ActivityFeed events={events} onOpen={openPackage} />
+            </div>
+          ) : (
+            <>
+              <FilterBar
+                q={q} setQ={setQ} sort={sort} setSort={setSort}
+                type={type} setType={setType} mode={mode} setMode={setMode}
+                generation={generation} setGeneration={setGeneration}
+                resultCount={items.length}
+                compat={compat} setCompat={setCompat}
+                system={system} setSystem={setSystem}
+              />
+              {loading && items.length === 0 ? (
+                <div className="skeleton-grid">{Array.from({ length: 8 }, (_, index) => <div className="skeleton" key={index} />)}</div>
+              ) : items.length === 0 ? (
+                <EmptyState view={view} onSync={triggerSync} />
+              ) : mode === 'grid' ? (
+                <div className="card-grid">
+                  {items.map((pkg) => (
+                    <PackageCard
+                      key={pkg.key} pkg={pkg}
+                      onOpen={() => openPackage(pkg)}
+                      onWatch={() => patchPackage(pkg.key, { watch: pkg.watch ? 0 : 1 })}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <PackageTable
+                  items={items} onOpen={openPackage}
+                  onWatch={(pkg) => patchPackage(pkg.key, { watch: pkg.watch ? 0 : 1 })}
+                />
+              )}
+            </>
+          )}
+        </div>
+        <div className={`scroll-rail ${rail.visible ? 'on' : ''}`} aria-hidden="true">
+          <span style={{ height: rail.height, transform: `translateY(${rail.top}px)` }} />
+        </div>
+      </main>
+
+      {selected && (
+        <DetailDrawer
+          pkg={selected} detail={detail}
+          onClose={() => setSelectedKey(null)}
+          onPatch={(patch) => patchPackage(selected.key, patch)}
+          onLoadDetail={() => api.detail(selected.key).then(setDetail).catch(() => setDetail({}))}
+        />
+      )}
+      {settingsOpen && (
+        <SettingsPanel
+          settings={settings} onClose={() => setSettingsOpen(false)}
+          onSave={(patch) => api.settings(patch).then((next) => { setSettings(next); refreshMeta(); }).catch((err) => setError((err as Error).message))}
+        />
+      )}
+      <SyncToast syncing={syncing} counts={syncCounts} />
+    </div>
+  );
+}

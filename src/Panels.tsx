@@ -1,0 +1,123 @@
+import { ArrowRight, Check, RefreshCw, RotateCcw, Star } from 'lucide-react';
+import { relative } from './components';
+import type { LocalSystem, UpdateHistory, UpdateItem, UpdateResult } from './types';
+
+export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, busy, results }: {
+  items: UpdateItem[];
+  history: UpdateHistory[];
+  selected: Set<string>;
+  setSelected: (keys: Set<string>) => void;
+  onApply: (keys: string[], dryRun: boolean) => void;
+  onRollback: (id: number) => void;
+  onScan: () => void;
+  busy: boolean;
+  results: UpdateResult[];
+}) {
+  const toggle = (key: string) => {
+    const next = new Set(selected);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setSelected(next);
+  };
+  const keys = (all: boolean) => all ? items.map((item) => item.key) : [...selected];
+
+  return (
+    <div className="updates-panel">
+      <div className="panel updates-head">
+        <div>
+          <h2>{items.length} local modules have a newer catalog version</h2>
+          <span>Updates read the installed manifests under your Foundry data folder. Every applied update keeps a backup.</span>
+        </div>
+        <div className="update-actions">
+          <button className="ghost" onClick={onScan} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Scan install</button>
+          <button className="ghost" onClick={() => onApply(keys(false), true)} disabled={busy || !selected.size}>Preview</button>
+          <button className="ghost" onClick={() => onApply(keys(false), false)} disabled={busy || !selected.size}>Update selected</button>
+          <button className="primary" onClick={() => onApply(keys(true), false)} disabled={busy || !items.length}>Update all</button>
+        </div>
+      </div>
+
+      {!!results.length && (
+        <div className="panel result-panel">
+          {results.map((result) => (
+            <div className={`result-row ${result.status}`} key={result.key}>
+              <span>{result.status === 'done' ? <Check size={14} /> : <ArrowRight size={14} />}</span>
+              <strong>{result.key}</strong>
+              <span>{result.fromVersion || '?'} → {result.toVersion || '?'}</span>
+              <em>{result.error || result.status}</em>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="panel updates-list">
+        <div className="updates-columns"><span /><span>Module</span><span>Installed</span><span>Catalog</span><span>Catalog update</span><span /></div>
+        {items.length === 0 && <div className="updates-empty">No updates found. Run a local install scan, then check again after a catalog sync.</div>}
+        {items.map((item) => (
+          <label className="updates-row" key={item.key}>
+            <input type="checkbox" checked={selected.has(item.key)} onChange={() => toggle(item.key)} />
+            <span className="update-name">{item.name}<small>{item.localId}</small></span>
+            <span className="mono old">{item.installedVersion}</span>
+            <span className="mono new">{item.catalogVersion}</span>
+            <span className="update-time">{relative(item.catalogUpdatedAt)}</span>
+            <span className="update-link">{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">source</a>}</span>
+          </label>
+        ))}
+      </div>
+
+      {!!history.length && (
+        <div className="panel history-panel">
+          <div className="panel-head"><h2>Update history</h2><span>Backups are kept so an update can be rolled back</span></div>
+          {history.map((entry) => (
+            <div className="history-row" key={entry.id}>
+              <span className={`history-dot ${entry.status}`} />
+              <strong>{entry.package_key}</strong>
+              <span>{entry.from_version || '?'} → {entry.to_version || '?'}</span>
+              <span>{entry.status}</span>
+              <time>{relative(entry.at)}</time>
+              {entry.status === 'done' && entry.backup_path && <button onClick={() => onRollback(entry.id)}><RotateCcw size={13} /> Restore</button>}
+              {entry.error && <em title={entry.error}>{entry.error.slice(0, 60)}</em>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LocalPanel({ dataPath, systems, moduleCount, onFavorite, onScan, onSelect }: {
+  dataPath: string;
+  systems: LocalSystem[];
+  moduleCount: number;
+  onFavorite: (id: string, favorite: boolean) => void;
+  onScan: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const favorites = systems.filter((system) => system.favorite).length;
+  return (
+    <div className="local-panel">
+      <div className="panel">
+        <div className="panel-head">
+          <h2>Local Foundry installation</h2>
+          <span>{dataPath}</span>
+          <button className="ghost" onClick={onScan}><RefreshCw size={14} /> Rescan</button>
+        </div>
+        <div className="local-summary">
+          <span><strong>{systems.length}</strong> systems detected</span>
+          <span><strong>{moduleCount}</strong> modules detected</span>
+          <span><strong>{favorites}</strong> favorite systems</span>
+        </div>
+        <div className="local-systems">
+          {systems.map((system) => (
+            <div className="local-system" key={system.id}>
+              <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
+                <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
+              </button>
+              <span className="local-system-title">{system.title || system.id}<small>{system.id} · v{system.version || '?'}</small></span>
+              <span className={`local-match ${system.package_key ? '' : 'missing'}`}>{system.package_key ? 'in catalog' : 'not listed'}</span>
+              <button className="ghost" onClick={() => onSelect(system.id)}>Show modules <ArrowRight size={13} /></button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

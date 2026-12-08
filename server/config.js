@@ -1,0 +1,26 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const DATA_DIR = process.env.RADAR_DATA || path.join(ROOT, '.data');
+export const DB_PATH = path.join(DATA_DIR, 'radar.sqlite');
+export const PORT = Number(process.env.PORT || 4173);
+export const HOST = process.env.HOST || '127.0.0.1';
+
+export const CATALOG = {
+  module: { label: 'Modules', url: 'https://foundryvtt.com/packages/modules' },
+  system: { label: 'Systems', url: 'https://foundryvtt.com/packages/systems' },
+  world: { label: 'Worlds', url: 'https://foundryvtt.com/packages/worlds' },
+};
+
+export const USER_AGENT = 'FoundryRadar/0.1 (local discovery console; personal use)';
+export const FOUNDRY_DATA = process.env.RADAR_FOUNDRY_DATA || 'C:/FoundryData.14/Data';
+
+export const DEFAULT_SETTINGS = {
+  syncIntervalMinutes: 60,
+  newWindowHours: 72,
+  changedWindowHours: 168,
+  maxPagesPerType: 200,
+  requestConcurrency: 6,
+  localDataPath: FOUNDRY_DATA,
+};
