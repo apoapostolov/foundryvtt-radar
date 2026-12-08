@@ -142,6 +142,7 @@ export default function App() {
   const [selectedUpdates, setSelectedUpdates] = useState<Set<string>>(new Set());
   const [updateResults, setUpdateResults] = useState<UpdateResult[]>([]);
   const [updateBusy, setUpdateBusy] = useState(false);
+  const [localBusy, setLocalBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncPhase, setSyncPhase] = useState('');
@@ -378,12 +379,17 @@ export default function App() {
   };
 
   const rescanLocal = async () => {
-    setUpdateBusy(true);
+    setLocalBusy(true);
     try {
-      await api.scanLocal();
+      const result = await api.scanLocal();
       await refreshMeta();
       await refreshPackages();
-    } catch (err) { setError((err as Error).message); } finally { setUpdateBusy(false); }
+      pushToast(`Local scan found ${result.systems} systems and ${result.modules} modules`, 'success');
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+      pushToast(`Local scan failed: ${(err as Error).message}`, 'error');
+    } finally { setLocalBusy(false); }
   };
 
   const dismissToast = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
@@ -580,7 +586,7 @@ export default function App() {
           ) : view === 'local' ? (
             <LocalPanel
               dataPath={String(settings.localDataPath || 'Foundry data folder')}
-              systems={localSystems} moduleCount={localModules.length}
+              systems={localSystems} moduleCount={localModules.length} busy={localBusy}
               onScan={rescanLocal}
               onFavorite={async (id, favorite) => {
                 try {

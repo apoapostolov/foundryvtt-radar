@@ -508,10 +508,11 @@ export function AboutPanel({ onOpenAi }: { onOpenAi: () => void }) {
   );
 }
 
-export function LocalPanel({ dataPath, systems, moduleCount, onFavorite, onScan, onSelect }: {
+export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, onScan, onSelect }: {
   dataPath: string;
   systems: LocalSystem[];
   moduleCount: number;
+  busy: boolean;
   onFavorite: (id: string, favorite: boolean) => void;
   onScan: () => void;
   onSelect: (id: string) => void;
@@ -523,7 +524,7 @@ export function LocalPanel({ dataPath, systems, moduleCount, onFavorite, onScan,
         <div className="panel-head">
           <h2>Local Foundry installation</h2>
           <span>{dataPath}</span>
-          <button className="ghost" onClick={onScan}><RefreshCw size={14} /> Rescan</button>
+          <button className="ghost" onClick={onScan} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Scanning' : 'Rescan'}</button>
         </div>
         <div className="local-summary">
           <span><strong>{systems.length}</strong> systems detected</span>

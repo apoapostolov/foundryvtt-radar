@@ -276,6 +276,8 @@ td.fresh { color: var(--signal); }
 .panel-head { padding: 16px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 14px; }
 .panel-head h2 { margin: 0; font-size: 15px; }
 .panel-head span { color: var(--faint); font-size: 11px; }
+.panel-head button { margin-left: auto; align-self: center; flex-shrink: 0; }
+.local-panel .panel-head { align-items: center; }
 .feed { padding: 8px 12px 14px; }
 .feed-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 11px 8px; border: 0; background: transparent; text-align: left; color: var(--text); border-radius: 8px; }
 .feed-row:hover { background: rgba(255, 255, 255, 0.03); }
