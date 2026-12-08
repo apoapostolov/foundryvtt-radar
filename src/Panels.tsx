@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowRight, Check, ExternalLink, KeyRound, Link2, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, KeyRound, Link2, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { api } from './api';
 import { relative } from './components';
 import type {
   GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonPost, PatreonStatus,
@@ -176,7 +177,7 @@ export function GalleryPanel({ items }: { items: GalleryItem[] }) {
 export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, message }: {
   providers: LlmProvider[];
   presets: LlmPreset[];
-  onSave: (input: Record<string, string | number | boolean>, id?: number) => void;
+  onSave: (input: Record<string, string | number | boolean>, id?: number) => Promise<LlmProvider | void>;
   onDelete: (id: number) => void;
   onTest: (id: number) => void;
   busy: boolean;
@@ -185,23 +186,91 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
   const empty = { preset: 'custom', name: '', baseUrl: '', model: '', apiKey: '', authMode: 'api_key', wireApi: 'chat', tokenSource: 'manual', enabled: true, isDefault: true };
   const [form, setForm] = React.useState<Record<string, string | number | boolean>>(empty);
   const [editing, setEditing] = React.useState<number | undefined>();
+  const [login, setLogin] = React.useState<{ flow: 'device' | 'pkce'; code: string; verificationUrl: string; status: string } | null>(null);
+  const [loginBusy, setLoginBusy] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const [pastedCode, setPastedCode] = React.useState('');
+  const pollTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectedPreset = presets.find((preset) => preset.id === String(form.preset));
+  const oauthFlow = selectedPreset?.oauthFlow;
+
+  const clearPoll = () => {
+    if (pollTimer.current) { clearTimeout(pollTimer.current); pollTimer.current = null; }
+  };
+  React.useEffect(() => clearPoll, []);
+
+  const schedulePoll = (id: number, interval: number) => {
+    clearPoll();
+    pollTimer.current = setTimeout(async () => {
+      try {
+        const result = await api.pollOAuth(id);
+        if (result.status === 'connected') {
+          setLogin((current) => current ? { ...current, status: 'Connected' } : current);
+          setCopied(false);
+          clearPoll();
+          return;
+        }
+        setLogin((current) => current ? { ...current, status: 'Waiting for approval…' } : current);
+        schedulePoll(id, Math.max(3, result.interval || interval));
+      } catch (error) {
+        setLogin((current) => current ? { ...current, status: (error as Error).message } : current);
+        clearPoll();
+      }
+    }, Math.max(3, interval) * 1000);
+  };
+
+  const startLogin = async (id: number) => {
+    clearPoll();
+    setLoginBusy(true);
+    setLogin({ flow: 'device', code: '', verificationUrl: '', status: 'Starting…' });
+    try {
+      const result = await api.startOAuth(id);
+      setLogin({ flow: result.flow, code: result.code, verificationUrl: result.verificationUrl, status: result.flow === 'pkce' ? 'Waiting for approval…' : 'Waiting for approval…' });
+      setCopied(false);
+      window.open(result.verificationUrl, '_blank', 'noopener,noreferrer');
+      if (result.flow === 'device') schedulePoll(id, result.interval || 5);
+    } catch (error) { setLogin({ flow: 'device', code: '', verificationUrl: '', status: (error as Error).message }); } finally { setLoginBusy(false); }
+  };
+
+  const completeLogin = async () => {
+    if (!editing || !pastedCode.trim()) return;
+    setLoginBusy(true);
+    try {
+      const result = await api.completeOAuth(editing, pastedCode.trim());
+      setLogin((current) => current ? { ...current, status: result.status === 'connected' ? 'Connected' : current.status } : current);
+    } catch (error) { setLogin((current) => current ? { ...current, status: (error as Error).message } : current); } finally { setLoginBusy(false); }
+  };
+
+  const copyCode = async () => {
+    if (!login?.code) return;
+    try { await navigator.clipboard.writeText(login.code); setCopied(true); } catch { setCopied(false); }
+  };
 
   const choosePreset = (id: string) => {
     const preset = presets.find((item) => item.id === id);
     setForm({ ...form, preset: id, baseUrl: preset?.baseUrl || '', model: preset?.model || '', authMode: preset?.authMode || 'api_key', wireApi: preset?.wireApi || 'chat', tokenSource: preset?.tokenSource || 'manual' });
+    setLogin(null);
   };
   const edit = (provider: LlmProvider) => {
     setEditing(provider.id);
+    setLogin(null);
+    setPastedCode('');
     setForm({
       preset: provider.preset, name: provider.name, baseUrl: provider.baseUrl, model: provider.model,
       apiKey: '', authMode: provider.authMode, wireApi: provider.wireApi, tokenSource: provider.tokenSource,
       enabled: provider.enabled, isDefault: provider.isDefault,
     });
   };
-  const save = () => {
-    onSave(form, editing);
-    setForm(empty);
-    setEditing(undefined);
+  const save = async () => {
+    const saved = await onSave(form, editing);
+    if (oauthFlow && saved && 'id' in saved) {
+      setEditing(saved.id);
+      await startLogin(saved.id);
+    } else {
+      setForm(empty);
+      setEditing(undefined);
+      setLogin(null);
+    }
   };
 
   return (
@@ -226,29 +295,48 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             <label>Name
               <input value={String(form.name)} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Local Llama" />
             </label>
-            <label>Base URL
+            {!oauthFlow && <label>Base URL
               <input value={String(form.baseUrl)} onChange={(event) => setForm({ ...form, baseUrl: event.target.value })} placeholder="http://127.0.0.1:11434/v1" />
-            </label>
+            </label>}
             <label>Model
               <input value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="llama3.2" />
             </label>
-            <label>{form.authMode === 'oauth' ? 'OAuth bearer token' : form.authMode === 'env' ? 'Credential source' : 'API key'}
+            {!oauthFlow && form.authMode === 'oauth' && <p className="muted small">This saved provider has no browser login flow. Add a new Codex, Claude or Grok provider to connect with a web page.</p>}
+            {!oauthFlow && form.authMode !== 'oauth' && <label>{form.authMode === 'env' ? 'Credential source' : 'API key'}
               {form.authMode === 'env' ? (
                 <input value={form.preset === 'opencode-go' ? 'OPENCODE_GO_API_KEY from the service environment' : 'OPENCODE_ZEN_API_KEY, then OPENCODE_GO_API_KEY, from the service environment'} readOnly />
               ) : (
-                <input type="password" value={String(form.apiKey)} onChange={(event) => setForm({ ...form, apiKey: event.target.value })} placeholder={editing ? 'leave blank to keep the saved credential' : form.authMode === 'oauth' ? 'paste an OAuth access token' : 'optional for local models'} autoComplete="off" />
+                <input type="password" value={String(form.apiKey)} onChange={(event) => setForm({ ...form, apiKey: event.target.value })} placeholder={editing ? 'leave blank to keep the saved credential' : 'optional for local models'} autoComplete="off" />
               )}
-            </label>
-            {form.tokenSource === 'pi-codex' && <p className="muted small">Uses the Codex OAuth access token already stored in Pi auth.json. No token is copied into Radar.</p>}
-            {form.tokenSource === 'hermes-xai' && <p className="muted small">Uses the Grok OAuth access token already stored in Hermes auth.json. No token is copied into Radar.</p>}
-            {form.tokenSource === 'claude-file' && <p className="muted small">Uses ~/.claude/.credentials.json when present, or the bearer token you paste here.</p>}
+            </label>}
+            {oauthFlow && editing && (
+              <div className="oauth-card">
+                <div className="oauth-head"><KeyRound size={15} /><strong>Device login</strong></div>
+                {!login && <button className="primary" disabled={loginBusy || busy} onClick={() => startLogin(editing)}>{loginBusy ? 'Starting' : 'Connect with this account'}</button>}
+                {login?.code ? (
+                  <>
+                    <div className="oauth-code"><code>{login.code}</code><button onClick={copyCode} title="Copy code" aria-label="Copy code"><Copy size={15} /> {copied ? 'Copied' : 'Copy'}</button></div>
+                    <div className="oauth-actions">
+                      <button className="ghost" onClick={() => window.open(login.verificationUrl, '_blank', 'noopener,noreferrer')}><ExternalLink size={14} /> Open approval page</button>
+                      <button className="ghost" disabled={loginBusy || busy} onClick={() => startLogin(editing)}>{loginBusy ? 'Starting' : 'Restart login'}</button>
+                      {login.flow === 'pkce' && <button className="primary" disabled={loginBusy || busy || !pastedCode.trim()} onClick={completeLogin}>{loginBusy ? 'Connecting' : 'Complete login'}</button>}
+                    </div>
+                    {login.flow === 'pkce' && <input value={pastedCode} onChange={(event) => setPastedCode(event.target.value)} placeholder="paste code#state from the login page" />}
+                  </>
+                ) : <p className="muted small">{login?.status || 'Start the browser login to connect this provider.'}</p>}
+                {login && <p className={`settings-test ${login.status === 'Connected' ? 'ok' : 'bad'}`}>{login.status}</p>}
+              </div>
+            )}
+            {form.tokenSource === 'pi-codex' && <p className="muted small">Opens the Codex approval page and stores the resulting session in Radar.</p>}
+            {form.tokenSource === 'hermes-xai' && <p className="muted small">Opens the xAI approval page and stores the resulting session in Radar.</p>}
+            {form.tokenSource === 'claude-file' && <p className="muted small">Opens Claude's approval page. Paste the callback code it shows after login.</p>}
             {form.preset === 'opencode-go' && <p className="muted small">OpenCode Go also receives an x-opencode-session header. Radar generates and stores that session id automatically.</p>}
             <div className="ai-flags">
               <label><input type="checkbox" checked={Boolean(form.enabled)} onChange={(event) => setForm({ ...form, enabled: event.target.checked })} /> Enabled</label>
               <label><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(event) => setForm({ ...form, isDefault: event.target.checked })} /> Use as default</label>
             </div>
             <div className="ai-form-actions">
-              <button className="primary" disabled={busy || !form.baseUrl || !form.model} onClick={save}><KeyRound size={14} /> {editing ? 'Save changes' : 'Add provider'}</button>
+              <button className="primary" disabled={busy || (!oauthFlow && !form.baseUrl) || !form.model} onClick={save}><KeyRound size={14} /> {editing ? 'Save changes' : 'Add provider'}</button>
               {editing && <button className="ghost" onClick={() => { setEditing(undefined); setForm(empty); }}>Cancel</button>}
             </div>
             {message && <p className={`settings-test ${message.startsWith('Saved') || message.startsWith('OK') ? 'ok' : 'bad'}`}>{message}</p>}

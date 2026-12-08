@@ -304,6 +304,7 @@ export default function App() {
       const result = await api.saveLlmProvider(input, id);
       setAiMessage(`Saved ${result.name} (${result.model}).`);
       await refreshMeta();
+      return result;
     } catch (err) { setAiMessage((err as Error).message); } finally { setAiBusy(false); }
   };
 

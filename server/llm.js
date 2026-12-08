@@ -27,10 +27,9 @@ function envValue(name) {
 export const PROVIDER_PRESETS = [
   { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', authMode: 'api_key', wireApi: 'chat', tokenSource: 'manual', keyRequired: true },
   { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', authMode: 'api_key', wireApi: 'chat', tokenSource: 'manual', keyRequired: true },
-  { id: 'oauth', label: 'OAuth bearer token', baseUrl: '', model: '', authMode: 'oauth', wireApi: 'chat', tokenSource: 'manual', keyRequired: true },
-  { id: 'codex-oauth', label: 'Codex (OAuth)', baseUrl: 'https://chatgpt.com/backend-api/codex', model: 'gpt-5.6-luna', authMode: 'oauth', wireApi: 'codex-responses', tokenSource: 'pi-codex', keyRequired: false },
-  { id: 'claude-oauth', label: 'Claude (OAuth)', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', authMode: 'oauth', wireApi: 'anthropic-messages', tokenSource: 'claude-file', keyRequired: false },
-  { id: 'grok-oauth', label: 'Grok (OAuth)', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.6', authMode: 'oauth', wireApi: 'chat', tokenSource: 'hermes-xai', keyRequired: false },
+  { id: 'codex-oauth', label: 'Codex (OAuth)', baseUrl: 'https://chatgpt.com/backend-api/codex', model: 'gpt-5.6-luna', authMode: 'oauth', wireApi: 'codex-responses', tokenSource: 'pi-codex', oauthFlow: 'codex-device', keyRequired: false },
+  { id: 'claude-oauth', label: 'Claude (OAuth)', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', authMode: 'oauth', wireApi: 'anthropic-messages', tokenSource: 'claude-file', oauthFlow: 'claude-pkce', keyRequired: false },
+  { id: 'grok-oauth', label: 'Grok (OAuth)', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.6', authMode: 'oauth', wireApi: 'chat', tokenSource: 'hermes-xai', oauthFlow: 'xai-device', keyRequired: false },
   { id: 'opencode-go', label: 'OpenCode Go', baseUrl: envValue('OPENCODE_GO_BASE_URL') || 'https://opencode.ai/zen/go/v1', model: 'deepseek-v4.1-flash', authMode: 'env', wireApi: 'chat', tokenSource: 'env', keyRequired: false, session: true },
   { id: 'opencodezen', label: 'OpenCode Zen', baseUrl: envValue('OPENCODE_ZEN_BASE_URL') || 'https://opencode.ai/zen/v1', model: 'deepseek-v4.1-flash-free', authMode: 'env', wireApi: 'chat', tokenSource: 'env', keyRequired: false },
   { id: 'ollama', label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', authMode: 'none', wireApi: 'chat', tokenSource: 'none', keyRequired: false },
@@ -154,6 +153,137 @@ export function deleteProvider(id) {
     if (next) db.prepare('UPDATE llm_providers SET is_default = 1 WHERE id = ?').run(next.id);
   }
   return { ok: true };
+}
+
+const OPENAI_CLIENT_ID = 'app_EMoamEEZ73f0CkXaXp7hrann';
+const XAI_CLIENT_ID = 'b1a00492-073a-47ea-816f-4c329264a828';
+const ANTHROPIC_CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
+
+function providerById(id) {
+  const provider = getDb().prepare('SELECT * FROM llm_providers WHERE id = ?').get(Number(id));
+  if (!provider) throw new Error('Provider not found');
+  return provider;
+}
+
+async function jsonPost(url, body, extra = {}) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0', ...extra },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
+  });
+}
+
+async function formPost(url, fields) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0' },
+    body: new URLSearchParams(fields).toString(),
+    signal: AbortSignal.timeout(30000),
+  });
+}
+
+function saveOAuthState(providerId, state) {
+  getDb().prepare('UPDATE llm_providers SET oauth_state = ? WHERE id = ?').run(JSON.stringify(state), providerId);
+}
+
+function storeToken(providerId, token, refresh, expiresIn) {
+  getDb().prepare(`UPDATE llm_providers SET api_key = ?, refresh_token = ?, expires_at = ?, oauth_state = '', enabled = 1 WHERE id = ?`)
+    .run(String(token || ''), String(refresh || ''), expiresIn ? new Date(Date.now() + Number(expiresIn) * 1000).toISOString() : null, providerId);
+  return { status: 'connected', provider: redact(providerById(providerId)) };
+}
+
+export async function startOAuth(id) {
+  const provider = providerById(id);
+  if (provider.preset === 'codex-oauth') {
+    const response = await jsonPost('https://auth.openai.com/api/accounts/deviceauth/usercode', { client_id: OPENAI_CLIENT_ID });
+    if (!response.ok) throw new Error(`Codex login start failed with HTTP ${response.status}`);
+    const data = await response.json();
+    const userCode = data.user_code || data.usercode;
+    const expiresIn = data.expires_at ? Math.max(1, Math.round((Date.parse(data.expires_at) - Date.now()) / 1000)) : Number(data.expires_in || data.interval || 600);
+    saveOAuthState(provider.id, { flow: 'codex-device', deviceAuthId: data.device_auth_id, userCode, expiresAt: Date.now() + expiresIn * 1000 });
+    return { flow: 'device', code: userCode, verificationUrl: 'https://auth.openai.com/codex/device', expiresIn, interval: Number(data.interval || 5) };
+  }
+  if (provider.preset === 'grok-oauth') {
+    const response = await formPost('https://auth.x.ai/oauth2/device/code', {
+      client_id: XAI_CLIENT_ID, scope: 'openid profile email offline_access grok-cli:access api:access',
+    });
+    if (!response.ok) throw new Error(`Grok login start failed with HTTP ${response.status}`);
+    const data = await response.json();
+    const expiresIn = Number(data.expires_in || 600);
+    saveOAuthState(provider.id, { flow: 'xai-device', deviceCode: data.device_code, expiresAt: Date.now() + expiresIn * 1000, interval: Number(data.interval || 5) });
+    return { flow: 'device', code: data.user_code, verificationUrl: data.verification_uri || 'https://accounts.x.ai/oauth2/device', expiresIn, interval: Number(data.interval || 5) };
+  }
+  if (provider.preset === 'claude-oauth') {
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const url = new URL('https://claude.ai/oauth/authorize');
+    Object.entries({
+      code: 'true', client_id: ANTHROPIC_CLIENT_ID, response_type: 'code',
+      redirect_uri: 'https://console.anthropic.com/oauth/code/callback',
+      scope: 'org:create_api_key user:profile user:inference',
+      code_challenge: challenge, code_challenge_method: 'S256', state: verifier,
+    }).forEach(([key, value]) => url.searchParams.set(key, value));
+    saveOAuthState(provider.id, { flow: 'claude-pkce', verifier });
+    return { flow: 'pkce', code: verifier, verificationUrl: url.toString(), expiresIn: 600 };
+  }
+  throw new Error('This provider does not use device login');
+}
+
+export async function pollOAuth(id) {
+  const provider = providerById(id);
+  let state;
+  try { state = JSON.parse(provider.oauth_state || '{}'); } catch { state = {}; }
+  if (!state.flow) throw new Error('Start device login first');
+  if (Date.now() > (state.expiresAt || 0) && state.flow !== 'claude-pkce') throw new Error('Device code expired. Start login again');
+
+  if (state.flow === 'codex-device') {
+    const response = await jsonPost('https://auth.openai.com/api/accounts/deviceauth/token', {
+      device_auth_id: state.deviceAuthId, user_code: state.userCode,
+    });
+    if (!response.ok) return { status: 'pending' };
+    const grant = await response.json();
+    const exchange = await formPost('https://auth.openai.com/oauth/token', {
+      grant_type: 'authorization_code', code: grant.authorization_code,
+      code_verifier: grant.code_verifier, redirect_uri: 'https://auth.openai.com/deviceauth/callback',
+      client_id: OPENAI_CLIENT_ID,
+    });
+    if (!exchange.ok) throw new Error(`Codex token exchange failed with HTTP ${exchange.status}`);
+    const token = await exchange.json();
+    return storeToken(provider.id, token.access_token, token.refresh_token, token.expires_in);
+  }
+
+  if (state.flow === 'xai-device') {
+    const response = await formPost('https://auth.x.ai/oauth2/token', {
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: state.deviceCode, client_id: XAI_CLIENT_ID,
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      if (body.error === 'slow_down') return { status: 'pending', interval: Number(state.interval || 5) + 5 };
+      if (body.error === 'authorization_pending' || response.status === 403 || response.status === 400) return { status: 'pending' };
+      throw new Error(`Grok login failed: ${body.error || `HTTP ${response.status}`}`);
+    }
+    const token = await response.json();
+    return storeToken(provider.id, token.access_token, token.refresh_token, token.expires_in);
+  }
+  throw new Error('This login uses a pasted code instead of polling');
+}
+
+export async function completeOAuth(id, pasted) {
+  const provider = providerById(id);
+  let state;
+  try { state = JSON.parse(provider.oauth_state || '{}'); } catch { state = {}; }
+  if (state.flow !== 'claude-pkce') throw new Error('Start Claude login first');
+  const [code, returnedState] = String(pasted || '').trim().split('#');
+  if (!code || !returnedState || returnedState !== state.verifier) throw new Error('The pasted code does not match this login');
+  const response = await jsonPost('https://console.anthropic.com/v1/oauth/token', {
+    grant_type: 'authorization_code', code, state: returnedState,
+    client_id: ANTHROPIC_CLIENT_ID, redirect_uri: 'https://console.anthropic.com/oauth/code/callback',
+    code_verifier: state.verifier,
+  });
+  if (!response.ok) throw new Error(`Claude token exchange failed with HTTP ${response.status}`);
+  const token = await response.json();
+  return storeToken(provider.id, token.access_token, token.refresh_token, token.expires_in);
 }
 
 function activeProvider(id = null) {

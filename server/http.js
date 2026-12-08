@@ -217,6 +217,22 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (pathname === '/api/llm/oauth/start' && method === 'POST') {
+    try { return sendJson(res, 200, await llm.startOAuth((await readBody(req)).providerId)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/llm/oauth/poll' && method === 'POST') {
+    try { return sendJson(res, 200, await llm.pollOAuth((await readBody(req)).providerId)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/llm/oauth/complete' && method === 'POST') {
+    const body = await readBody(req);
+    try { return sendJson(res, 200, await llm.completeOAuth(body.providerId, body.code)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
   if (pathname === '/api/llm/summary' && method === 'GET') {
     const key = searchParams.get('key');
     if (!key) return sendJson(res, 400, { error: 'key is required' });

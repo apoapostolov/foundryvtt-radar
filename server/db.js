@@ -220,6 +220,15 @@ export function openDb() {
   if (!llmColumns.some((column) => column.name === 'token_source')) {
     db.exec("ALTER TABLE llm_providers ADD COLUMN token_source TEXT NOT NULL DEFAULT ''");
   }
+  if (!llmColumns.some((column) => column.name === 'oauth_state')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN oauth_state TEXT NOT NULL DEFAULT ''");
+  }
+  if (!llmColumns.some((column) => column.name === 'refresh_token')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN refresh_token TEXT NOT NULL DEFAULT ''");
+  }
+  if (!llmColumns.some((column) => column.name === 'expires_at')) {
+    db.exec("ALTER TABLE llm_providers ADD COLUMN expires_at TEXT");
+  }
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));

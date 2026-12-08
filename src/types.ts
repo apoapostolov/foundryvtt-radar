@@ -200,6 +200,7 @@ export interface LlmPreset {
   authMode: 'api_key' | 'oauth' | 'env' | 'none';
   wireApi: 'chat' | 'anthropic-messages' | 'codex-responses';
   tokenSource: string;
+  oauthFlow?: 'codex-device' | 'claude-pkce' | 'xai-device';
   keyRequired: boolean;
   session?: boolean;
 }

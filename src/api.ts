@@ -73,6 +73,15 @@ export const api = {
     : '/api/llm/providers', { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) }),
   deleteLlmProvider: (id: number) => request<{ ok: boolean }>(`/api/llm/providers/${id}`, { method: 'DELETE' }),
   testLlmProvider: (id: number) => request<{ ok: boolean; reply: string; provider: LlmProvider }>(`/api/llm/providers/${id}/test`, { method: 'POST' }),
+  startOAuth: (providerId: number) => request<{ flow: 'device' | 'pkce'; code: string; verificationUrl: string; expiresIn: number; interval?: number }>('/api/llm/oauth/start', {
+    method: 'POST', body: JSON.stringify({ providerId }),
+  }),
+  pollOAuth: (providerId: number) => request<{ status: string; interval?: number; provider?: LlmProvider }>('/api/llm/oauth/poll', {
+    method: 'POST', body: JSON.stringify({ providerId }),
+  }),
+  completeOAuth: (providerId: number, code: string) => request<{ status: string; provider: LlmProvider }>('/api/llm/oauth/complete', {
+    method: 'POST', body: JSON.stringify({ providerId, code }),
+  }),
   llmSummary: (key: string) => request<{ summary: CachedSummary | null }>(`/api/llm/summary?key=${encodeURIComponent(key)}`),
   summarize: (key: string, force = false) => request<LlmSummary>('/api/llm/summarize', {
     method: 'POST', body: JSON.stringify({ key, force }),
