@@ -25,6 +25,8 @@ export function relative(iso: string | null): string {
   return `${Math.floor(days / 365)}y ago`;
 }
 
+const plainSummary = (value: string) => value.replace(/\*\*/g, '').replace(/^[-*]\s+/gm, '').trim();
+
 const TYPE_LABEL: Record<string, string> = { module: 'Module', system: 'System', world: 'World' };
 const TYPE_ICON = { module: Box, system: Layers, world: Globe2 };
 
@@ -103,7 +105,7 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
       </div>
       {loading && !preview && <p className="muted">Reading source page…</p>}
       {hero && <div className="hover-hero"><img src={hero.url} alt={hero.caption} loading="lazy" /></div>}
-      {summary && <div className="hover-ai"><strong>Description · AI</strong><p>{summary.summary.split(/\n+/)[0]}</p></div>}
+      {summary && <div className="hover-ai"><strong>Description · AI</strong><p>{plainSummary(summary.summary).split(/\n+/)[0]}</p></div>}
       {!!detail?.capability && (
         <div className="hover-facts">
           <span>Foundry {detail.capability.core.minimum || '?'}{detail.capability.core.maximum ? ` - ${detail.capability.core.maximum}` : '+'}</span>
@@ -531,7 +533,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
             {summary ? (
               <>
-                <p>{summary.summary}</p>
+                <p>{plainSummary(summary.summary)}</p>
                 <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
               </>
             ) : (
