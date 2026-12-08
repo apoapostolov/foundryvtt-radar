@@ -115,12 +115,12 @@ export function PatreonPanel({ status, posts, onConnect, onSync, onOpen }: {
       <div className="panel">
         <div className="panel-head"><h2>Posts with package links</h2><span>Ordered by publication time</span></div>
         {!posts.length && <div className="updates-empty">No posts discovered yet. Connect Patreon and sync posts.</div>}
-        {posts.filter((post) => post.manifest_url || post.archive_url).map((post) => (
+        {posts.map((post) => (
           <div className="patreon-row" key={post.id}>
             <span className="feed-dot"><Users size={14} /></span>
             <span className="feed-body">
               <strong>{post.title || 'Untitled post'}</strong>
-              <span>{relative(post.published_at)}</span>
+              <span>{relative(post.published_at)}{!post.manifest_url && !post.archive_url ? ' · no direct package link' : ''}</span>
               <span className="patreon-links">
                 {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
                 {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}

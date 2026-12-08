@@ -105,7 +105,7 @@ export function parseListing(html, type, nowMs = Date.now()) {
         updatedText = block.text;
       } else if (block.classes.includes('zero-ai')) {
         labels.push('zero-ai');
-      } else if (block.classes.includes('premium')) {
+      } else if (block.classes.includes('premium') || block.classes.includes('marketplace')) {
         labels.push('premium');
       }
     }

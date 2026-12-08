@@ -39,7 +39,7 @@ export function connectUrl() {
     response_type: 'code',
     client_id: PATREON.clientId,
     redirect_uri: PATREON.redirectUri,
-    scope: 'identity identity.memberships campaigns',
+    scope: 'identity identity.memberships campaigns campaigns.posts',
     state,
   });
   return `https://www.patreon.com/oauth2/authorize?${params}`;
@@ -154,6 +154,7 @@ export async function syncPatreon() {
   const scannedAt = new Date().toISOString();
   let postsSeen = 0;
   let linksSeen = 0;
+  const errors = [];
 
   if (identity.data?.attributes?.full_name) {
     const auth = getPatreonAuth();
@@ -179,10 +180,11 @@ export async function syncPatreon() {
       'fields[post]': 'title,body,published_at,url',
       'fields[attachment]': 'url,file_name,mime_type',
       'sort': '-published_at',
-      'page[size]': '50',
+      'page[count]': '50',
     });
     let posts;
-    try { posts = await api(`/posts?${postParams}`, token); } catch { continue; }
+    try { posts = await api(`/posts?${postParams}`, token); }
+    catch (error) { errors.push(`${campaign.attributes?.name || campaign.id}: ${error.message}`); continue; }
     for (const post of posts.data || []) {
       const links = extractLinks({ ...post, included: posts.included || [] });
       if (links.manifestUrl || links.archiveUrl) linksSeen += 1;
@@ -200,7 +202,7 @@ export async function syncPatreon() {
       postsSeen += 1;
     }
   }
-  return { ...status(), campaignsSeen: campaigns.length, postsSeen, linksSeen };
+  return { ...status(), campaignsSeen: campaigns.length, postsSeen, linksSeen, errors };
 }
 
 export function posts(limit = 100) {

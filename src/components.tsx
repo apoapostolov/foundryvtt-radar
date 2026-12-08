@@ -136,7 +136,7 @@ const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'hidden', label: 'Muted', icon: EyeOff },
 ];
 
-export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount }: {
+export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount, onSelectSystem }: {
   view: ViewId;
   setView: (view: ViewId) => void;
   stats: Stats | null;
@@ -144,6 +144,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
   updateCount: number;
   galleryItems: GalleryItem[];
   patreonCount: number;
+  onSelectSystem: (id: string) => void;
 }) {
   const counts: Partial<Record<ViewId, number>> = {
     new: stats?.newWeek,
@@ -174,7 +175,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
         <div className="sidebar-systems">
           <div className="nav-label">Your systems</div>
           {localSystems.filter((system) => system.favorite).map((system) => (
-            <button key={system.id} className="system-shortcut" onClick={() => setView('favorites')} title={system.title || system.id}>
+            <button key={system.id} className="system-shortcut" onClick={() => onSelectSystem(system.id)} title={system.title || system.id}>
               <span className="system-dot" />
               <span>{system.title || system.id}</span>
             </button>
@@ -199,7 +200,7 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, resultCount, compat, setCompat, system, setSystem, presets, onSavePreset, onApplyPreset, onDeletePreset }: {
+export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, resultCount, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
   q: string; setQ: (q: string) => void;
   sort: string; setSort: (sort: string) => void;
   type: string; setType: (type: string) => void;
@@ -209,6 +210,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
   compat: boolean; setCompat: (value: boolean) => void;
   system: string; setSystem: (value: string) => void;
   presets: Preset[];
+  searchRef: React.RefObject<HTMLInputElement | null>;
   onSavePreset: (name: string) => void;
   onApplyPreset: (preset: Preset) => void;
   onDeletePreset: (id: number) => void;
@@ -220,7 +222,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
     <div className="filterbar">
       <div className="search-wrap">
         <Search size={17} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search packages, authors, descriptions" aria-label="Search packages" />
+        <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search packages, authors, descriptions" aria-label="Search packages" />
         <kbd>/</kbd>
       </div>
       <div className="filter-row">
@@ -241,6 +243,8 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
             <option value="14">v14</option>
             <option value="13">v13</option>
             <option value="12">v12</option>
+            <option value="11">v11</option>
+            <option value="15">v15</option>
           </select>
         </div>
         <div className="generation">
@@ -261,10 +265,11 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
         </div>
       </div>
       <div className="preset-row">
-        <input value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="name this view" aria-label="Preset name" />
+        <input value={presetName} onChange={(event) => { setPresetName(event.target.value); setPresetId(''); }} placeholder="name this view" aria-label="Preset name" />
         <button className="ghost" disabled={!presetName.trim()} onClick={() => { onSavePreset(presetName.trim()); setPresetName(''); }}>Save view</button>
-        <select value={presetId} onChange={(event) => setPresetId(event.target.value)} aria-label="Saved views">
-          <option value="">Saved views</option>
+        <label className="preset-label" htmlFor="saved-views">Saved views</label>
+        <select id="saved-views" value={presetId} onChange={(event) => setPresetId(event.target.value)} aria-label="Saved views">
+          <option value="">Choose a view</option>
           {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
         </select>
         <button className="ghost" disabled={!selectedPreset} onClick={() => selectedPreset && onApplyPreset(selectedPreset)}>Apply</button>
@@ -290,6 +295,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
           {!!pkg.favorite && <span className="badge favorite">FAV</span>}
           {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
+          {(pkg.labels || []).includes('premium') && <span className="badge patreon">PROTECTED</span>}
         </span>
         <button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(); }} aria-label="Toggle watch">
           <Star size={17} fill={pkg.watch ? 'currentColor' : 'none'} />
@@ -322,7 +328,16 @@ export function PackageTable({ items, onOpen, onWatch }: {
   const timer = React.useRef<number | null>(null);
   const last = React.useRef({ x: 0, y: 0 });
 
-  React.useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  React.useEffect(() => {
+    const close = () => setHover(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('keydown', close);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('keydown', close);
+    };
+  }, []);
 
   const show = (pkg: Package, event: React.MouseEvent<HTMLTableRowElement>) => {
     if (timer.current) window.clearTimeout(timer.current);
@@ -352,9 +367,10 @@ export function PackageTable({ items, onOpen, onWatch }: {
             return (
               <tr
                 key={pkg.key}
-                onClick={() => onOpen(pkg)}
+                tabIndex={0}
+                onClick={() => { setHover(null); onOpen(pkg); }}
+                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setHover(null); onOpen(pkg); } }}
                 onMouseEnter={(event) => show(pkg, event)}
-                onMouseMove={(event) => show(pkg, event)}
                 onMouseLeave={hide}
               >
                 <td className="name-cell"><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong>{pkg.name}</strong>
@@ -409,9 +425,10 @@ export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: 
   );
 }
 
-export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUpdate, hasUpdate, onUninstall }: {
+export function DetailDrawer({ pkg, detail, preview, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUpdate, hasUpdate, onUninstall, notice }: {
   pkg: Package;
   detail: Detail | null;
+  preview: Preview | null;
   onClose: () => void;
   onPatch: (patch: Partial<Package>) => void;
   onLoadDetail: () => void;
@@ -420,7 +437,11 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIn
   onUpdate: () => void;
   hasUpdate: boolean;
   onUninstall: () => void;
+  notice: string | null;
 }) {
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const premium = (pkg.labels || []).includes('premium');
+  React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
 
@@ -436,15 +457,16 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIn
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
-      <aside className="drawer" onClick={(e) => e.stopPropagation()}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${pkg.name} details`} onClick={(e) => e.stopPropagation()}>
         <header>
           <div>
             <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
             <h2>{pkg.name}</h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
+          <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
         </header>
         <div className="drawer-scroll">
+          {notice && <p className="notice" role="status">{notice}</p>}
           <div className="drawer-badges">
             {pkg.isNew && <span className="badge new">NEW ARRIVAL</span>}
             {pkg.isChanged && <span className="badge changed">VERSION UPDATED</span>}
@@ -478,11 +500,13 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIn
           <section>
             <h4>Install into configured Foundry</h4>
             <div className="action-row">
-              {hasUpdate && <button className="ghost" onClick={onUpdate}>Update</button>}
-              <button className="primary" onClick={onInstall}>Install</button>
+              {hasUpdate && <button className="ghost" disabled={premium} onClick={onUpdate}>Update</button>}
+              <button className="primary" disabled={premium} onClick={onInstall}>Install</button>
               {!!pkg.installed && <button className="ghost danger" onClick={onUninstall}>Uninstall</button>}
             </div>
-            <p className="muted small">Downloads the release archive named by the manifest, verifies its id, and backs up an existing folder before replacing it.</p>
+            <p className="muted small">{premium
+              ? 'Protected content has no public download URL. Install it through the Foundry Package Installer after entitlement.'
+              : 'Downloads the release archive named by the manifest, verifies its id, and backs up an existing folder before replacing it.'}</p>
           </section>
 
           <section>
@@ -500,6 +524,31 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIn
           <section>
             <h4>Note</h4>
             <textarea value={draftNote} onChange={(e) => setDraftNote(e.target.value)} onBlur={() => draftNote !== pkg.note && onPatch({ note: draftNote })} placeholder="Why does this package matter to you?" rows={3} />
+          </section>
+
+          <section>
+            <h4>Source content</h4>
+            {preview ? (
+              <>
+                {preview.description && <p className="description">{preview.description}</p>}
+                {!!preview.media?.length && (
+                  <div className="drawer-media">
+                    {preview.media.map((media) => (
+                      <a href={media.url} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
+                        {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
+                      </a>
+                    ))}
+                  </div>
+                )}
+                <div className="link-row"><a href={preview.sourceUrl} target="_blank" rel="noreferrer">{preview.sourceName} <ExternalLink size={13} /></a></div>
+              </>
+            ) : <p className="muted">Source content is still loading.</p>}
+            {detail?.post && (
+              <p className="patreon-source">
+                <Sparkles size={13} /> {detail.post.title || 'Patreon post'} · {relative(detail.post.published_at)}
+                {detail.post.url && <a href={detail.post.url} target="_blank" rel="noreferrer"> open post</a>}
+              </p>
+            )}
           </section>
 
           <section>

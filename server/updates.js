@@ -103,8 +103,11 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
       systems: manifest.systems,
     };
 
-    if (dryRun || !manifest.download) {
-      results.push({ ...plan, status: dryRun ? 'planned' : 'error', error: dryRun ? undefined : 'Manifest has no download URL' });
+    if (dryRun) { results.push({ ...plan, status: 'planned' }); continue; }
+    if (manifest.protected || !manifest.download) {
+      results.push({ ...plan, status: 'error', error: manifest.protected
+        ? 'Protected premium content: install via the Foundry Package Installer'
+        : 'Manifest has no public download URL' });
       continue;
     }
 

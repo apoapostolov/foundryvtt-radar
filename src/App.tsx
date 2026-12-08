@@ -7,7 +7,7 @@ import {
 } from './components';
 import { GalleryPanel, LocalPanel, PatreonPanel, UpdatesPanel } from './Panels';
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preset, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preset, Preview, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -24,10 +24,10 @@ function buildParams(view: ViewId, state: {
   if (state.compat) params.set('compatible', '1');
   if (state.system) params.set('system', state.system);
   params.set('muted', view === 'hidden' ? '1' : '0');
-  if (view === 'new') { params.set('new', '1'); params.set('sort', 'seen'); }
-  if (view === 'updated') { params.set('changed', '1'); params.set('sort', 'changed'); }
+  if (view === 'new') params.set('new', '1');
+  if (view === 'updated') params.set('changed', '1');
   if (view === 'watchlist') params.set('watch', '1');
-  if (view === 'favorites') { params.set('favorite', '1'); params.set('type', 'system'); }
+  if (view === 'favorites') params.set('favorite', '1');
   return params;
 }
 
@@ -91,8 +91,10 @@ export default function App() {
   const [syncCounts, setSyncCounts] = useState<Record<string, number> | undefined>();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const railTimer = useRef<number | null>(null);
@@ -188,10 +190,6 @@ export default function App() {
   }, [refreshPackages, q]);
 
   useEffect(() => {
-    searchRef.current = document.querySelector<HTMLInputElement>('input[aria-label="Search packages"]');
-  }, []);
-
-  useEffect(() => {
     const source = new EventSource('/api/stream');
     source.onmessage = (message) => {
       let payload: { type?: string; phase?: string; counts?: Record<string, number> };
@@ -213,7 +211,7 @@ export default function App() {
       const tag = document.activeElement?.tagName;
       if (event.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         event.preventDefault();
-        searchRef.current?.focus();
+        if (searchRef.current?.isConnected) searchRef.current.focus();
       }
       if (event.key === 'Escape') { setSelectedKey(null); setSettingsOpen(false); }
     };
@@ -226,8 +224,11 @@ export default function App() {
   const openPackage = async (pkgOrKey: Package | string) => {
     const key = typeof pkgOrKey === 'string' ? pkgOrKey : pkgOrKey.key;
     setSelectedKey(key);
+    setNotice(null);
     setDetail(null);
+    setPreview(null);
     try { setDetail(await api.detail(key)); } catch { setDetail({}); }
+    try { setPreview(await api.preview(key)); } catch { setPreview(null); }
   };
 
   const patchPackage = async (key: string, patch: Partial<Package>) => {
@@ -278,6 +279,7 @@ export default function App() {
         localSystems={localSystems} updateCount={updates.length}
         galleryItems={galleryItems}
         patreonCount={patreonPosts.filter((post) => post.manifest_url || post.archive_url).length}
+        onSelectSystem={showSystemModules}
       />
       <main className="main">
         <TopBar
@@ -285,7 +287,7 @@ export default function App() {
           onSettings={() => setSettingsOpen(true)}
           lastSync={stats?.lastSync?.started_at || null}
         />
-        <div className="content" ref={contentRef} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
+        <div className="content" ref={contentRef} tabIndex={0} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
           <div className="hero">
             <div>
               <h1>{['radar', 'new', 'updated', 'watchlist', 'hidden'].includes(view)
@@ -355,10 +357,12 @@ export default function App() {
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
                 presets={presets}
+                searchRef={searchRef}
                 onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, compat, system, limit: 300 }).toString())
                   .then(() => refreshMeta())
                   .catch((err) => setError((err as Error).message))}
                 onApplyPreset={(preset) => {
+                  setView('radar');
                   const params = new URLSearchParams(preset.query);
                   setType(params.get('type') || '');
                   setQ(params.get('q') || '');
@@ -399,22 +403,23 @@ export default function App() {
 
       {selected && (
         <DetailDrawer
-          pkg={selected} detail={detail}
-          onClose={() => setSelectedKey(null)}
+          pkg={selected} detail={detail} preview={preview}
+          onClose={() => { setNotice(null); setSelectedKey(null); }}
           onPatch={(patch) => patchPackage(selected.key, patch)}
           onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}
           onIndexSystems={() => api.manifestSystems(selected.key).then(() => openPackage(selected.key)).catch((err) => setError((err as Error).message))}
           hasUpdate={updates.some((item) => item.key === selected.key && !item.remote)}
+          notice={notice}
           onInstall={() => api.install(selected.key)
-            .then((result) => setError(result.error || `Install ${result.status}: ${result.version || ''} ${result.target || ''}`))
+            .then((result) => { if (result.error) setError(result.error); else { setError(null); setNotice(`Install ${result.status}: ${result.version || ''}`); refreshMeta(); } })
             .catch((err) => setError((err as Error).message))}
           onUpdate={() => api.applyUpdates([selected.key])
-            .then((result) => { setError(result.results[0]?.error || `Update ${result.results[0]?.status || 'done'}`); refreshMeta(); refreshPackages(); })
+            .then((result) => { if (result.results[0]?.error) setError(result.results[0].error); else { setError(null); setNotice(`Update ${result.results[0]?.status || 'done'}`); refreshMeta(); refreshPackages(); } })
             .catch((err) => setError((err as Error).message))}
           onUninstall={() => {
             if (!window.confirm(`Move ${selected.name} out of the configured Foundry install into the Recycle Bin?`)) return;
             api.uninstall(selected.key)
-              .then((result) => { setError(`Uninstalled ${result.key}: ${result.recycleOutcome}`); refreshMeta(); refreshPackages(); })
+              .then((result) => { setError(null); setNotice(`Uninstalled ${result.key}: ${result.recycleOutcome}`); refreshMeta(); refreshPackages(); })
               .catch((err) => setError((err as Error).message));
           }}
         />

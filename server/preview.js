@@ -54,9 +54,12 @@ function mediaFromHtml(html, base) {
     if (items.some((item) => item.url === url)) return;
     items.push({ url, type, caption });
   };
-  for (const match of html.matchAll(/<img\b[^>]+>/gi)) {
+  const cover = meta(html, 'og:image');
+  if (cover) add(cover, 'image', 'cover image');
+  const article = (html.match(/<article\s+class="primary-content package-description">([\s\S]*?)<\/article>/i) || [])[1] || html;
+  for (const match of article.matchAll(/<img\b[^>]+>/gi)) {
     const tag = match[0];
-    const src = (tag.match(/src\s*=\s*["']([^"']+)["']/i) || tag.match(/data-src\s*=\s*["']([^"']+)["']/i) || [])[1];
+    const src = (tag.match(/data-src\s*=\s*["']([^"']+)["']/i) || tag.match(/src\s*=\s*["']([^"']+)["']/i) || [])[1];
     if (src) add(src, 'image', textOf((tag.match(/alt\s*=\s*["']([^"']*)["']/i) || [])[1] || '') || 'image');
   }
   for (const match of html.matchAll(/<video\b[^>]+src\s*=\s*["']([^"']+)["']/gi)) add(match[1], 'video', 'video');

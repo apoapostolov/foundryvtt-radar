@@ -66,6 +66,7 @@ export interface Detail {
   fetchedAt?: string;
   cached?: boolean;
   systems?: { system_id: string; source: string }[];
+  post?: { published_at: string; title: string | null; url: string | null; manifest_url: string | null; archive_url: string | null } | null;
 }
 
 export interface LocalSystem {

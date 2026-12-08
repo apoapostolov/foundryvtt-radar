@@ -49,6 +49,7 @@ export async function fetchManifest(key) {
     title: manifest.title || manifest.name || null,
     id: manifest.id || null,
     download: downloadUrl(manifest, url),
+    protected: Boolean(manifest.protected),
     systems,
   };
 }
