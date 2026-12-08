@@ -555,3 +555,12 @@ td.fresh { color: var(--signal); }
 .link-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .link-grid a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-grid a:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
+
+.drawer header .drawer-title { min-width: 0; }
+.drawer header .drawer-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-header-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.drawer-install { border-radius: 8px; padding: 7px 14px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid rgba(126, 231, 135, 0.35); background: var(--signal-soft); color: var(--signal); }
+.drawer-install:hover { background: rgba(126, 231, 135, 0.18); }
+.drawer-install.uninstall { color: var(--amber); border-color: rgba(242, 186, 92, 0.4); background: rgba(242, 186, 92, 0.08); }
+.drawer-install.uninstall:hover { background: rgba(242, 186, 92, 0.16); }
+.drawer-install:disabled { opacity: 0.45; cursor: not-allowed; }

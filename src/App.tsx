@@ -483,13 +483,9 @@ export default function App() {
           onPatch={(patch) => patchPackage(selected.key, patch)}
           onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}
           onIndexSystems={() => api.manifestSystems(selected.key).then(() => openPackage(selected.key)).catch((err) => setError((err as Error).message))}
-          hasUpdate={updates.some((item) => item.key === selected.key && !item.remote)}
           notice={notice}
           onInstall={() => api.install(selected.key)
             .then((result) => { if (result.error) setError(result.error); else { setError(null); setNotice(`Install ${result.status}: ${result.version || ''}`); refreshMeta(); } })
-            .catch((err) => setError((err as Error).message))}
-          onUpdate={() => api.applyUpdates([selected.key])
-            .then((result) => { if (result.results[0]?.error) setError(result.results[0].error); else { setError(null); setNotice(`Update ${result.results[0]?.status || 'done'}`); refreshMeta(); refreshPackages(); } })
             .catch((err) => setError((err as Error).message))}
           onUninstall={() => {
             if (!window.confirm(`Move ${selected.name} out of the configured Foundry install into the Recycle Bin?`)) return;

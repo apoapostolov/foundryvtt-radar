@@ -466,7 +466,7 @@ export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: 
   );
 }
 
-export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUpdate, hasUpdate, onUninstall, notice }: {
+export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUninstall, notice }: {
   pkg: Package;
   detail: Detail | null;
   preview: Preview | null;
@@ -478,8 +478,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   onLoadDetail: () => void;
   onIndexSystems: () => void;
   onInstall: () => void;
-  onUpdate: () => void;
-  hasUpdate: boolean;
   onUninstall: () => void;
   notice: string | null;
 }) {
@@ -530,11 +528,21 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${pkg.name} details`} onClick={(e) => e.stopPropagation()}>
         <header>
-          <div>
+          <div className="drawer-title">
             <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
             <h2>{pkg.name}</h2>
           </div>
-          <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
+          <div className="drawer-header-actions">
+            <button
+              className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
+              disabled={premium && !pkg.installed}
+              onClick={pkg.installed ? onUninstall : onInstall}
+              title={premium ? protectionLabel === 'PATREON' ? 'Patreon content: install through the Foundry Package Installer' : 'Store content: install through the Foundry Package Installer' : `Install into configured Foundry: ${pkg.name}`}
+            >
+              {pkg.installed ? 'Uninstall' : 'Install'}
+            </button>
+            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
+          </div>
         </header>
         <div className="drawer-scroll">
           {notice && <p className="notice" role="status">{notice}</p>}
@@ -593,18 +601,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
               </button>
             )}
           </div>
-
-          <section>
-            <h4>Install into configured Foundry</h4>
-            <div className="action-row">
-              {hasUpdate && <button className="ghost" disabled={premium} onClick={onUpdate}>Update</button>}
-              <button className="primary" disabled={premium} onClick={onInstall}>Install</button>
-              {!!pkg.installed && <button className="ghost danger" onClick={onUninstall}>Uninstall</button>}
-            </div>
-            <p className="muted small">{premium
-              ? `${protectionLabel === 'PATREON' ? 'Patreon content' : 'Store content'} has no public download URL. Install it through the Foundry Package Installer after entitlement.`
-              : 'Downloads the release archive named by the manifest, verifies its id, and backs up an existing folder before replacing it.'}</p>
-          </section>
 
           <section>
             <h4>Your labels</h4>
