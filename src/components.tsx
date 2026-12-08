@@ -212,7 +212,7 @@ export function Logo() {
 
 export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'store' | 'services' | 'ai' | 'about';
 
-const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
+const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
   { label: 'Discover', items: [
     { id: 'radar', label: 'All packages', icon: Radio },
     { id: 'new', label: 'New arrivals', icon: Sparkles },
@@ -232,7 +232,7 @@ const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typ
     { id: 'hidden', label: 'Muted', icon: EyeOff },
     { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
-  { label: 'Learn', items: [
+  { label: 'Learn', hidden: true, items: [
     { id: 'about', label: 'About Radar', icon: Info },
   ] },
 ];
@@ -266,7 +266,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
     <aside className="sidebar">
       <Logo />
       <nav>
-        {NAV_GROUPS.map((group) => (
+        {NAV_GROUPS.filter((group) => !group.hidden).map((group) => (
           <div className="nav-group" key={group.label}>
             <div className="nav-label">{group.label}</div>
             {group.items.map(({ id, label, icon: Icon }) => (
