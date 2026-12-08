@@ -40,7 +40,7 @@ const tools = [
   { name: 'radar_status', description: 'Radar health, catalog totals, and sync state', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_search', description: 'Find packages in the local Foundry catalog', inputSchema: { type: 'object', properties: {
     query: { type: 'string', description: 'Name, author, or description text' }, type: { type: 'string', enum: ['module', 'system', 'world'] },
-    generation: { type: 'string' }, installState: { type: 'string', enum: ['pending', 'installed', 'uninstalled'] },
+    source: { type: 'string', enum: ['all', 'public', 'store'] }, generation: { type: 'string' }, installState: { type: 'string', enum: ['pending', 'installed', 'uninstalled'] },
     sort: { type: 'string', enum: ['updated', 'score', 'seen', 'changed', 'name', 'author'] }, limit: { type: 'number', minimum: 1, maximum: 500 },
   } } },
   { name: 'radar_get_package', description: 'Package facts, capability data, and source links', inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } },
@@ -70,6 +70,7 @@ async function dispatch(name, args = {}) {
   if (name === 'radar_search') {
     if (args.query) p.set('q', args.query);
     if (args.type) p.set('type', args.type);
+    if (args.source && args.source !== 'all') p.set('source', args.source);
     if (args.generation) p.set('generation', args.generation);
     if (args.installState === 'pending') p.set('pending', '1');
     if (args.installState === 'installed') p.set('installed', '1');

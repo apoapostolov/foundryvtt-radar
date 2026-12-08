@@ -24,6 +24,12 @@ The detail panel prefers manifest data when it has been fetched: Foundry version
 
 With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Radar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time, so linked packages can be sorted by post time. Tokens stay in the local SQLite file and are never returned by the API.
 
+## Store feed
+
+Radar reads the public Foundry Store static catalog and visits each product page for price, source description, marketplace update date, publish date, rating, Foundry version range and screenshots. The **Feed source** selector on the main catalog page merges public and store rows by default, and can show either feed alone. Store rows use a gold **Store** chip with a dollar sign and show their price on cards and in tables.
+
+The **Store feed** page has its own card and table switcher, sorts by update date by default, and opens thumbnails in the darkroom view. Its detail drawer shows the source description and product screenshots without an AI summary.
+
 ## AI summaries
 
 The **AI** header button opens the provider list. A provider needs a name, an OpenAI-compatible base URL and a model. Four credential modes are available: an API key stored locally, an OAuth bearer token stored locally, an environment-backed key, and no key for local models. Stored credentials stay in `.data/radar.sqlite` and are never returned by the API.

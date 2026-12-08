@@ -198,7 +198,18 @@ export function openDb() {
       tags TEXT,
       first_seen_at TEXT NOT NULL,
       last_seen_at TEXT NOT NULL,
-      price_fetched_at TEXT
+      price_fetched_at TEXT,
+      updated_at TEXT,
+      published_at TEXT,
+      description_full TEXT,
+      screenshots TEXT NOT NULL DEFAULT '[]',
+      summary TEXT,
+      rating REAL,
+      rating_count INTEGER,
+      verified_version TEXT,
+      minimum_version TEXT,
+      maximum_version TEXT,
+      header_image_url TEXT
     );
 
     CREATE TABLE IF NOT EXISTS llm_summaries (
@@ -252,6 +263,20 @@ export function openDb() {
   }
   if (!llmColumns.some((column) => column.name === 'expires_at')) {
     db.exec("ALTER TABLE llm_providers ADD COLUMN expires_at TEXT");
+  }
+  const storeColumns = db.prepare('PRAGMA table_info(store_products)').all();
+  const storeMigrations = {
+    updated_at: 'TEXT', published_at: 'TEXT', description_full: 'TEXT', summary: 'TEXT',
+    rating: 'REAL', rating_count: 'INTEGER', verified_version: 'TEXT', minimum_version: 'TEXT',
+    maximum_version: 'TEXT', header_image_url: 'TEXT',
+  };
+  for (const [name, type] of Object.entries(storeMigrations)) {
+    if (!storeColumns.some((column) => column.name === name)) {
+      db.exec(`ALTER TABLE store_products ADD COLUMN ${name} ${type}`);
+    }
+  }
+  if (!storeColumns.some((column) => column.name === 'screenshots')) {
+    db.exec("ALTER TABLE store_products ADD COLUMN screenshots TEXT NOT NULL DEFAULT '[]'");
   }
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
@@ -660,14 +685,23 @@ export function listUpdateHistory(limit = 30) {
 
 export function saveStoreProduct(row) {
   getDb().prepare(`
-    INSERT INTO store_products (key, slug, title, creator, creator_url, url, image_url, description, systems, tags, first_seen_at, last_seen_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO store_products (
+      key, slug, title, creator, creator_url, url, image_url, description, systems, tags,
+      first_seen_at, last_seen_at, verified_version, minimum_version, maximum_version
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(key) DO UPDATE SET
       title = excluded.title, creator = excluded.creator, creator_url = excluded.creator_url,
       url = excluded.url, image_url = COALESCE(excluded.image_url, store_products.image_url),
       description = COALESCE(excluded.description, store_products.description),
-      systems = excluded.systems, tags = excluded.tags, last_seen_at = excluded.last_seen_at
-  `).run(row.key, row.slug, row.title, row.creator, row.creatorUrl, row.url, row.imageUrl, row.description, row.systems, row.tags, row.firstSeenAt, row.lastSeenAt);
+      systems = excluded.systems, tags = excluded.tags, last_seen_at = excluded.last_seen_at,
+      verified_version = COALESCE(excluded.verified_version, store_products.verified_version),
+      minimum_version = COALESCE(excluded.minimum_version, store_products.minimum_version),
+      maximum_version = excluded.maximum_version
+  `).run(
+    row.key, row.slug, row.title, row.creator, row.creatorUrl, row.url, row.imageUrl, row.description,
+    row.systems, row.tags, row.firstSeenAt, row.lastSeenAt, row.verifiedVersion || null,
+    row.minimumVersion || null, row.maximumVersion || null,
+  );
 }
 
 export function storeProductExists(key) {
@@ -679,17 +713,39 @@ export function setStoreProductPrice(key, price, currency) {
     .run(price, currency, new Date().toISOString(), key);
 }
 
-export function storeProductsNeedingPrice(limit = 200) {
+export function storeProductsNeedingDetails(limit = 200) {
   return getDb().prepare(`SELECT key, url FROM store_products
-    WHERE price IS NULL AND price_fetched_at IS NULL
+    WHERE (price IS NULL AND price_fetched_at IS NULL)
+      OR updated_at IS NULL OR screenshots IS NULL OR description_full IS NULL
     ORDER BY first_seen_at DESC LIMIT ?`).all(limit);
 }
 
-export function listStoreProducts(limit = 200) {
-  return getDb().prepare('SELECT * FROM store_products ORDER BY first_seen_at DESC LIMIT ?').all(limit).map((row) => ({
+export function setStoreProductDetails(key, details) {
+  getDb().prepare(`
+    UPDATE store_products SET
+      price = COALESCE(?, price), currency = COALESCE(?, currency), price_fetched_at = COALESCE(?, price_fetched_at),
+      updated_at = COALESCE(?, updated_at), published_at = COALESCE(?, published_at),
+      description_full = COALESCE(?, description_full), screenshots = COALESCE(?, screenshots),
+      summary = COALESCE(?, summary), rating = COALESCE(?, rating), rating_count = COALESCE(?, rating_count),
+      header_image_url = COALESCE(?, header_image_url)
+    WHERE key = ?
+  `).run(
+    details.price ?? null, details.currency ?? null, details.priceFetchedAt ?? null,
+    details.updatedAt ?? null, details.publishedAt ?? null, details.descriptionFull ?? null,
+    details.screenshots ? JSON.stringify(details.screenshots) : null, details.summary ?? null,
+    details.rating ?? null, details.ratingCount ?? null, details.headerImageUrl ?? null, key,
+  );
+}
+
+export function listStoreProducts(limit = 200, sort = 'updated') {
+  const order = sort === 'seen' ? 'first_seen_at DESC'
+    : sort === 'price' ? 'price IS NULL, price DESC'
+      : 'COALESCE(updated_at, published_at, last_seen_at) DESC';
+  return getDb().prepare(`SELECT * FROM store_products ORDER BY ${order} LIMIT ?`).all(limit).map((row) => ({
     ...row,
     systems: asJson(row.systems, []),
     tags: asJson(row.tags, []),
+    screenshots: asJson(row.screenshots, []),
   }));
 }
 

@@ -32,6 +32,13 @@ export interface Package {
   recentPost: boolean;
   recency: number;
   score: number;
+  source?: 'public' | 'store';
+  price?: number | null;
+  currency?: string | null;
+  store_url?: string | null;
+  image_url?: string | null;
+  screenshots?: string[];
+  description_full?: string | null;
 }
 
 export interface Stats {
@@ -116,11 +123,22 @@ export interface StoreProduct {
   currency: string | null;
   image_url: string | null;
   description: string | null;
+  description_full: string | null;
+  summary: string | null;
+  screenshots: string[];
   systems: string[];
   tags: string[];
   first_seen_at: string;
   last_seen_at: string;
   price_fetched_at: string | null;
+  updated_at: string | null;
+  published_at: string | null;
+  rating: number | null;
+  rating_count: number | null;
+  verified_version: string | null;
+  minimum_version: string | null;
+  maximum_version: string | null;
+  header_image_url: string | null;
 }
 
 export interface StoreFeed {

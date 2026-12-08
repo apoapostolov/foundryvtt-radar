@@ -1,10 +1,10 @@
 import {
   listStoreProducts,
   saveStoreProduct,
-  setStoreProductPrice,
+  setStoreProductDetails,
   storeProductExists,
   storeProductStats,
-  storeProductsNeedingPrice,
+  storeProductsNeedingDetails,
 } from './db.js';
 
 const CATALOG_URL = 'https://www.foundryvtt.store/api/v1/static/catalog';
@@ -45,6 +45,22 @@ async function fetchText(url) {
   return response.text();
 }
 
+function decodeEntities(value) {
+  return value.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+}
+
+function stringField(html, key) {
+  const match = html.match(new RegExp(`"${key}":"(?:\\$D)?([^"\\\\]+)"`));
+  const value = match?.[1];
+  return value && !value.startsWith('$') ? decodeEntities(value) : null;
+}
+
+function numberField(html, key) {
+  const match = html.match(new RegExp(`"${key}":(-?\\d+(?:\\.\\d+)?)`));
+  return match ? Number(match[1]) : null;
+}
+
 function parsePrice(html) {
   const offer = html.match(/"offers"\s*:\s*\{[\s\S]{0,300}?"price"\s*:\s*"([0-9.]+)"\s*,\s*"priceCurrency"\s*:\s*"([A-Z]{3})"/);
   if (offer) return { price: Number(offer[1]), currency: offer[2] };
@@ -53,8 +69,42 @@ function parsePrice(html) {
   return null;
 }
 
-export function products(limit = 200) {
-  return { items: listStoreProducts(Math.min(limit, 500)), stats: storeProductStats() };
+function parseScreenshots(html) {
+  const matches = html.match(/https:\/\/cdn\.foundryvtt\.store\/images\/assets\/[^"\\<>\s]+/g) || [];
+  const seen = new Set();
+  const screenshots = [];
+  for (const raw of matches) {
+    const url = raw.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+    if (/FoundryCover|Thumbnail/i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    screenshots.push(url);
+    if (screenshots.length === 12) break;
+  }
+  return screenshots;
+}
+
+function parseProductDetails(sourceHtml) {
+  const html = sourceHtml.replace(/\\"/g, '"').replace(/\\\//g, '/');
+  const meta = html.match(/<meta name="description" content="([^"]+)"/);
+  const description = stringField(html, 'override_description') || (meta ? decodeEntities(meta[1]) : null);
+  const summary = stringField(html, 'summary');
+  const details = {
+    ...(parsePrice(html) || {}),
+    priceFetchedAt: new Date().toISOString(),
+    updatedAt: stringField(html, 'mds_last_updated'),
+    publishedAt: stringField(html, 'initial_publish_date'),
+    descriptionFull: description,
+    screenshots: parseScreenshots(html),
+    summary: summary && summary.length < 500 ? summary : null,
+    rating: numberField(html, 'rating'),
+    ratingCount: numberField(html, 'rating_count'),
+    headerImageUrl: stringField(html, 'header_img'),
+  };
+  return details;
+}
+
+export function products(limit = 200, sort = 'updated') {
+  return { items: listStoreProducts(Math.min(limit, 500), sort), stats: storeProductStats() };
 }
 
 let syncing = false;
@@ -84,23 +134,26 @@ export async function syncStoreFeed() {
         tags: JSON.stringify(Array.isArray(product.tags) ? product.tags : []),
         firstSeenAt: existed ? now : now,
         lastSeenAt: now,
+        verifiedVersion: product.verified_version || null,
+        minimumVersion: product.minimum_version || null,
+        maximumVersion: product.maximum_version || null,
       });
       if (!existed) newCount += 1;
     }
 
-    const needingPrice = storeProductsNeedingPrice(PRODUCT_LIMIT);
-    const priced = await mapLimit(needingPrice, CONCURRENCY, async (product) => {
-      const html = await fetchText(product.url);
-      const parsed = parsePrice(html);
-      if (parsed) setStoreProductPrice(product.key, parsed.price, parsed.currency);
-      return Boolean(parsed);
+    const needingDetails = storeProductsNeedingDetails(PRODUCT_LIMIT);
+    const detailed = await mapLimit(needingDetails, CONCURRENCY, async (product) => {
+      const details = parseProductDetails(await fetchText(product.url));
+      setStoreProductDetails(product.key, details);
+      return details;
     });
     return {
       started: true,
       discovered: source.length,
       stored: Math.min(source.length, PRODUCT_LIMIT),
       new: newCount,
-      priced: priced.filter(Boolean).length,
+      detailed: detailed.filter(Boolean).length,
+      priced: detailed.filter((item) => item?.price !== undefined && item.price !== null).length,
       stats: storeProductStats(),
     };
   } finally {

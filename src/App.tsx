@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from './api';
 import {
-  ActivityFeed, DetailDrawer, EmptyState, FilterBar, Metric, PackageCard,
+  ActivityFeed, DetailDrawer, EmptyState, FilterBar, ImageLightbox, Metric, PackageCard,
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
-import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, StoreFeedPanel, UpdatesPanel } from './Panels';
+import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
+import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFeed';
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
@@ -13,13 +14,14 @@ import type {
 } from './types';
 
 function buildParams(view: ViewId, state: {
-  type: string; q: string; sort: string; generation: string; installed: string; compat: boolean; system: string; limit?: number;
+  type: string; q: string; sort: string; generation: string; installed: string; compat: boolean; system: string; source: string; limit?: number;
 }): URLSearchParams {
   const params = new URLSearchParams();
   params.set('limit', String(state.limit || 300));
   params.set('sort', state.sort);
   params.set('order', state.sort === 'name' || state.sort === 'author' ? 'asc' : 'desc');
   if (state.type) params.set('type', state.type);
+  if (state.source && state.source !== 'all') params.set('source', state.source);
   if (state.q) params.set('q', state.q);
   if (state.generation) params.set('generation', state.generation);
   if (state.installed === 'pending') params.set('pending', '1');
@@ -96,6 +98,7 @@ const SUBTITLES: Record<ViewId, string> = {
 export default function App() {
   const [view, setView] = useState<ViewId>('radar');
   const [type, setType] = useState('');
+  const [source, setSource] = useState('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('score');
   const [generation, setGeneration] = useState('');
@@ -115,6 +118,7 @@ export default function App() {
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [storeFeed, setStoreFeed] = useState<StoreFeed | null>(null);
+  const [storeSort, setStoreSort] = useState<'updated' | 'seen' | 'price'>('updated');
   const [storeBusy, setStoreBusy] = useState(false);
   const [foundryStatus, setFoundryStatus] = useState<FoundryStoreStatus | null>(null);
   const [serviceBusy, setServiceBusy] = useState(false);
@@ -139,6 +143,7 @@ export default function App() {
   const [syncPhase, setSyncPhase] = useState('');
   const [syncCounts, setSyncCounts] = useState<Record<string, number | string> | undefined>();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [storeZoom, setStoreZoom] = useState<{ url: string; caption: string; source: string } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -180,7 +185,7 @@ export default function App() {
     try {
       const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonFeed, savedViews, llm] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.storeProducts(), api.foundryStatus(), api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
+        api.storeProducts(storeSort), api.foundryStatus(), api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -201,12 +206,12 @@ export default function App() {
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [storeSort]);
 
   const refreshPackages = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await api.packages(buildParams(view, { type, q, sort, generation, installed, compat, system, limit }));
+      const result = await api.packages(buildParams(view, { type, q, sort, generation, installed, compat, system, source, limit }));
       setItems(result.items);
       setTotal(result.total);
       setError(null);
@@ -215,7 +220,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [view, type, q, sort, generation, installed, compat, system, limit]);
+  }, [view, type, q, sort, generation, installed, compat, system, source, limit]);
 
   const updateRail = useCallback(() => {
     const element = contentRef.current;
@@ -245,7 +250,7 @@ export default function App() {
 
   useEffect(() => { refreshMeta(); }, [refreshMeta]);
 
-  useEffect(() => { setLimit(300); }, [view, type, q, generation, installed, compat, system]);
+  useEffect(() => { setLimit(300); }, [view, type, q, generation, installed, compat, system, source]);
   useEffect(() => { localStorage.setItem('radar.mode', mode); }, [mode]);
   useEffect(() => {
     const timer = setTimeout(refreshPackages, q ? 250 : 0);
@@ -309,11 +314,14 @@ export default function App() {
   }, []);
 
   const selected = useMemo(() => items.find((pkg) => pkg.key === selectedKey) || null, [items, selectedKey]);
+  const selectedStore = selected?.source === 'store' ? storeProductFromPackage(selected) : null;
 
   const openPackage = async (pkgOrKey: Package | string) => {
     const key = typeof pkgOrKey === 'string' ? pkgOrKey : pkgOrKey.key;
     setSelectedKey(key);
     setNotice(null);
+    setStoreZoom(null);
+    if (typeof pkgOrKey !== 'string' && pkgOrKey.source === 'store') return;
     setDetail(null);
     setPreview(null);
     setSummary(null);
@@ -566,7 +574,7 @@ export default function App() {
             />
           ) : view === 'store' ? (
             <StoreFeedPanel
-              feed={storeFeed} busy={storeBusy}
+              feed={storeFeed} busy={storeBusy} sort={storeSort} onSort={setStoreSort}
               onSync={async () => {
                 setStoreBusy(true);
                 try { await api.storeSync(); setError(null); setTimeout(() => refreshMeta(), 1500); }
@@ -622,20 +630,21 @@ export default function App() {
             <>
               <FilterBar
                 q={q} setQ={setQ} sort={sort} setSort={setSort}
-                type={type} setType={setType} mode={mode} setMode={setMode}
+                type={type} setType={setType} source={source} setSource={setSource} mode={mode} setMode={setMode}
                 generation={generation} setGeneration={setGeneration}
                 installed={installed} setInstalled={setInstalled}
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
                 presets={presets}
                 searchRef={searchRef}
-                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, installed, compat, system, limit: 300 }).toString())
+                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, installed, compat, system, source, limit: 300 }).toString())
                   .then(() => refreshMeta())
                   .catch((err) => setError((err as Error).message))}
                 onApplyPreset={(preset) => {
                   setView('radar');
                   const params = new URLSearchParams(preset.query);
                   setType(params.get('type') || '');
+                  setSource(params.get('source') || 'all');
                   setQ(params.get('q') || '');
                   setSort(params.get('sort') || 'score');
                   setGeneration(params.get('generation') || '');
@@ -678,7 +687,13 @@ export default function App() {
         </div>
       </main>
 
-      {selected && (
+      {selectedStore ? (
+        <StoreDrawer
+          product={selectedStore}
+          onClose={() => { setSelectedKey(null); setStoreZoom(null); }}
+          onZoom={(url, caption, source) => setStoreZoom({ url, caption, source })}
+        />
+      ) : selected && (
         <DetailDrawer
           pkg={selected} detail={detail} preview={preview}
           summary={summary} onSummarize={summarizePackage} summaryBusy={summaryBusy}
@@ -701,6 +716,7 @@ export default function App() {
           }}
         />
       )}
+      {storeZoom && <ImageLightbox imageUrl={storeZoom.url} sourceUrl={storeZoom.source} caption={storeZoom.caption} hue={265} onClose={() => setStoreZoom(null)} />}
       {settingsOpen && (
         <SettingsPanel
           settings={settings} onClose={() => setSettingsOpen(false)}

@@ -4,7 +4,7 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag,
+  LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag, DollarSign, Database,
 } from 'lucide-react';
 import type {
   CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, Preset, Preview, Stats,
@@ -97,6 +97,8 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
   const [loaded, setLoaded] = React.useState(false);
   const Icon = typeIcon(pkg.type);
   const hue = hash(pkg.slug) % 360;
+  const image = pkg.source === 'store' && pkg.image_url ? pkg.image_url : `/api/thumbnail/${encodeURIComponent(pkg.key)}`;
+  const zoomImage = loaded && !failed ? image : null;
   return (
     <div
       className={`thumb ${size}`}
@@ -106,13 +108,13 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
       aria-label={onZoom ? `Zoom ${displayName(pkg)} image` : undefined}
       onClickCapture={onZoom ? (event) => {
         event.stopPropagation();
-        onZoom(loaded && !failed ? `/api/thumbnail/${encodeURIComponent(pkg.key)}` : null);
+        onZoom(zoomImage);
       } : undefined}
       onKeyDown={onZoom ? (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();
-          onZoom(loaded && !failed ? `/api/thumbnail/${encodeURIComponent(pkg.key)}` : null);
+          onZoom(zoomImage);
         }
       } : undefined}
     >
@@ -122,7 +124,7 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
       </div>
       {!failed && (
         <img
-          src={`/api/thumbnail/${encodeURIComponent(pkg.key)}`}
+          src={image}
           alt=""
           loading="lazy"
           className={loaded ? 'shown' : ''}
@@ -328,10 +330,11 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode, generation, setGeneration, installed, setInstalled, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
+export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSource, mode, setMode, generation, setGeneration, installed, setInstalled, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
   q: string; setQ: (q: string) => void;
   sort: string; setSort: (sort: string) => void;
   type: string; setType: (type: string) => void;
+  source: string; setSource: (value: string) => void;
   mode: 'grid' | 'table'; setMode: (mode: 'grid' | 'table') => void;
   generation: string; setGeneration: (value: string) => void;
   installed: string; setInstalled: (value: string) => void;
@@ -364,6 +367,14 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
           {system && <button className="chip on" onClick={() => setSystem('')}>{system} <X size={11} /></button>}
         </div>
         <div className="filter-spacer" />
+        <div className="generation">
+          <Database size={14} />
+          <select value={source} onChange={(e) => setSource(e.target.value)} aria-label="Feed source">
+            <option value="all">All</option>
+            <option value="public">Public Feed</option>
+            <option value="store">Store Feed</option>
+          </select>
+        </div>
         <div className="generation">
           <Download size={14} />
           <select value={installed} onChange={(e) => setInstalled(e.target.value)} aria-label="Install state">
@@ -420,12 +431,14 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
   pkg: Package; onOpen: () => void; onWatch: () => void;
 }) {
   const Icon = typeIcon(pkg.type);
+  const premium = pkg.source === 'store';
+  const priceLabel = pkg.price === null || pkg.price === undefined ? 'price pending' : `${pkg.currency || 'USD'} ${pkg.price.toFixed(2)}`;
   const [zoom, setZoom] = React.useState<{ url: string | null; hue: number } | null>(null);
   return (
-    <article className={`pkg-card ${pkg.type} ${pkg.watch ? 'watched' : ''}`} onClick={onOpen}>
+    <article className={`pkg-card ${pkg.type} ${pkg.watch ? 'watched' : ''} ${premium ? 'premium' : ''}`} onClick={onOpen}>
       <Thumb pkg={pkg} onZoom={(url) => setZoom({ url, hue: hash(pkg.slug) % 360 })} />
       <div className="card-head">
-        <span className={`type-pill ${pkg.type}`}><Icon size={12} /> {TYPE_LABEL[pkg.type]}</span>
+        <span className={`type-pill ${pkg.type} ${premium ? 'premium' : ''}`}>{premium ? <DollarSign size={12} /> : <Icon size={12} />} {premium ? 'Store' : TYPE_LABEL[pkg.type]}</span>
         <span className="badges">
           {pkg.isNew && <span className="badge new">NEW</span>}
           {pkg.isChanged && <span className="badge changed">UPDATED</span>}
@@ -433,7 +446,6 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           {!!pkg.favorite && <span className="badge favorite">FAV</span>}
           {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
           {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
-          {(pkg.labels || []).includes('premium') && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{pkg.postAt ? 'PATREON' : 'STORE'}</span>}
         </span>
         <button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(); }} aria-label="Toggle watch">
           <Star size={17} fill={pkg.watch ? 'currentColor' : 'none'} />
@@ -441,6 +453,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
       </div>
       <h3 title={displayName(pkg)}>{displayName(pkg)}</h3>
       <div className="card-author"><User size={13} /> {pkg.author || 'unknown author'}</div>
+      {premium && <div className="card-price"><DollarSign size={14} /> {priceLabel}</div>}
       <div className="card-tags">
         {pkg.generation && <span className="mini-tag">v{pkg.generation}</span>}
         {(() => {
@@ -515,6 +528,8 @@ export function PackageTable({ items, onOpen, onWatch }: {
         <tbody>
           {items.map((pkg) => {
             const Icon = typeIcon(pkg.type);
+            const premium = pkg.source === 'store';
+            const priceLabel = pkg.price === null || pkg.price === undefined ? 'price pending' : `${pkg.currency || 'USD'} ${pkg.price.toFixed(2)}`;
             return (
               <tr
                 key={pkg.key}
@@ -529,11 +544,10 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {!!pkg.favorite && <span className="badge favorite">FAV</span>}
                   {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
                   {!!pkg.ignoreUpdates && <span className="badge ignored">IGNORED</span>}
-                  {(pkg.labels || []).includes('premium') && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{pkg.postAt ? 'PATREON' : 'STORE'}</span>}
                   {uniqueLabels(pkg.userLabels).slice(0, 3).map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
                 </td>
                 <td>{pkg.author || '-'}</td>
-                <td className="mono">{pkg.version || '-'}</td>
+                <td className="mono">{premium ? <span className="row-price"><DollarSign size={11} /> {priceLabel}</span> : (pkg.version || '-')}</td>
                 <td className="fresh">{relative(pkg.updated_at)}</td>
                 <td>{relative(pkg.first_seen_at)}</td>
                 <td className="mono">{pkg.score}</td>

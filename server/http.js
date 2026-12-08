@@ -95,6 +95,44 @@ function withDerived(packageRow, settings, postAt = null) {
   return { ...packageRow, isNew, isChanged, postAt, recentPost: Boolean(recentPost), recency: Math.round(recency), score };
 }
 
+function storePackage(row, settings) {
+  const base = {
+    key: row.key,
+    type: 'module',
+    slug: row.slug,
+    name: row.title,
+    author: row.creator,
+    author_url: row.creator_url,
+    source_url: row.url,
+    manifest_url: null,
+    version: row.verified_version || null,
+    previous_version: null,
+    generation: row.verified_version || null,
+    labels: ['premium', 'store'],
+    description: row.description_full || row.description,
+    updated_at: row.updated_at || row.published_at || row.last_seen_at,
+    first_seen_at: row.first_seen_at,
+    last_seen_at: row.last_seen_at,
+    changed_at: null,
+    absent_since: null,
+    watch: 0,
+    muted: 0,
+    installed: 0,
+    favorite: 0,
+    ignoreUpdates: 0,
+    userLabels: [],
+    note: '',
+    source: 'store',
+    price: row.price,
+    currency: row.currency,
+    store_url: row.url,
+    image_url: row.image_url,
+    screenshots: row.screenshots || [],
+    description_full: row.description_full,
+  };
+  return withDerived(base, settings);
+}
+
 function stats(packages, settings) {
   const now = Date.now();
   const within = (value, windowHours) => value && now - Date.parse(value) <= windowHours * 3600000;
@@ -174,7 +212,8 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/store/products' && method === 'GET') {
-    return sendJson(res, 200, storeProducts(Math.min(500, Number(searchParams.get('limit')) || 200)));
+    const sort = searchParams.get('sort') || 'updated';
+    return sendJson(res, 200, storeProducts(Math.min(500, Number(searchParams.get('limit')) || 200), sort));
   }
 
   if (pathname === '/api/store/sync' && method === 'POST') {
@@ -298,7 +337,10 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
     const settings = getSettings();
-    const packages = allPackages();
+    const packages = [
+      ...allPackages(),
+      ...storeProducts(500, 'updated').items.map((row) => storePackage(row, settings)),
+    ];
     return sendJson(res, 200, {
       settings,
       stats: stats(packages, settings),
@@ -319,11 +361,12 @@ async function handleApi(req, res, url) {
     const order = searchParams.get('order') || 'desc';
     const limit = Math.min(Number(searchParams.get('limit')) || 200, 500);
     const offset = Math.max(0, Number(searchParams.get('offset')) || 0);
+    const source = searchParams.get('source') || 'all';
 
     const postRows = getDb().prepare('SELECT package_key, MAX(published_at) AS at FROM patreon_posts WHERE package_key IS NOT NULL GROUP BY package_key').all();
     const postMap = new Map(postRows.map((row) => [row.package_key, row.at]));
 
-    let items = filterPackages({
+    let items = source === 'store' ? [] : filterPackages({
       types,
       q,
       generation: searchParams.get('generation') || null,
@@ -337,7 +380,7 @@ async function handleApi(req, res, url) {
       ignoredUpdates: searchParams.get('ignoreUpdates') === '1',
       system: searchParams.get('system') || null,
       installed: searchParams.get('installed') === '1' ? true : searchParams.get('installed') === '0' ? false : null,
-    }).map((pkg) => withDerived(pkg, settings, postMap.get(pkg.key) || null));
+    }).map((pkg) => withDerived({ ...pkg, source: 'public' }, settings, postMap.get(pkg.key) || null));
 
     if (searchParams.get('pending') === '1') {
       const pending = new Set(availableUpdates().map((item) => item.key));
@@ -345,6 +388,28 @@ async function handleApi(req, res, url) {
     }
     if (searchParams.get('new') === '1') items = items.filter((item) => item.isNew);
     if (searchParams.get('changed') === '1') items = items.filter((item) => item.isChanged);
+
+    if (source !== 'public') {
+      const needle = q.toLowerCase();
+      const generation = searchParams.get('generation');
+      const label = searchParams.get('label');
+      const installed = searchParams.get('installed');
+      let storeItems = storeProducts(500, sort === 'updated' ? 'updated' : 'seen').items
+        .filter((row) => !types.length || types.includes('module'))
+        .filter((row) => !generation || row.verified_version === generation)
+        .filter((row) => !label || ['premium', 'store'].includes(label))
+        .filter((row) => installed !== '1')
+        .filter((row) => !needle || [row.title, row.creator, row.description_full, row.description, ...(row.tags || [])]
+          .some((value) => String(value || '').toLowerCase().includes(needle)))
+        .map((row) => storePackage(row, settings));
+      if (searchParams.get('watch') === '1' || searchParams.get('muted') === '1'
+        || searchParams.get('favorite') === '1' || searchParams.get('compatible') === '1'
+        || searchParams.get('ignoreUpdates') === '1' || searchParams.get('system')
+        || searchParams.get('userLabel') || searchParams.get('absent') === '1'
+        || searchParams.get('pending') === '1' || searchParams.get('new') === '1'
+        || searchParams.get('changed') === '1') storeItems = [];
+      items.push(...storeItems);
+    }
 
     sortPackages(items, sort, order);
     const total = items.length;

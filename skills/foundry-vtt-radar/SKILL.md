@@ -54,7 +54,7 @@ Restart the client after config changes, then call `radar_status`. The server ca
 
 Call `radar_status` first when you need catalog totals, recent activity, or sync state.
 
-Use `radar_search` for catalog discovery. Pass `query`, `type`, `generation`, `installState`, `sort`, and `limit`. The `installState` values are `pending`, `installed`, and `uninstalled`. Use `sort: "updated"` for the Radar discovery view.
+Use `radar_search` for catalog discovery. Pass `query`, `type`, `generation`, `installState`, `sort`, `limit`, and `source`. The `source` values are `all`, `public`, and `store`. The default `all` merges both feeds. The `installState` values are `pending`, `installed`, and `uninstalled`. Use `sort: "updated"` for the Radar discovery view.
 
 Use `radar_get_package` for one package. It returns package facts, capability data, and a `links` array. The links include Foundry catalog, source or Patreon creator page, manifest, Patreon post, purchase page, and author page. Use `radar_preview` for the source description and ordered media.
 
