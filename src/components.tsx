@@ -4,7 +4,7 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info, Ban, Github,
+  LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info, Ban, Github, FileText, ShoppingBag,
 } from 'lucide-react';
 import type {
   CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, Preset, Preview, Stats,
@@ -489,6 +489,32 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   React.useEffect(() => { closeRef.current?.focus(); }, []);
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
+  const links = React.useMemo(() => {
+    const found: { label: string; url: string }[] = [];
+    const add = (label: string, url: string | null | undefined) => {
+      if (!url || !/^https?:\/\//i.test(url)) return;
+      if (!found.some((item) => item.url === url)) found.push({ label, url });
+    };
+    add('Foundry catalog', `https://foundryvtt.com/packages/${pkg.slug}`);
+    const source = pkg.source_url || '';
+    if (/github\.com/i.test(source)) {
+      const match = source.match(/github\.com\/([^/\s]+)\/([^/\s?#]+)/i);
+      if (match) {
+        const repo = `https://github.com/${match[1]}/${match[2].replace(/\.git$/i, '')}`;
+        add('GitHub project', repo);
+        add('README', `${repo}/blob/HEAD/README.md`);
+        add('Releases', `${repo}/releases`);
+        add('Issues', `${repo}/issues`);
+      }
+    } else {
+      add(/patreon\.com/i.test(source) ? 'Patreon creator' : 'Source page', source);
+    }
+    add('Manifest', pkg.manifest_url || detail?.manifestUrl);
+    add('Patreon post', detail?.post?.url);
+    add('Purchase page', detail?.capability?.purchaseUrl);
+    add('Author page', pkg.author_url);
+    return found;
+  }, [pkg.slug, pkg.source_url, pkg.manifest_url, pkg.author_url, detail?.manifestUrl, detail?.post?.url, detail?.capability?.purchaseUrl]);
 
   React.useEffect(() => {
     setDraftNote(pkg.note || '');
@@ -624,9 +650,17 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
 
           <section>
             <h4>Links</h4>
-            <div className="link-row">
-              <a href={pkg.source_url || `https://foundryvtt.com/packages/${pkg.slug}`} target="_blank" rel="noreferrer">Catalog page <ExternalLink size={13} /></a>
-              {pkg.manifest_url && <a href={pkg.manifest_url} target="_blank" rel="noreferrer">Manifest <ExternalLink size={13} /></a>}
+            <div className="link-grid">
+              {links.map((link) => (
+                <a key={link.url} href={link.url} target="_blank" rel="noreferrer">
+                  {/github\.com/i.test(link.url) ? <Github size={13} />
+                    : /patreon\.com/i.test(link.url) ? <Users size={13} />
+                      : /manifest|module\.json|system\.json/i.test(link.label) ? <FileText size={13} />
+                        : /purchase/i.test(link.label) ? <ShoppingBag size={13} />
+                          : <ExternalLink size={13} />}
+                  {link.label}
+                </a>
+              ))}
             </div>
           </section>
 

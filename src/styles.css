@@ -551,3 +551,7 @@ td.fresh { color: var(--signal); }
 .action.ignored-action.on { color: #ff6a6a; border-color: rgba(255, 106, 106, 0.55); background: rgba(255, 106, 106, 0.16); }
 
 .badge.store { color: var(--violet); background: rgba(179, 156, 255, 0.12); border: 1px solid rgba(179, 156, 255, 0.3); }
+
+.link-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.link-grid a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-grid a:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
