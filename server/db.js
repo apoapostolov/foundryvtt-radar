@@ -177,6 +177,12 @@ export function openDb() {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS llm_model_cache (
+      provider_id INTEGER PRIMARY KEY,
+      payload TEXT NOT NULL,
+      fetched_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS llm_summaries (
       package_key TEXT NOT NULL,
       provider_id INTEGER NOT NULL,

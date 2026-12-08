@@ -82,6 +82,7 @@ export const api = {
   completeOAuth: (providerId: number, code: string) => request<{ status: string; provider: LlmProvider }>('/api/llm/oauth/complete', {
     method: 'POST', body: JSON.stringify({ providerId, code }),
   }),
+  llmModels: (providerId: number, force = false) => request<{ items: { id: string; label: string }[]; cached: boolean; fetchedAt: string }>(`/api/llm/models?providerId=${providerId}&force=${force ? 1 : 0}`),
   llmSummary: (key: string) => request<{ summary: CachedSummary | null }>(`/api/llm/summary?key=${encodeURIComponent(key)}`),
   summarize: (key: string, force = false) => request<LlmSummary>('/api/llm/summarize', {
     method: 'POST', body: JSON.stringify({ key, force }),

@@ -190,9 +190,33 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
   const [loginBusy, setLoginBusy] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const [pastedCode, setPastedCode] = React.useState('');
+  const [models, setModels] = React.useState<{ id: string; label: string }[]>([]);
+  const [modelError, setModelError] = React.useState<string | null>(null);
+  const [modelsLoading, setModelsLoading] = React.useState(false);
+  const [modelsCached, setModelsCached] = React.useState(false);
   const pollTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedPreset = presets.find((preset) => preset.id === String(form.preset));
   const oauthFlow = selectedPreset?.oauthFlow;
+
+  const loadModels = React.useCallback(async (id: number, force = false) => {
+    setModelsLoading(true);
+    setModelError(null);
+    try {
+      const result = await api.llmModels(id, force);
+      setModels(result.items);
+      setModelsCached(result.cached);
+      setForm((current) => current.model ? current : { ...current, model: result.items[0]?.id || '' });
+    } catch (error) {
+      setModels([]);
+      setModelError((error as Error).message);
+    } finally { setModelsLoading(false); }
+  }, []);
+
+  React.useEffect(() => {
+    setModels([]);
+    setModelError(null);
+    if (editing) loadModels(editing);
+  }, [editing, loadModels]);
 
   const clearPoll = () => {
     if (pollTimer.current) { clearTimeout(pollTimer.current); pollTimer.current = null; }
@@ -263,9 +287,9 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
   };
   const save = async () => {
     const saved = await onSave(form, editing);
-    if (oauthFlow && saved && 'id' in saved) {
+    if (saved && 'id' in saved) {
       setEditing(saved.id);
-      await startLogin(saved.id);
+      if (oauthFlow) await startLogin(saved.id);
     } else {
       setForm(empty);
       setEditing(undefined);
@@ -299,8 +323,24 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
               <input value={String(form.baseUrl)} onChange={(event) => setForm({ ...form, baseUrl: event.target.value })} placeholder="http://127.0.0.1:11434/v1" />
             </label>}
             <label>Model
-              <input value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="llama3.2" />
+              {editing ? (
+                <div className="model-select-row">
+                  {modelError ? (
+                    <input value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="enter a model id" />
+                  ) : (
+                    <select value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })}>
+                      <option value="">{modelsLoading ? 'Loading models' : 'Choose a model'}</option>
+                      {models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+                      {form.model && !models.some((model) => model.id === form.model) && <option value={String(form.model)}>{String(form.model)} (saved)</option>}
+                    </select>
+                  )}
+                  <button className="ghost" disabled={modelsLoading} onClick={() => loadModels(editing, true)} title="Refresh models" aria-label="Refresh models"><RefreshCw size={14} className={modelsLoading ? 'spin' : ''} /></button>
+                </div>
+              ) : (
+                <input value={String(form.model)} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="Save provider to load models" />
+              )}
             </label>
+            {editing && <p className="muted small">{modelError || (models.length ? `${models.length} models ${modelsCached ? 'cached for 24 hours' : 'fetched just now'}` : 'No model list available yet.')}</p>}
             {!oauthFlow && form.authMode === 'oauth' && <p className="muted small">This saved provider has no browser login flow. Add a new Codex, Claude or Grok provider to connect with a web page.</p>}
             {!oauthFlow && form.authMode !== 'oauth' && <label>{form.authMode === 'env' ? 'Credential source' : 'API key'}
               {form.authMode === 'env' ? (

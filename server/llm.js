@@ -427,6 +427,46 @@ function evidenceFor(key) {
 
 const SYSTEM_PROMPT = `You summarize Foundry VTT packages for a local discovery console. Use only the supplied facts. Write four short sentences or bullets: what the package does, who would use it, what it needs to run, and what is uncertain. Never invent features, compatibility, or versions. If a fact is absent, say the catalog does not state it. Keep the answer under 140 words and use plain language.`;
 
+export async function listModels(providerId, force = false) {
+  const provider = providerById(providerId);
+  const db = getDb();
+  const cached = db.prepare('SELECT payload, fetched_at FROM llm_model_cache WHERE provider_id = ?').get(provider.id);
+  if (!force && cached && Date.now() - Date.parse(cached.fetched_at) < 24 * 3600000) {
+    return { items: JSON.parse(cached.payload), cached: true, fetchedAt: cached.fetched_at };
+  }
+  const token = tokenFromSource(provider);
+  const headers = { 'User-Agent': provider.preset === 'codex-oauth' ? 'Mozilla/5.0' : 'FoundryRadar/0.1' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let url = `${normalizeUrl(provider.base_url)}/models`;
+  if (provider.preset === 'codex-oauth') {
+    url = 'https://chatgpt.com/backend-api/codex/models?client_version=1.0.0';
+    headers.originator = 'codex_cli_rs';
+    headers['OpenAI-Beta'] = 'responses=experimental';
+    const accountId = accountIdFromToken(token);
+    if (accountId) headers['chatgpt-account-id'] = accountId;
+  } else if (provider.preset === 'claude-oauth') {
+    url = 'https://api.anthropic.com/v1/models?limit=100';
+    headers['anthropic-version'] = '2023-06-01';
+    headers['anthropic-beta'] = 'oauth-2025-04-20';
+  } else if (provider.preset === 'opencode-go') {
+    headers['x-opencode-session'] = provider.session_id || crypto.randomUUID();
+  }
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`Model list returned HTTP ${response.status}`);
+  const payload = await response.json();
+  const rows = payload.models || payload.data || [];
+  const items = rows.map((row) => {
+    const id = typeof row === 'string' ? row : row.id || row.slug || row.name;
+    return { id, label: (typeof row === 'string' ? row : row.display_name || row.name || row.id || row.slug) || id };
+  }).filter((item) => item.id).slice(0, 200);
+  if (!items.length) throw new Error('Provider returned no models');
+  const fetchedAt = new Date().toISOString();
+  db.prepare(`INSERT INTO llm_model_cache (provider_id, payload, fetched_at) VALUES (?, ?, ?)
+    ON CONFLICT(provider_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at`)
+    .run(provider.id, JSON.stringify(items), fetchedAt);
+  return { items, cached: false, fetchedAt };
+}
+
 export async function summarize(key, options = {}) {
   const pkg = getPackage(key);
   if (!pkg) throw new Error('Package not found');

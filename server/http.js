@@ -233,6 +233,11 @@ async function handleApi(req, res, url) {
     catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
+  if (pathname === '/api/llm/models' && method === 'GET') {
+    try { return sendJson(res, 200, await llm.listModels(Number(searchParams.get('providerId')), searchParams.get('force') === '1')); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
   if (pathname === '/api/llm/summary' && method === 'GET') {
     const key = searchParams.get('key');
     if (!key) return sendJson(res, 400, { error: 'key is required' });

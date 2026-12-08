@@ -538,3 +538,8 @@ td.fresh { color: var(--signal); }
 .oauth-status.ok { border-color: rgba(126, 231, 135, 0.3); background: rgba(126, 231, 135, 0.09); color: var(--signal); }
 .provider-body strong em.ok { color: var(--signal); }
 .oauth-card input { background: rgba(4, 8, 13, 0.5); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; outline: 0; color: var(--text); font-size: 11px; }
+
+.model-select-row { display: flex; gap: 7px; align-items: center; }
+.model-select-row select { flex: 1; min-width: 0; background: rgba(4, 8, 13, 0.5); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; outline: 0; color: var(--text); font-size: 12px; }
+.model-select-row select:focus { border-color: rgba(179, 156, 255, 0.45); }
+.model-select-row .ghost { padding: 8px 9px; flex: 0 0 auto; }
