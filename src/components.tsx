@@ -27,6 +27,23 @@ export function relative(iso: string | null): string {
 
 const plainSummary = (value: string) => value.replace(/\*\*/g, '').trim();
 
+function mediaTarget(mediaUrl: string, sourceUrl?: string | null): string {
+  try {
+    const url = new URL(mediaUrl);
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (url.hostname === 'raw.githubusercontent.com' && parts.length >= 2) {
+      return `https://github.com/${parts[0]}/${parts[1]}`;
+    }
+    if (url.hostname === 'github.com' && /\/(raw|blob)\//i.test(url.pathname)) {
+      return `https://github.com/${parts[0]}/${parts[1]}`;
+    }
+    if (url.hostname === 'gitlab.com' && /\/-\/raw\//i.test(url.pathname)) {
+      return `https://gitlab.com/${parts.slice(0, 2).join('/')}`;
+    }
+  } catch { /* use the source page */ }
+  return sourceUrl || mediaUrl;
+}
+
 const TYPE_LABEL: Record<string, string> = { module: 'Module', system: 'System', world: 'World' };
 const TYPE_ICON = { module: Box, system: Layers, world: Globe2 };
 
@@ -117,9 +134,9 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
       {!!preview?.media?.length && (
         <div className="hover-media">
           {preview.media.map((media) => (
-            <a href={media.url} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
+            <a href={mediaTarget(media.url, preview?.sourceUrl)} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
               {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
-              <span>{media.type === 'video' ? 'play' : 'view'}</span>
+              <span>page</span>
             </a>
           ))}
         </div>
@@ -627,7 +644,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
                 {!!preview.media?.length && (
                   <div className="drawer-media">
                     {preview.media.map((media) => (
-                      <a href={media.url} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
+                      <a href={mediaTarget(media.url, preview?.sourceUrl)} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
                         {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
                       </a>
                     ))}
