@@ -233,7 +233,7 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
             {foundry?.connected && <button className="ghost" onClick={onFoundryData} title="View captured data"><ExternalLink size={14} /> Data</button>}
             {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
           </div>
-          {foundry?.connected && <div className="service-stats"><span>{foundry.responseCount} JSON responses captured</span><span>{foundry.capturedAt ? `captured ${relative(foundry.capturedAt)}` : ''}</span></div>}
+          {foundry?.connected && <div className="service-stats"><span>{foundry.responseCount} JSON responses</span><span>{foundry.capturedAt ? `captured ${relative(foundry.capturedAt)}` : ''}</span></div>}
         </section>
       </div>
     </div>
