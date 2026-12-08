@@ -508,7 +508,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
     <div className="table-wrap">
       <table>
         <thead><tr>
-          <th>Package</th><th>Type</th><th>Author</th><th>Version</th><th>Updated</th><th>First seen</th><th>Score</th><th />
+          <th>Package</th><th>Author</th><th>Version</th><th>Updated</th><th>First seen</th><th>Score</th><th />
         </tr></thead>
         <tbody>
           {items.map((pkg) => {
@@ -530,7 +530,6 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {(pkg.labels || []).includes('premium') && <span className={`badge ${pkg.postAt ? 'patreon' : 'store'}`}>{pkg.postAt ? 'PATREON' : 'STORE'}</span>}
                   {uniqueLabels(pkg.userLabels).slice(0, 3).map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
                 </td>
-                <td>{TYPE_LABEL[pkg.type]}</td>
                 <td>{pkg.author || '-'}</td>
                 <td className="mono">{pkg.version || '-'}</td>
                 <td className="fresh">{relative(pkg.updated_at)}</td>

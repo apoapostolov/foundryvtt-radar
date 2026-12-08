@@ -247,18 +247,17 @@ a { color: var(--blue); text-decoration: none; }
 /* Table */
 .table-wrap { border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; background: rgba(16, 24, 35, 0.6); }
 table { width: 100%; min-width: 1020px; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
-th:nth-child(1), td:nth-child(1) { width: 30%; }
-th:nth-child(2), td:nth-child(2) { width: 8%; }
-th:nth-child(3), td:nth-child(3) { width: 16%; }
-th:nth-child(4), td:nth-child(4) { width: 13%; }
-th:nth-child(5), td:nth-child(5) { width: 12%; }
-th:nth-child(6), td:nth-child(6) { width: 12%; }
-th:nth-child(7), td:nth-child(7) { width: 6%; text-align: right; }
-th:nth-child(8), td:nth-child(8) { width: 3%; text-align: center; }
+th:nth-child(1), td:nth-child(1) { width: 42%; }
+th:nth-child(2), td:nth-child(2) { width: 16%; }
+th:nth-child(3), td:nth-child(3) { width: 13%; }
+th:nth-child(4), td:nth-child(4) { width: 10%; }
+th:nth-child(5), td:nth-child(5) { width: 10%; }
+th:nth-child(6), td:nth-child(6) { width: 6%; text-align: right; }
+th:nth-child(7), td:nth-child(7) { width: 3%; text-align: center; }
 th { text-align: left; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em; padding: 12px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
 th, td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 td { padding: 10px 14px; border-bottom: 1px solid rgba(30, 42, 57, 0.6); color: var(--muted); }
-.name-cell strong { display: inline-block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.name-cell strong { display: inline-block; max-width: 380px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 tbody tr:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
 .notice { color: var(--signal); background: var(--signal-soft); border: 1px solid rgba(126, 231, 135, 0.3); border-radius: 8px; padding: 9px 11px; margin-bottom: 14px; font-size: 12px; }
 tr { cursor: pointer; }
