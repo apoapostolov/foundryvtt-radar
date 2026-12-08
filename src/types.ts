@@ -27,6 +27,8 @@ export interface Package {
   note: string;
   isNew: boolean;
   isChanged: boolean;
+  postAt: string | null;
+  recentPost: boolean;
   recency: number;
   score: number;
 }
@@ -81,6 +83,26 @@ export interface LocalModule {
   version: string | null;
   folder: string;
   package_key: string;
+}
+
+export interface PatreonStatus {
+  configured: boolean;
+  connected: boolean;
+  account: { accountName?: string; connectedAt?: string } | null;
+  campaigns: number;
+  posts: number;
+  withLinks: number;
+}
+
+export interface PatreonPost {
+  id: string;
+  campaign_id: string;
+  title: string | null;
+  url: string | null;
+  published_at: string;
+  manifest_url: string | null;
+  archive_url: string | null;
+  package_key: string | null;
 }
 
 export interface GalleryItem {

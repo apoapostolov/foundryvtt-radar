@@ -1,5 +1,5 @@
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, Preview, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Preview, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -31,6 +31,11 @@ export const api = {
   }),
   sync: () => request<{ started: boolean; reason?: string }>('/api/sync', { method: 'POST' }),
   gallery: () => request<{ items: GalleryItem[] }>('/api/gallery'),
+  patreonStatus: () => request<PatreonStatus>('/api/patreon/status'),
+  patreonConnect: () => request<{ url: string }>('/api/patreon/connect'),
+  patreonSync: () => request<PatreonStatus>('/api/patreon/sync', { method: 'POST' }),
+  patreonPosts: () => request<{ items: PatreonPost[] }>('/api/patreon/posts'),
+  patreonDisconnect: () => request<PatreonStatus>('/api/patreon/disconnect', { method: 'POST' }),
   preview: (key: string) => request<Preview>(`/api/preview/${encodeURIComponent(key)}`),
   local: () => request<{ dataPath: string; systems: LocalSystem[]; modules: LocalModule[] }>('/api/local'),
   testLocal: (url: string) => request<{ ok: boolean; error?: string; status?: number; manifestsReadable?: boolean }>('/api/local/test', {

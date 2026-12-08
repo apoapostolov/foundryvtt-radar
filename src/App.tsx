@@ -5,9 +5,9 @@ import {
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
-import { GalleryPanel, LocalPanel, UpdatesPanel } from './Panels';
+import { GalleryPanel, LocalPanel, PatreonPanel, UpdatesPanel } from './Panels';
 import type {
-  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, PatreonPost, PatreonStatus, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -42,19 +42,21 @@ const TITLES: Record<ViewId, string> = {
   updates: 'Updates available',
   local: 'Local installation',
   gallery: 'Product media',
+  patreon: 'Patreon posts',
 };
 
 const SUBTITLES: Record<ViewId, string> = {
   radar: 'Every system, module and world, ordered by what changed most recently.',
   new: 'Packages that first appeared in the catalog inside your new window.',
-  updated: 'Packages whose catalog version changed inside your bump window.',
+  updated: 'Packages whose catalog version changed inside your update window.',
   watchlist: 'Packages you starred for a closer look.',
   hidden: 'Packages you muted from the normal browse view.',
-  activity: 'New arrivals and version bumps from the cached snapshot history.',
+  activity: 'New arrivals and version updates from the cached snapshot history.',
   favorites: 'Systems from your installation that you marked as favorites.',
   updates: 'Local modules with a newer version in the cached catalog.',
   local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
+  patreon: 'Posts from creators you support that carry a manifest URL or archive zip.',
 };
 
 export default function App() {
@@ -75,6 +77,8 @@ export default function App() {
   const [settings, setSettings] = useState<Record<string, string | number>>({});
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [patreonStatus, setPatreonStatus] = useState<PatreonStatus | null>(null);
+  const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [localModules, setLocalModules] = useState<LocalModule[]>([]);
   const [updates, setUpdates] = useState<UpdateItem[]>([]);
   const [updateHistory, setUpdateHistory] = useState<UpdateHistory[]>([]);
@@ -115,8 +119,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media] = await Promise.all([
+      const [bootstrap, feed, local, available, media, patreon, patreonFeed] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
+        api.patreonStatus(), api.patreonPosts(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -126,6 +131,8 @@ export default function App() {
       setUpdates(available.items);
       setUpdateHistory(available.history);
       setGalleryItems(media.items);
+      setPatreonStatus(patreon);
+      setPatreonPosts(patreonFeed.items);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -268,6 +275,7 @@ export default function App() {
         view={view} setView={setView} stats={stats}
         localSystems={localSystems} updateCount={updates.length}
         galleryItems={galleryItems}
+        patreonCount={patreonPosts.filter((post) => post.manifest_url || post.archive_url).length}
       />
       <main className="main">
         <TopBar
@@ -289,7 +297,7 @@ export default function App() {
             <div className="metrics">
               <Metric label="Tracked" value={stats?.total || 0} />
               <Metric label="New this week" value={stats?.newWeek || 0} tone="new" />
-              <Metric label="Bumped this week" value={stats?.changedWeek || 0} tone="changed" />
+              <Metric label="Updated this week" value={stats?.changedWeek || 0} tone="changed" />
               <Metric label="Updates ready" value={updates.length} tone="watch" />
             </div>
           </div>
@@ -309,6 +317,13 @@ export default function App() {
             />
           ) : view === 'gallery' ? (
             <GalleryPanel items={galleryItems} />
+          ) : view === 'patreon' ? (
+            <PatreonPanel
+              status={patreonStatus} posts={patreonPosts}
+              onConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setError((err as Error).message))}
+              onSync={() => api.patreonSync().then((result) => { setPatreonStatus(result); refreshMeta(); }).catch((err) => setError((err as Error).message))}
+              onOpen={openPackage}
+            />
           ) : view === 'local' ? (
             <LocalPanel
               dataPath={String(settings.localDataPath || 'Foundry data folder')}
@@ -325,7 +340,7 @@ export default function App() {
             />
           ) : view === 'activity' ? (
             <div className="panel activity-panel">
-              <div className="panel-head"><h2>Catalog activity</h2><span>New arrivals and version bumps as our snapshots see them</span></div>
+              <div className="panel-head"><h2>Catalog activity</h2><span>New arrivals and version updates as our snapshots see them</span></div>
               <ActivityFeed events={events} onOpen={openPackage} />
             </div>
           ) : (

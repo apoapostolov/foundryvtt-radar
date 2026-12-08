@@ -108,6 +108,35 @@ export function openDb() {
       fetched_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS patreon_auth (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      access_token TEXT NOT NULL,
+      refresh_token TEXT,
+      expires_at TEXT,
+      account_id TEXT,
+      account_name TEXT,
+      connected_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS patreon_campaigns (
+      id TEXT PRIMARY KEY,
+      name TEXT,
+      url TEXT,
+      last_scanned_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS patreon_posts (
+      id TEXT PRIMARY KEY,
+      campaign_id TEXT NOT NULL,
+      title TEXT,
+      url TEXT,
+      published_at TEXT NOT NULL,
+      manifest_url TEXT,
+      archive_url TEXT,
+      package_key TEXT,
+      discovered_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS preview_cache (
       package_key TEXT PRIMARY KEY,
       payload TEXT NOT NULL,
@@ -140,6 +169,7 @@ export function openDb() {
     CREATE INDEX IF NOT EXISTS idx_packages_seen ON packages(first_seen_at DESC);
     CREATE INDEX IF NOT EXISTS idx_packages_type ON packages(type);
     CREATE INDEX IF NOT EXISTS idx_events_at ON events(at DESC);
+    CREATE INDEX IF NOT EXISTS idx_patreon_posts_published ON patreon_posts(published_at DESC);
   `);
 
   const stateColumns = db.prepare('PRAGMA table_info(user_state)').all();
@@ -394,6 +424,58 @@ export function addPreset(name, query) {
 
 export function deletePreset(id) {
   getDb().prepare('DELETE FROM presets WHERE id = ?').run(id);
+}
+
+export function getPatreonAuth() {
+  return getDb().prepare('SELECT * FROM patreon_auth WHERE id = 1').get();
+}
+
+export function savePatreonAuth(row) {
+  getDb()
+    .prepare(`
+      INSERT INTO patreon_auth (id, access_token, refresh_token, expires_at, account_id, account_name, connected_at)
+      VALUES (1, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        access_token = excluded.access_token, refresh_token = excluded.refresh_token,
+        expires_at = excluded.expires_at, account_id = excluded.account_id,
+        account_name = excluded.account_name, connected_at = excluded.connected_at
+    `)
+    .run(row.accessToken, row.refreshToken || null, row.expiresAt || null, row.accountId || null, row.accountName || null, new Date().toISOString());
+}
+
+export function clearPatreonAuth() {
+  getDb().exec('DELETE FROM patreon_auth');
+}
+
+export function savePatreonCampaign(row) {
+  getDb()
+    .prepare('INSERT INTO patreon_campaigns (id, name, url, last_scanned_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, url = excluded.url, last_scanned_at = excluded.last_scanned_at')
+    .run(row.id, row.name, row.url, row.lastScannedAt);
+}
+
+export function savePatreonPost(row) {
+  getDb()
+    .prepare(`
+      INSERT INTO patreon_posts (id, campaign_id, title, url, published_at, manifest_url, archive_url, package_key, discovered_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title, url = excluded.url, published_at = excluded.published_at,
+        manifest_url = excluded.manifest_url, archive_url = excluded.archive_url,
+        package_key = excluded.package_key
+    `)
+    .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.discoveredAt);
+}
+
+export function getPatreonPosts(limit = 100) {
+  return getDb().prepare('SELECT * FROM patreon_posts ORDER BY published_at DESC LIMIT ?').all(limit);
+}
+
+export function getPatreonSummary() {
+  return {
+    campaigns: getDb().prepare('SELECT count(*) c FROM patreon_campaigns').get().c,
+    posts: getDb().prepare('SELECT count(*) c FROM patreon_posts').get().c,
+    withLinks: getDb().prepare('SELECT count(*) c FROM patreon_posts WHERE manifest_url IS NOT NULL OR archive_url IS NOT NULL').get().c,
+  };
 }
 
 export function getPreview(key) {

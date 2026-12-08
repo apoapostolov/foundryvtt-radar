@@ -13,6 +13,12 @@ export const CATALOG = {
   world: { label: 'Worlds', url: 'https://foundryvtt.com/packages/worlds' },
 };
 
+export const PATREON = {
+  clientId: process.env.PATREON_CLIENT_ID || '',
+  clientSecret: process.env.PATREON_CLIENT_SECRET || '',
+  redirectUri: process.env.PATREON_REDIRECT_URI || 'http://127.0.0.1:4173/api/patreon/callback',
+};
+
 export const USER_AGENT = 'FoundryRadar/0.1 (local discovery console; personal use)';
 export const FOUNDRY_DATA = process.env.RADAR_FOUNDRY_DATA || 'C:/FoundryData.14/Data';
 

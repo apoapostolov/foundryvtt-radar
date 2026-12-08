@@ -7,6 +7,7 @@ import {
   allPackages,
   deletePreset,
   filterPackages,
+  getDb,
   getEvents,
   getPackage,
   getSettings,
@@ -28,6 +29,7 @@ import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
 import { installPackage } from './installer.js';
 import { uninstallPackage } from './uninstall.js';
+import * as patreon from './patreon.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
 const DIST = path.join(ROOT, 'dist');
@@ -68,22 +70,24 @@ async function readBody(req) {
 
 const hours = (ms) => ms / 3600000;
 
-function withDerived(packageRow, settings) {
+function withDerived(packageRow, settings, postAt = null) {
   const now = Date.now();
   const updatedHours = packageRow.updated_at ? hours(now - Date.parse(packageRow.updated_at)) : 24 * 365;
   const seenHours = hours(now - Date.parse(packageRow.first_seen_at));
   const changedHours = packageRow.changed_at ? hours(now - Date.parse(packageRow.changed_at)) : 24 * 365;
   const isNew = seenHours <= Number(settings.newWindowHours);
   const isChanged = changedHours <= Number(settings.changedWindowHours);
+  const recentPost = postAt && now - Date.parse(postAt) <= 7 * 86400000;
   const recency = 100 * Math.exp(-Math.max(0, updatedHours) / 72);
   const score = Math.round(
     recency
     + (isNew ? 45 : 0)
     + (isChanged ? 22 : 0)
     + (packageRow.watch ? 30 : 0)
-    + (packageRow.installed ? 12 : 0),
+    + (packageRow.installed ? 12 : 0)
+    + (recentPost ? 40 : 0),
   );
-  return { ...packageRow, isNew, isChanged, recency: Math.round(recency), score };
+  return { ...packageRow, isNew, isChanged, postAt, recentPost: Boolean(recentPost), recency: Math.round(recency), score };
 }
 
 function stats(packages, settings) {
@@ -130,6 +134,7 @@ function sortPackages(items, sort, order) {
       case 'seen': return Date.parse(item.first_seen_at) || 0;
       case 'changed': return Date.parse(item.changed_at) || 0;
       case 'score': return item.score;
+      case 'post': return Date.parse(item.postAt) || 0;
       case 'author': return (item.author || '').toLowerCase();
       case 'updated':
       default: return Date.parse(item.updated_at) || 0;
@@ -150,6 +155,39 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/gallery' && method === 'GET' && !url.pathname.startsWith('/media/')) {
     return sendJson(res, 200, { items: galleryItems() });
+  }
+
+  if (pathname === '/api/patreon/status' && method === 'GET') {
+    return sendJson(res, 200, patreon.status());
+  }
+
+  if (pathname === '/api/patreon/connect' && method === 'GET') {
+    try { return sendJson(res, 200, { url: patreon.connectUrl() }); }
+    catch (error) { return sendJson(res, 400, { error: error.message }); }
+  }
+
+  if (pathname === '/api/patreon/callback' && method === 'GET') {
+    try {
+      await patreon.exchangeCode(searchParams.get('code'), searchParams.get('state'));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end('<!doctype html><title>Patreon connected</title><p>Patreon connected. You can close this tab and return to Foundry Radar.</p>');
+    } catch (error) {
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(`<!doctype html><title>Patreon connection failed</title><p>${error.message.replace(/</g, '&lt;')}</p>`);
+    }
+  }
+
+  if (pathname === '/api/patreon/sync' && method === 'POST') {
+    try { return sendJson(res, 200, await patreon.syncPatreon()); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/patreon/posts' && method === 'GET') {
+    return sendJson(res, 200, { items: patreon.posts(Math.min(200, Number(searchParams.get('limit')) || 100)) });
+  }
+
+  if (pathname === '/api/patreon/disconnect' && method === 'POST') {
+    return sendJson(res, 200, patreon.disconnect());
   }
 
   if (pathname === '/api/health' && method === 'GET') {
@@ -180,6 +218,9 @@ async function handleApi(req, res, url) {
     const limit = Math.min(Number(searchParams.get('limit')) || 200, 500);
     const offset = Math.max(0, Number(searchParams.get('offset')) || 0);
 
+    const postRows = getDb().prepare('SELECT package_key, MAX(published_at) AS at FROM patreon_posts WHERE package_key IS NOT NULL GROUP BY package_key').all();
+    const postMap = new Map(postRows.map((row) => [row.package_key, row.at]));
+
     let items = filterPackages({
       types,
       q,
@@ -192,7 +233,7 @@ async function handleApi(req, res, url) {
       favorite: searchParams.get('favorite') === '1',
       compatible: searchParams.get('compatible') === '1',
       system: searchParams.get('system') || null,
-    }).map((pkg) => withDerived(pkg, settings));
+    }).map((pkg) => withDerived(pkg, settings, postMap.get(pkg.key) || null));
 
     if (searchParams.get('new') === '1') items = items.filter((item) => item.isNew);
     if (searchParams.get('changed') === '1') items = items.filter((item) => item.isChanged);
@@ -234,7 +275,8 @@ async function handleApi(req, res, url) {
       const settings = getSettings();
       const detail = getDetail(key);
       const history = getEvents({ key, limit: 100 });
-      return sendJson(res, 200, { package: withDerived(pkg, settings), detail, history, systems: getModuleSystems(key) });
+      const post = getDb().prepare('SELECT published_at, url FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(key);
+      return sendJson(res, 200, { package: withDerived(pkg, settings, post?.published_at || null), detail, history, systems: getModuleSystems(key), post });
     }
     if (method === 'POST') {
       const patch = await readBody(req);

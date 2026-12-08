@@ -4,7 +4,7 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box, Images,
+  LayoutGrid, EyeOff, Globe2, Box, Images, Users,
 } from 'lucide-react';
 import type { Detail, FeedEvent, GalleryItem, LocalSystem, Package, Preview, Stats } from './types';
 
@@ -120,7 +120,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local' | 'gallery';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon';
 
 const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'radar', label: 'All packages', icon: Radio },
@@ -131,17 +131,19 @@ const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'updates', label: 'Updates available', icon: RefreshCw },
   { id: 'local', label: 'Local installation', icon: Layers },
   { id: 'gallery', label: 'Product media', icon: Images },
+  { id: 'patreon', label: 'Patreon posts', icon: Users },
   { id: 'activity', label: 'Activity feed', icon: Activity },
   { id: 'hidden', label: 'Muted', icon: EyeOff },
 ];
 
-export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems }: {
+export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount }: {
   view: ViewId;
   setView: (view: ViewId) => void;
   stats: Stats | null;
   localSystems: LocalSystem[];
   updateCount: number;
   galleryItems: GalleryItem[];
+  patreonCount: number;
 }) {
   const counts: Partial<Record<ViewId, number>> = {
     new: stats?.newWeek,
@@ -153,6 +155,7 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
     updates: updateCount,
     favorites: localSystems.filter((system) => system.favorite).length,
     gallery: galleryItems.length,
+    patreon: patreonCount,
   };
   return (
     <aside className="sidebar">
@@ -237,6 +240,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
           <ArrowUpRight size={14} />
           <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort order">
             <option value="score">Discovery score</option>
+            <option value="post">Patreon post time</option>
             <option value="updated">Last updated</option>
             <option value="seen">First seen</option>
             <option value="changed">Version changed</option>
@@ -268,6 +272,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
           {pkg.isChanged && <span className="badge changed">UPDATED</span>}
           {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
           {!!pkg.favorite && <span className="badge favorite">FAV</span>}
+          {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
         </span>
         <button className={`star ${pkg.watch ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); onWatch(); }} aria-label="Toggle watch">
           <Star size={17} fill={pkg.watch ? 'currentColor' : 'none'} />
@@ -340,6 +345,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {pkg.isChanged && <span className="badge changed">UPDATED</span>}
                   {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
                   {!!pkg.favorite && <span className="badge favorite">FAV</span>}
+                  {!!pkg.recentPost && <span className="badge patreon">PATREON</span>}
                 </td>
                 <td>{TYPE_LABEL[pkg.type]}</td>
                 <td>{pkg.author || '-'}</td>
@@ -530,6 +536,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     updates: 'No local module has a newer catalog version.',
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
+    patreon: 'Connect Patreon in settings, then sync posts.',
   };
   return (
     <div className="empty">
@@ -615,7 +622,7 @@ export function SettingsPanel({ settings, onSave, onClose }: {
           {[
             { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 5, max: 1440 },
             { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
-            { key: 'changedWindowHours', label: 'Version bump window (hours)', min: 1, max: 720 },
+            { key: 'changedWindowHours', label: 'Version update window (hours)', min: 1, max: 720 },
             { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
           ].map((field) => (
             <section key={field.key}>

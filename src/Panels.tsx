@@ -1,7 +1,7 @@
 import React from 'react';
-import { ArrowRight, Check, RefreshCw, RotateCcw, Star } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Link2, RefreshCw, RotateCcw, Star, Users } from 'lucide-react';
 import { relative } from './components';
-import type { GalleryItem, LocalSystem, UpdateHistory, UpdateItem, UpdateResult } from './types';
+import type { GalleryItem, LocalSystem, PatreonPost, PatreonStatus, UpdateHistory, UpdateItem, UpdateResult } from './types';
 
 export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, busy, results }: {
   items: UpdateItem[];
@@ -80,6 +80,57 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+export function PatreonPanel({ status, posts, onConnect, onSync, onOpen }: {
+  status: PatreonStatus | null;
+  posts: PatreonPost[];
+  onConnect: () => void;
+  onSync: () => void;
+  onOpen: (key: string) => void;
+}) {
+  return (
+    <div className="patreon-panel">
+      <div className="panel patreon-head">
+        <div>
+          <h2>{status?.connected ? `Connected as ${status.account?.accountName || 'Patreon account'}` : 'Connect Patreon'}</h2>
+          <span>{status?.configured
+            ? 'Posts from the creators you support are read on demand. Manifests and zip links become catalog entries with post timestamps.'
+            : 'Set PATREON_CLIENT_ID and PATREON_CLIENT_SECRET for the local service, then restart it.'}</span>
+        </div>
+        <div className="update-actions">
+          {!status?.connected && <button className="primary" onClick={onConnect} disabled={!status?.configured}>Connect</button>}
+          {status?.connected && <button className="ghost" onClick={onSync}><RefreshCw size={15} /> Sync posts</button>}
+        </div>
+      </div>
+      {!!status?.connected && (
+        <div className="panel local-summary">
+          <span><strong>{status.campaigns}</strong> creators</span>
+          <span><strong>{status.posts}</strong> posts</span>
+          <span><strong>{status.withLinks}</strong> with manifest or archive links</span>
+        </div>
+      )}
+      <div className="panel">
+        <div className="panel-head"><h2>Posts with package links</h2><span>Ordered by publication time</span></div>
+        {!posts.length && <div className="updates-empty">No posts discovered yet. Connect Patreon and sync posts.</div>}
+        {posts.filter((post) => post.manifest_url || post.archive_url).map((post) => (
+          <div className="patreon-row" key={post.id}>
+            <span className="feed-dot"><Users size={14} /></span>
+            <span className="feed-body">
+              <strong>{post.title || 'Untitled post'}</strong>
+              <span>{relative(post.published_at)}</span>
+              <span className="patreon-links">
+                {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
+                {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}
+                {post.url && <a href={post.url} target="_blank" rel="noreferrer">post</a>}
+              </span>
+            </span>
+            {post.package_key && <button className="ghost" onClick={() => onOpen(post.package_key!)}>Open in catalog</button>}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
