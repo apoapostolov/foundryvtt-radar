@@ -575,22 +575,18 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${pkg.name} details`} onClick={(e) => e.stopPropagation()}>
-        <header>
-          <div className="drawer-top-row">
-            <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
-            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
-          </div>
-          <div className="drawer-title-row">
-            <h2>{pkg.name}</h2>
-            <button
-              className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
-              disabled={premium && !pkg.installed}
-              onClick={pkg.installed ? onUninstall : onInstall}
-              title={premium ? protectionLabel === 'PATREON' ? 'Patreon content: install through the Foundry Package Installer' : 'Store content: install through the Foundry Package Installer' : `Install into configured Foundry: ${pkg.name}`}
-            >
-              {pkg.installed ? 'Uninstall' : 'Install'}
-            </button>
-          </div>
+        <header className="drawer-header-row">
+          <span className={`type-pill ${pkg.type}`}>{TYPE_LABEL[pkg.type]}</span>
+          <h2>{pkg.name}</h2>
+          <button
+            className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
+            disabled={premium && !pkg.installed}
+            onClick={pkg.installed ? onUninstall : onInstall}
+            title={premium ? protectionLabel === 'PATREON' ? 'Patreon content: install through the Foundry Package Installer' : 'Store content: install through the Foundry Package Installer' : `Install into configured Foundry: ${pkg.name}`}
+          >
+            {pkg.installed ? 'Uninstall' : 'Install'}
+          </button>
+          <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close details"><X size={19} /></button>
         </header>
         <div className="drawer-scroll">
           {notice && <p className="notice" role="status">{notice}</p>}
