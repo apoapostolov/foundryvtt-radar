@@ -164,6 +164,7 @@ export interface UpdateItem {
   catalogUpdatedAt: string;
   sourceUrl: string | null;
   remote: boolean;
+  protected?: boolean;
 }
 
 export interface UpdateHistory {
@@ -183,6 +184,7 @@ export interface UpdateResult {
   fromVersion?: string;
   toVersion?: string;
   downloadUrl?: string | null;
+  code?: string;
   error?: string;
 }
 

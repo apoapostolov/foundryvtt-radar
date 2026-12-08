@@ -404,7 +404,7 @@ async function handleApi(req, res, url) {
     const keys = Array.isArray(body.keys) ? body.keys : [];
     if (!keys.length) return sendJson(res, 400, { error: 'Select at least one module' });
     try { return sendJson(res, 200, { results: await applyUpdates(keys, { dryRun: Boolean(body.dryRun) }) }); }
-    catch (error) { return sendJson(res, 500, { error: error.message }); }
+    catch (error) { return sendJson(res, 200, { results: keys.map((key) => ({ key, status: 'error', code: 'server', error: error.message })) }); }
   }
 
   if (pathname === '/api/updates/rollback' && method === 'POST') {

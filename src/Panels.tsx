@@ -63,7 +63,7 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
         {items.map((item) => (
           <label className="updates-row" key={item.key}>
             <input type="checkbox" checked={selected.has(item.key)} disabled={item.remote} onChange={() => toggle(item.key)} />
-            <span className="update-name">{item.name}<small>{item.localId}{item.remote ? ' · remote install' : ''}</small></span>
+            <span className="update-name">{item.name} {item.protected && <span className="mini-tag">PROTECTED</span>}<small>{item.localId}{item.remote ? ' · remote install' : ''}</small></span>
             <span className="mono old">{item.installedVersion}</span>
             <span className="mono new">{item.catalogVersion}</span>
             <span className="update-time">{relative(item.catalogUpdatedAt)}</span>

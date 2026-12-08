@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { DATA_DIR, USER_AGENT } from './config.js';
-import { getDb, getLocalModules, listUpdateHistory, recordUpdate } from './db.js';
+import { getDb, getDetail, getLocalModules, listUpdateHistory, recordUpdate } from './db.js';
 import { dataPath, scanLocalInstall } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
 
@@ -33,6 +33,7 @@ export function availableUpdates() {
     const pkg = db.prepare('SELECT name, version, updated_at, source_url FROM packages WHERE key = ?').get(local.package_key);
     const ignored = db.prepare('SELECT ignore_updates FROM user_state WHERE package_key = ?').get(local.package_key);
     if (!pkg || !local.version || !pkg.version || ignored?.ignore_updates) continue;
+    const detail = getDetail(local.package_key);
     if (compareVersions(local.version, pkg.version) >= 0) continue;
     updates.push({
       key: local.package_key,
@@ -43,6 +44,7 @@ export function availableUpdates() {
       catalogUpdatedAt: pkg.updated_at,
       sourceUrl: pkg.source_url,
       remote: local.source === 'remote',
+      protected: detail?.capability?.protection === 'protected',
     });
   }
   return updates.sort((a, b) => Date.parse(b.catalogUpdatedAt || 0) - Date.parse(a.catalogUpdatedAt || 0));
@@ -81,16 +83,16 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
 
   for (const key of keys) {
     const local = localModules.find((row) => row.package_key === key);
-    if (!local) { results.push({ key, status: 'error', error: 'Local module not found' }); continue; }
-    if (local.source === 'remote') { results.push({ key, status: 'error', error: 'Remote installs must be updated in the Foundry UI' }); continue; }
-    if (!insideData(local.folder)) { results.push({ key, status: 'error', error: 'Local folder is outside the Foundry data path' }); continue; }
+    if (!local) { results.push({ key, status: 'error', code: 'not_installed', error: 'Local module not found' }); continue; }
+    if (local.source === 'remote') { results.push({ key, status: 'error', code: 'remote', error: 'Remote installs must be updated in the Foundry UI' }); continue; }
+    if (!insideData(local.folder)) { results.push({ key, status: 'error', code: 'invalid_path', error: 'Local folder is outside the Foundry data path' }); continue; }
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     let manifest;
     try {
       manifest = await fetchManifest(key);
     } catch (error) {
-      results.push({ key, status: 'error', error: error.message });
+      results.push({ key, status: 'error', code: 'manifest', error: error.message });
       continue;
     }
 
@@ -106,9 +108,9 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
 
     if (dryRun) { results.push({ ...plan, status: 'planned' }); continue; }
     if (manifest.protected || !manifest.download) {
-      results.push({ ...plan, status: 'error', error: manifest.protected
-        ? 'Protected premium content: install via the Foundry Package Installer'
-        : 'Manifest has no public download URL' });
+      results.push({ ...plan, status: 'error', code: manifest.protected ? 'protected' : 'no_download', error: manifest.protected
+        ? 'Protected content'
+        : 'No public download' });
       continue;
     }
 
@@ -164,7 +166,7 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
         status: 'failed',
         error: error.message,
       });
-      results.push({ ...plan, status: 'error', error: error.message });
+      results.push({ ...plan, status: 'error', code: 'download_failed', error: error.message });
     }
   }
 

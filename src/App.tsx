@@ -52,6 +52,17 @@ const TITLES: Record<ViewId, string> = {
   about: 'About Radar',
 };
 
+const UPDATE_ERROR_LABEL: Record<string, string> = {
+  protected: 'Protected content',
+  no_download: 'No public download',
+  remote: 'Remote install',
+  not_installed: 'Not installed',
+  invalid_path: 'Invalid install path',
+  manifest: 'Manifest unavailable',
+  download_failed: 'Download failed',
+  server: 'Service error',
+};
+
 const OP_VERB: Record<OperationKind, string> = {
   install: 'installing',
   update: 'updating',
@@ -369,7 +380,7 @@ export default function App() {
         const result = await api.applyUpdates([item.id], dryRun);
         const outcome = result.results[0];
         if (!outcome) throw new Error('No result returned');
-        if (outcome.status === 'error') throw new Error(outcome.error || 'Update failed');
+        if (outcome.status === 'error') throw new Error(UPDATE_ERROR_LABEL[outcome.code || ''] || outcome.error || 'Update failed');
         return { detail: dryRun ? `${outcome.fromVersion || '?'} → ${outcome.toVersion || '?'}` : `Updated to ${outcome.toVersion || '?'}` };
       });
       if (!dryRun) setSelectedUpdates(new Set());
