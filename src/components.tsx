@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
-  Download, Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
+  Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
   LayoutGrid, EyeOff, Globe2, Box, Images, Users, Info, Ban, Github, FileText, ShoppingBag,
 } from 'lucide-react';
 import type {
@@ -170,7 +170,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'ai' | 'about';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'services' | 'ai' | 'about';
 
 const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
   { label: 'Discover', items: [
@@ -186,6 +186,7 @@ const NAV_GROUPS: { label: string; items: { id: ViewId; label: string; icon: typ
     { id: 'local', label: 'Local installation', icon: Layers },
   ] },
   { label: 'Sources', items: [
+    { id: 'services', label: 'Services', icon: Link2 },
     { id: 'patreon', label: 'Patreon posts', icon: Users },
     { id: 'gallery', label: 'Product media', icon: Images },
     { id: 'hidden', label: 'Muted', icon: EyeOff },
@@ -770,6 +771,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
     patreon: 'Connect Patreon in settings, then sync posts.',
+    services: 'No service is connected yet.',
     ai: 'No LLM provider yet. Add one in AI setup.',
     about: 'No information is available.',
   };
@@ -872,8 +874,8 @@ export function SettingsPanel({ settings, onSave, onClose }: {
   );
 }
 
-export function TopBar({ onSync, syncing, onSettings, onAi, lastSync }: {
-  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; lastSync: string | null;
+export function TopBar({ onSync, syncing, onSettings, onAi, onServices, lastSync }: {
+  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; onServices: () => void; lastSync: string | null;
 }) {
   return (
     <header className="topbar">
@@ -882,6 +884,7 @@ export function TopBar({ onSync, syncing, onSettings, onAi, lastSync }: {
         <span className="last-sync">synced {lastSync ? relative(lastSync) : 'never'}</span>
         <button className="ghost" onClick={onSettings}><Tag size={15} /> Settings</button>
         <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
+        <button className="ghost" onClick={onServices}><Link2 size={15} /> Services</button>
         <button className="primary" onClick={onSync} disabled={syncing}><RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? 'Syncing' : 'Sync now'}</button>
       </div>
     </header>

@@ -105,6 +105,14 @@ export interface Preset {
   created_at: string;
 }
 
+export interface FoundryStoreStatus {
+  connected: boolean;
+  loginUrl: string;
+  capturedAt: string | null;
+  account: { id: string; name: string } | null;
+  responseCount: number;
+}
+
 export interface PatreonStatus {
   configured: boolean;
   connected: boolean;

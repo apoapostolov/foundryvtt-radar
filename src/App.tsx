@@ -5,9 +5,9 @@ import {
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
-import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, UpdatesPanel } from './Panels';
+import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
 import type {
-  CachedSummary, Detail, FeedEvent, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
+  CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
   Package, PatreonPost, PatreonStatus, Preset, Preview, Stats, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -46,6 +46,7 @@ const TITLES: Record<ViewId, string> = {
   local: 'Local installation',
   gallery: 'Product media',
   patreon: 'Patreon posts',
+  services: 'Services',
   ai: 'AI providers',
   about: 'About Radar',
 };
@@ -63,6 +64,7 @@ const SUBTITLES: Record<ViewId, string> = {
   local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
   patreon: 'Posts from creators you support that carry a manifest URL or archive zip.',
+  services: 'Connect accounts that extend Radar with creator posts and store data.',
   ai: 'Connect a local or hosted model to summarize packages from the facts already in Radar.',
   about: 'What this catalog does, how it gets its data, and where its limits are.',
 };
@@ -88,6 +90,9 @@ export default function App() {
   const [settings, setSettings] = useState<Record<string, string | number>>({});
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [foundryStatus, setFoundryStatus] = useState<FoundryStoreStatus | null>(null);
+  const [serviceBusy, setServiceBusy] = useState(false);
+  const [serviceMessage, setServiceMessage] = useState<string | null>(null);
   const [patreonStatus, setPatreonStatus] = useState<PatreonStatus | null>(null);
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [presets, setPresets] = useState<Preset[]>([]);
@@ -141,9 +146,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, patreon, patreonFeed, savedViews, llm] = await Promise.all([
+      const [bootstrap, feed, local, available, media, foundry, patreon, patreonFeed, savedViews, llm] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
+        api.foundryStatus(), api.patreonStatus(), api.patreonPosts(), api.presets(), api.llmProviders(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -153,6 +158,7 @@ export default function App() {
       setUpdates(available.items);
       setUpdateHistory(available.history);
       setGalleryItems(media.items);
+      setFoundryStatus(foundry);
       setPatreonStatus(patreon);
       setPatreonPosts(patreonFeed.items);
       setPresets(savedViews.items);
@@ -360,6 +366,7 @@ export default function App() {
           onSync={triggerSync} syncing={syncing}
           onSettings={() => setSettingsOpen(true)}
           onAi={() => setView('ai')}
+          onServices={() => setView('services')}
           lastSync={stats?.lastSync?.started_at || null}
         />
         <div className="content" ref={contentRef} tabIndex={0} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
@@ -423,6 +430,32 @@ export default function App() {
                 } catch (err) { setError((err as Error).message); }
               }}
               onSelect={showSystemModules}
+            />
+          ) : view === 'services' ? (
+            <ServicesPanel
+              patreon={patreonStatus} foundry={foundryStatus} busy={serviceBusy} message={serviceMessage}
+              onPatreonConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setServiceMessage((err as Error).message))}
+              onPatreonSync={async () => {
+                setServiceBusy(true); setServiceMessage(null);
+                try { setPatreonStatus(await api.patreonSync()); setServiceMessage('Patreon posts synced.'); refreshMeta(); }
+                catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+              }}
+              onPatreonDisconnect={async () => {
+                setServiceBusy(true);
+                try { setPatreonStatus(await api.patreonDisconnect()); setServiceMessage('Patreon disconnected.'); }
+                catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+              }}
+              onFoundryLogin={() => { if (foundryStatus) window.open(foundryStatus.loginUrl, '_blank', 'noopener,noreferrer'); }}
+              onFoundryCapture={async () => {
+                setServiceBusy(true); setServiceMessage(null);
+                try { setFoundryStatus(await api.foundryCapture()); setServiceMessage('Foundry Store JSON captured from the browser.'); }
+                catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+              }}
+              onFoundryDisconnect={async () => {
+                setServiceBusy(true);
+                try { setFoundryStatus(await api.foundryDisconnect()); setServiceMessage('Foundry Store session cleared.'); }
+                catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+              }}
             />
           ) : view === 'ai' ? (
             <AIPanel

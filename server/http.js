@@ -31,6 +31,7 @@ import { fetchManifest } from './manifest.js';
 import { installPackage } from './installer.js';
 import { uninstallPackage } from './uninstall.js';
 import * as patreon from './patreon.js';
+import * as foundryStore from './foundry-store.js';
 import * as llm from './llm.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
@@ -160,6 +161,17 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/gallery' && method === 'GET' && !url.pathname.startsWith('/media/')) {
     return sendJson(res, 200, { items: galleryItems() });
+  }
+
+  if (pathname === '/api/foundry/status' && method === 'GET') {
+    return sendJson(res, 200, foundryStore.status());
+  }
+  if (pathname === '/api/foundry/capture' && method === 'POST') {
+    try { return sendJson(res, 200, await foundryStore.capture()); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+  if (pathname === '/api/foundry/disconnect' && method === 'POST') {
+    return sendJson(res, 200, foundryStore.disconnect());
   }
 
   if (pathname === '/api/patreon/status' && method === 'GET') {
