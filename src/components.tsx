@@ -488,7 +488,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
     };
   }, []);
 
-  const show = (pkg: Package, event: React.MouseEvent<HTMLTableRowElement>) => {
+  const show = (pkg: Package, event: React.MouseEvent<HTMLElement>) => {
     if (timer.current) window.clearTimeout(timer.current);
     if (hover?.pkg.key === pkg.key && Math.abs(event.clientX - last.current.x) < 12 && Math.abs(event.clientY - last.current.y) < 12) return;
     last.current = { x: event.clientX, y: event.clientY };
@@ -519,10 +519,8 @@ export function PackageTable({ items, onOpen, onWatch }: {
                 tabIndex={0}
                 onClick={() => { setHover(null); onOpen(pkg); }}
                 onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setHover(null); onOpen(pkg); } }}
-                onMouseEnter={(event) => show(pkg, event)}
-                onMouseLeave={hide}
               >
-                <td className="name-cell"><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong>{pkg.name}</strong>
+                <td className="name-cell" onMouseEnter={(event) => show(pkg, event)} onMouseLeave={hide}><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong>{pkg.name}</strong>
                   {pkg.isNew && <span className="badge new">NEW</span>}
                   {pkg.isChanged && <span className="badge changed">UPDATED</span>}
                   {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
