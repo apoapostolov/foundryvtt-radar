@@ -25,6 +25,7 @@ export function relative(iso: string | null): string {
   return `${Math.floor(days / 365)}y ago`;
 }
 
+const uniqueLabels = (values: string[] | undefined) => [...new Set((values || []).map((value) => value.trim()).filter(Boolean))];
 const plainSummary = (value: string) => value.replace(/\*\*/g, '').trim();
 const summaryParts = (value: string) => {
   const lines = plainSummary(value).split(/\n+/).filter(Boolean);
@@ -391,8 +392,14 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
       <div className="card-author"><User size={13} /> {pkg.author || 'unknown author'}</div>
       <div className="card-tags">
         {pkg.generation && <span className="mini-tag">v{pkg.generation}</span>}
-        {(pkg.labels || []).slice(0, 3).map((label) => <span className="mini-tag" key={label}>{label}</span>)}
-        {(pkg.userLabels || []).slice(0, 2).map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
+        {(() => {
+          const catalogLabels = uniqueLabels(pkg.labels).slice(0, 3);
+          const mine = uniqueLabels(pkg.userLabels).filter((label) => !catalogLabels.some((value) => value.toLowerCase() === label.toLowerCase())).slice(0, 2);
+          return <>
+            {catalogLabels.map((label) => <span className="mini-tag" key={label}>{label}</span>)}
+            {mine.map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
+          </>;
+        })()}
       </div>
       <div className="card-meta">
         <span><GitBranch size={13} /> {pkg.version || 'no version'}</span>
