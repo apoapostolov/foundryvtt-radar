@@ -7,7 +7,7 @@ import type { Package, StoreFeed, StoreProduct } from './types';
 type StoreSort = 'updated' | 'seen' | 'price';
 type StoreMode = 'cards' | 'table';
 
-const price = (product: StoreProduct) => product.price === null ? 'price pending' : `${product.currency || 'USD'} ${product.price.toFixed(2)}`;
+const priceLabel = (product: StoreProduct) => product.price === null || product.price === undefined ? null : `${product.currency || 'USD'} ${product.price.toFixed(2)}`;
 const updated = (product: StoreProduct) => product.updated_at || product.published_at || product.last_seen_at;
 
 function StoreThumb({ product, onZoom }: { product: StoreProduct; onZoom: () => void }) {
@@ -55,7 +55,7 @@ export function StoreDrawer({ product, onClose, onZoom }: { product: StoreProduc
           </div>
           <div className="drawer-title-row">
             <h2 title={product.title}>{product.title}</h2>
-            <span className="store-price">{price(product)}</span>
+            {priceLabel(product) && <span className="store-price">{priceLabel(product)}</span>}
           </div>
         </header>
         <div className="drawer-body">
@@ -89,7 +89,7 @@ export function StoreDrawer({ product, onClose, onZoom }: { product: StoreProduc
               <div><small>Published</small><strong>{product.published_at ? relative(product.published_at) : 'unknown'}</strong></div>
               <div><small>Foundry versions</small><strong>{versions}</strong></div>
               <div><small>Rating</small><strong>{product.rating === null ? 'unrated' : `${product.rating.toFixed(1)} (${product.rating_count || 0})`}</strong></div>
-              <div><small>Price</small><strong>{price(product)}</strong></div>
+              {priceLabel(product) && <div><small>Price</small><strong>{priceLabel(product)}</strong></div>}
             </div>
           </section>
           {!!product.systems.length && <section><h4>Systems</h4><div className="label-row">{product.systems.map((system) => <span className="mini-tag" key={system}>{system}</span>)}</div></section>}
@@ -160,7 +160,7 @@ export function StoreFeedPanel({ feed, busy, sort, onSort, onSync }: {
                 <span className="store-card-date">Updated {relative(updated(product))}</span>
               </button>
               <div className="store-card-foot">
-                <span className="store-price">{price(product)}</span>
+                {priceLabel(product) && <span className="store-price">{priceLabel(product)}</span>}
                 <a href={product.url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>Open product <ExternalLink size={12} /></a>
               </div>
             </article>
@@ -175,7 +175,7 @@ export function StoreFeedPanel({ feed, busy, sort, onSort, onSync }: {
                 <strong>{product.title}</strong>
                 <span>{product.creator || 'Unknown creator'} · updated {relative(updated(product))}</span>
               </button>
-              <span className="store-price">{price(product)}</span>
+              {priceLabel(product) && <span className="store-price">{priceLabel(product)}</span>}
               <a href={product.url} target="_blank" rel="noreferrer">Open product <ExternalLink size={12} /></a>
             </div>
           ))}

@@ -439,7 +439,8 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
 }) {
   const Icon = typeIcon(pkg.type);
   const premium = pkg.source === 'store';
-  const priceLabel = pkg.price === null || pkg.price === undefined ? 'price pending' : `${pkg.currency || 'USD'} ${pkg.price.toFixed(2)}`;
+  const hasPrice = premium && pkg.price !== null && pkg.price !== undefined;
+  const priceLabel = hasPrice ? `${pkg.currency || 'USD'} ${pkg.price!.toFixed(2)}` : '';
   const [zoom, setZoom] = React.useState<{ url: string | null; hue: number } | null>(null);
   return (
     <article className={`pkg-card ${pkg.type} ${pkg.watch ? 'watched' : ''} ${premium ? 'premium' : ''}`} onClick={onOpen}>
@@ -470,7 +471,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
             {mine.map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
           </>;
         })()}
-        {premium && <span className="card-price"><DollarSign size={14} /> {priceLabel}</span>}
+        {hasPrice && <span className="card-price"><DollarSign size={14} /> {priceLabel}</span>}
       </div>
       <div className="card-meta">
         <span><GitBranch size={13} /> {pkg.version || 'no version'}</span>
@@ -536,7 +537,8 @@ export function PackageTable({ items, onOpen, onWatch }: {
           {items.map((pkg) => {
             const Icon = typeIcon(pkg.type);
             const premium = pkg.source === 'store';
-            const priceLabel = pkg.price === null || pkg.price === undefined ? 'price pending' : `${pkg.currency || 'USD'} ${pkg.price.toFixed(2)}`;
+            const hasPrice = premium && pkg.price !== null && pkg.price !== undefined;
+            const priceLabel = hasPrice ? `${pkg.currency || 'USD'} ${pkg.price!.toFixed(2)}` : '';
             return (
               <tr
                 key={pkg.key}
@@ -554,7 +556,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
                   {uniqueLabels(pkg.userLabels).slice(0, 3).map((label) => <span className="mini-tag mine" key={label}>{label}</span>)}
                 </td>
                 <td>{pkg.author || '-'}</td>
-                <td className="mono">{premium ? <span className="row-price"><DollarSign size={11} /> {priceLabel}</span> : (pkg.version || '-')}</td>
+                <td className="mono">{hasPrice ? <span className="row-price"><DollarSign size={11} /> {priceLabel}</span> : (pkg.version || '-')}</td>
                 <td className="fresh">{relative(pkg.updated_at)}</td>
                 <td>{relative(pkg.first_seen_at)}</td>
                 <td className="mono">{pkg.score}</td>
