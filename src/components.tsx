@@ -830,12 +830,15 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
   );
 }
 
-export function SyncToast({ syncing, counts }: { syncing: boolean; counts?: Record<string, number> }) {
+export function SyncToast({ syncing, counts }: { syncing: boolean; counts?: Record<string, number | string> }) {
   if (!syncing && !counts) return null;
+  const feedSummary = counts
+    ? Object.entries(counts).filter(([key]) => ['public', 'store', 'patreon'].includes(key)).map(([key, value]) => `${key} ${value}`).join(' · ')
+    : '';
   return (
     <div className={`sync-toast ${syncing ? 'busy' : ''}`}>
       <RefreshCw size={15} className={syncing ? 'spin' : ''} />
-      <span>{syncing ? 'Scanning the Foundry catalog' : `Catalog refreshed: ${(counts?.total || 0).toLocaleString()} packages`}</span>
+      <span>{syncing ? `Syncing feeds${feedSummary ? `: ${feedSummary}` : ''}` : `Feeds refreshed${feedSummary ? `: ${feedSummary}` : ''}`}</span>
     </div>
   );
 }
@@ -918,8 +921,8 @@ export function SettingsPanel({ settings, onSave, onClose }: {
   );
 }
 
-export function TopBar({ onSync, syncing, onSettings, onAi, onServices, onOperations, activeOperations }: {
-  onSync: () => void; syncing: boolean; onSettings: () => void; onAi: () => void; onServices: () => void; onOperations: () => void; activeOperations: number;
+export function TopBar({ onSync, syncing, syncPhase, onSettings, onAi, onServices, onOperations, activeOperations }: {
+  onSync: () => void; syncing: boolean; syncPhase: string; onSettings: () => void; onAi: () => void; onServices: () => void; onOperations: () => void; activeOperations: number;
 }) {
   return (
     <header className="topbar">
@@ -929,7 +932,9 @@ export function TopBar({ onSync, syncing, onSettings, onAi, onServices, onOperat
         <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
         <button className="ghost" onClick={onServices}><Link2 size={15} /> Services</button>
         <button className={`ghost ${activeOperations ? 'has-activity' : ''}`} onClick={onOperations}><List size={15} /> Operations{activeOperations ? ` ${activeOperations}` : ''}</button>
-        <button className="primary" onClick={onSync} disabled={syncing}><RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? 'Syncing' : 'Sync now'}</button>
+        <button className={`primary ${syncing ? 'syncing' : ''}`} onClick={onSync} disabled={syncing} aria-live="polite">
+          <RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? (syncPhase || 'Syncing') : 'Sync now'}
+        </button>
       </div>
     </header>
   );

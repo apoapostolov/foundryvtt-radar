@@ -30,6 +30,8 @@ export const api = {
     method: 'POST', body: JSON.stringify(patch),
   }),
   sync: () => request<{ started: boolean; reason?: string }>('/api/sync', { method: 'POST' }),
+  syncFeeds: () => request<{ started: boolean; reason?: string; counts?: Record<string, string> }>('/api/feeds/sync', { method: 'POST' }),
+  syncStatus: () => request<{ running: boolean; feeds: Record<string, string> }>('/api/sync/status'),
   gallery: () => request<{ items: GalleryItem[] }>('/api/gallery'),
   presets: () => request<{ items: Preset[] }>('/api/presets'),
   savePreset: (name: string, query: string) => request<Preset>('/api/presets', { method: 'POST', body: JSON.stringify({ name, query }) }),

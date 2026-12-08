@@ -33,6 +33,7 @@ import { uninstallPackage } from './uninstall.js';
 import * as patreon from './patreon.js';
 import * as foundryStore from './foundry-store.js';
 import { products as storeProducts, syncStoreFeed } from './foundry-store-feed.js';
+import { feedsSyncStatus, syncAllFeeds } from './feeds-sync.js';
 import * as llm from './llm.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
@@ -162,6 +163,14 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/gallery' && method === 'GET' && !url.pathname.startsWith('/media/')) {
     return sendJson(res, 200, { items: galleryItems() });
+  }
+
+  if (pathname === '/api/sync/status' && method === 'GET') {
+    return sendJson(res, 200, feedsSyncStatus());
+  }
+
+  if (pathname === '/api/feeds/sync' && method === 'POST') {
+    return sendJson(res, 200, await syncAllFeeds());
   }
 
   if (pathname === '/api/store/products' && method === 'GET') {

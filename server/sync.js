@@ -20,7 +20,7 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-function emit(payload) {
+export function emit(payload) {
   const message = { type: 'sync', ...payload, at: new Date().toISOString() };
   for (const fn of listeners) {
     try { fn(message); } catch { /* a dead listener never blocks a sync */ }

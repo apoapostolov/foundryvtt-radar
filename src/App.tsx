@@ -53,6 +53,8 @@ const TITLES: Record<ViewId, string> = {
   about: 'About Radar',
 };
 
+const FEED_LABEL: Record<string, string> = { public: 'Catalog', store: 'Store', patreon: 'Patreon' };
+
 const UPDATE_ERROR_LABEL: Record<string, string> = {
   protected: 'Protected content',
   no_download: 'No public download',
@@ -133,7 +135,8 @@ export default function App() {
   const [updateBusy, setUpdateBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [syncCounts, setSyncCounts] = useState<Record<string, number> | undefined>();
+  const [syncPhase, setSyncPhase] = useState('');
+  const [syncCounts, setSyncCounts] = useState<Record<string, number | string> | undefined>();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -251,19 +254,45 @@ export default function App() {
   useEffect(() => {
     const source = new EventSource('/api/stream');
     source.onmessage = (message) => {
-      let payload: { type?: string; phase?: string; counts?: Record<string, number> };
+      let payload: { type?: string; phase?: string; feed?: string; state?: string; counts?: Record<string, number | string> };
       try { payload = JSON.parse(message.data); } catch { return; }
       if (payload.type !== 'sync') return;
-      if (payload.phase === 'start') setSyncing(true);
-      if (payload.phase === 'done' || payload.phase === 'error') {
+      if (payload.phase === 'feeds-start') { setSyncing(true); setSyncPhase('Starting'); }
+      if (payload.phase === 'feed-progress' && payload.feed) {
+        setSyncPhase(`${FEED_LABEL[payload.feed] || payload.feed} ${payload.state || ''}`.trim());
+      }
+      if (payload.phase === 'feeds-done' || payload.phase === 'feeds-error') {
         setSyncing(false);
+        setSyncPhase('');
         setSyncCounts(payload.counts);
         refreshMeta();
         refreshPackages();
       }
+      if (payload.phase === 'done' || payload.phase === 'error') setSyncCounts(payload.counts);
     };
     return () => source.close();
   }, [refreshMeta, refreshPackages]);
+
+  useEffect(() => {
+    if (!syncing) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const status = await api.syncStatus();
+        if (cancelled) return;
+        setSyncCounts(status.feeds);
+        if (!status.running) {
+          setSyncing(false);
+          setSyncPhase('');
+          refreshMeta();
+          refreshPackages();
+        }
+      } catch { /* SSE is the primary channel; polling is the fallback */ }
+    };
+    void poll();
+    const timer = setInterval(poll, 2000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [syncing, refreshMeta, refreshPackages]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -313,7 +342,12 @@ export default function App() {
 
   const triggerSync = async () => {
     setSyncing(true);
-    try { await api.sync(); } catch (err) { setSyncing(false); setError((err as Error).message); }
+    setSyncPhase('Starting');
+    setError(null);
+    try {
+      const result = await api.syncFeeds();
+      if (result.reason === 'already-running') setSyncPhase('Already running');
+    } catch (err) { setSyncing(false); setSyncPhase(''); setError((err as Error).message); }
   };
 
   const rescanLocal = async () => {
@@ -457,7 +491,7 @@ export default function App() {
       />
       <main className="main">
         <TopBar
-          onSync={triggerSync} syncing={syncing}
+          onSync={triggerSync} syncing={syncing} syncPhase={syncPhase}
           onSettings={() => setSettingsOpen(true)}
           onAi={() => setView('ai')}
           onServices={() => setView('services')}
