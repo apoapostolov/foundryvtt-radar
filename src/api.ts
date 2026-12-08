@@ -40,6 +40,9 @@ export const api = {
   favoriteLocal: (id: string, favorite: boolean) => request<{ systems: LocalSystem[] }>('/api/local/favorite', {
     method: 'POST', body: JSON.stringify({ id, favorite }),
   }),
+  uninstall: (key: string) => request<{ key: string; folder: string; recycleOutcome: string }>('/api/uninstall', {
+    method: 'POST', body: JSON.stringify({ key }),
+  }),
   install: (key: string, dryRun = false) => request<{ status: string; error?: string; target?: string; version?: string }>('/api/install', {
     method: 'POST', body: JSON.stringify({ key, dryRun }),
   }),

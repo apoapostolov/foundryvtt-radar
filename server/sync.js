@@ -139,9 +139,9 @@ export async function runSync() {
   }
 }
 
-export async function fetchDetail(key) {
+export async function fetchDetail(key, force = false) {
   const cached = getDb().prepare('SELECT payload, fetched_at FROM detail_cache WHERE package_key = ?').get(key);
-  if (cached) return { ...JSON.parse(cached.payload), fetchedAt: cached.fetched_at, cached: true };
+  if (cached && !force) return { ...JSON.parse(cached.payload), fetchedAt: cached.fetched_at, cached: true };
 
   const pkg = getPackage(key);
   if (!pkg) return null;

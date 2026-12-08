@@ -265,7 +265,7 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
         <span className={`type-pill ${pkg.type}`}><Icon size={12} /> {TYPE_LABEL[pkg.type]}</span>
         <span className="badges">
           {pkg.isNew && <span className="badge new">NEW</span>}
-          {pkg.isChanged && <span className="badge changed">BUMP</span>}
+          {pkg.isChanged && <span className="badge changed">UPDATED</span>}
           {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
           {!!pkg.favorite && <span className="badge favorite">FAV</span>}
         </span>
@@ -337,7 +337,7 @@ export function PackageTable({ items, onOpen, onWatch }: {
               >
                 <td className="name-cell"><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong>{pkg.name}</strong>
                   {pkg.isNew && <span className="badge new">NEW</span>}
-                  {pkg.isChanged && <span className="badge changed">BUMP</span>}
+                  {pkg.isChanged && <span className="badge changed">UPDATED</span>}
                   {!!pkg.installed && <span className="badge installed">INSTALLED</span>}
                   {!!pkg.favorite && <span className="badge favorite">FAV</span>}
                 </td>
@@ -386,14 +386,17 @@ export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: 
   );
 }
 
-export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall }: {
+export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUpdate, hasUpdate, onUninstall }: {
   pkg: Package;
   detail: Detail | null;
   onClose: () => void;
   onPatch: (patch: Partial<Package>) => void;
   onLoadDetail: () => void;
   onIndexSystems: () => void;
-  onInstall: (dryRun: boolean) => void;
+  onInstall: () => void;
+  onUpdate: () => void;
+  hasUpdate: boolean;
+  onUninstall: () => void;
 }) {
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
@@ -421,7 +424,7 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIn
         <div className="drawer-scroll">
           <div className="drawer-badges">
             {pkg.isNew && <span className="badge new">NEW ARRIVAL</span>}
-            {pkg.isChanged && <span className="badge changed">VERSION BUMP</span>}
+            {pkg.isChanged && <span className="badge changed">VERSION UPDATED</span>}
             {pkg.watch ? <span className="badge watched">WATCHED</span> : null}
           </div>
 
@@ -452,8 +455,9 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIn
           <section>
             <h4>Install into configured Foundry</h4>
             <div className="action-row">
-              <button className="ghost" onClick={() => onInstall(true)}>Preview install</button>
-              <button className="primary" onClick={() => onInstall(false)}>Install</button>
+              {hasUpdate && <button className="ghost" onClick={onUpdate}>Update</button>}
+              <button className="primary" onClick={onInstall}>Install</button>
+              {!!pkg.installed && <button className="ghost danger" onClick={onUninstall}>Uninstall</button>}
             </div>
             <p className="muted small">Downloads the release archive named by the manifest, verifies its id, and backs up an existing folder before replacing it.</p>
           </section>

@@ -11,8 +11,9 @@ const INSTALL_DIR = path.join(DATA_DIR, 'installs');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 
 function insideData(folder) {
-  const root = path.resolve(dataPath()) + path.sep;
-  return path.resolve(folder).startsWith(root);
+  const root = path.resolve(dataPath());
+  const target = path.resolve(folder);
+  return target === root || target.startsWith(root + path.sep);
 }
 
 function findPackageDir(root, expectedId) {

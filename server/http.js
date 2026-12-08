@@ -27,6 +27,7 @@ import { assetPath, galleryItems } from './gallery.js';
 import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
 import { installPackage } from './installer.js';
+import { uninstallPackage } from './uninstall.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
 const DIST = path.join(ROOT, 'dist');
@@ -264,6 +265,13 @@ async function handleApi(req, res, url) {
     if (!body.key) return sendJson(res, 400, { error: 'key is required' });
     try { return sendJson(res, 200, await installPackage(body.key, { dryRun: Boolean(body.dryRun) })); }
     catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/uninstall' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.key) return sendJson(res, 400, { error: 'key is required' });
+    try { return sendJson(res, 200, uninstallPackage(body.key)); }
+    catch (error) { return sendJson(res, 500, { error: error.message }); }
   }
 
   if (pathname === '/api/updates' && method === 'GET') {

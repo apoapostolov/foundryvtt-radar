@@ -145,7 +145,7 @@ export function parseDetail(html, nowMs = Date.now()) {
       .slice(0, 4000);
   }
 
-  const categoryBlocks = [...html.matchAll(/<h2>Categories<\/h2>([\s\S]*?)<\/section>/i)];
+  const categoryBlocks = [...html.matchAll(/<h2>Categories<\/h2>([\s\S]*?)<\/section>/gi)];
   const categories = categoryBlocks.length
     ? [...categoryBlocks[0][1].matchAll(/title="([^"]+)"/g)].map((m) => m[1])
     : [];

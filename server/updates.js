@@ -52,9 +52,9 @@ function safeName(key) {
 }
 
 function insideData(folder) {
-  const root = path.resolve(dataPath()) + path.sep;
+  const root = path.resolve(dataPath());
   const target = path.resolve(folder);
-  return target.startsWith(root);
+  return target === root || target.startsWith(root + path.sep);
 }
 
 function findModuleDir(root, expectedId) {
@@ -131,7 +131,7 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
       const stash = `${local.folder}.radar-stash-${stamp}`;
       fs.renameSync(local.folder, stash);
       try {
-        fs.renameSync(newDir, local.folder);
+        fs.cpSync(newDir, local.folder, { recursive: true });
       } catch (error) {
         fs.renameSync(stash, local.folder);
         throw error;

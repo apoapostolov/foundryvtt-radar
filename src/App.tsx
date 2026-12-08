@@ -373,9 +373,19 @@ export default function App() {
           onPatch={(patch) => patchPackage(selected.key, patch)}
           onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}
           onIndexSystems={() => api.manifestSystems(selected.key).then(() => openPackage(selected.key)).catch((err) => setError((err as Error).message))}
-          onInstall={(dryRun) => api.install(selected.key, dryRun)
+          hasUpdate={updates.some((item) => item.key === selected.key && !item.remote)}
+          onInstall={() => api.install(selected.key)
             .then((result) => setError(result.error || `Install ${result.status}: ${result.version || ''} ${result.target || ''}`))
             .catch((err) => setError((err as Error).message))}
+          onUpdate={() => api.applyUpdates([selected.key])
+            .then((result) => { setError(result.results[0]?.error || `Update ${result.results[0]?.status || 'done'}`); refreshMeta(); refreshPackages(); })
+            .catch((err) => setError((err as Error).message))}
+          onUninstall={() => {
+            if (!window.confirm(`Move ${selected.name} out of the configured Foundry install into the Recycle Bin?`)) return;
+            api.uninstall(selected.key)
+              .then((result) => { setError(`Uninstalled ${result.key}: ${result.recycleOutcome}`); refreshMeta(); refreshPackages(); })
+              .catch((err) => setError((err as Error).message));
+          }}
         />
       )}
       {settingsOpen && (

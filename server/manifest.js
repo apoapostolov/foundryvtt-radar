@@ -26,7 +26,7 @@ export async function manifestUrlFor(key) {
   if (!pkg) throw new Error('Unknown package');
   let detail = getDetail(key);
   if (!detail?.manifestUrl) {
-    try { detail = await fetchDetail(key); } catch { /* keep the cached value */ }
+    try { detail = await fetchDetail(key, true); } catch { /* keep the cached value */ }
   }
   if (!detail?.manifestUrl) throw new Error(`No manifest URL found for ${pkg.name}`);
   return detail.manifestUrl;
