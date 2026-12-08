@@ -42,12 +42,40 @@ async function storeTarget() {
   } catch (error) {
     throw new Error(`Chrome debugging endpoint is unavailable: ${error.message}`);
   }
-  const existing = list.find((target) => target.type === 'page' && target.url.includes('foundryvtt.store'));
-  if (existing) return existing;
+  const candidates = list.filter((target) => target.type === 'page' && target.url.includes('foundryvtt.store'));
+  for (const target of candidates) {
+    if (await signedInTarget(target)) return target;
+  }
+  if (candidates.length) {
+    const client = cdpClient(candidates[0]);
+    await client.ready;
+    try { await client.call('Page.navigate', { url: STORE_URL }); } finally { client.ws.close(); }
+    await wait(2000);
+    const refreshed = await fetch(`${CDP_URL}/json/list`).then((response) => response.json());
+    const target = refreshed.find((item) => item.type === 'page' && item.url.includes('foundryvtt.store'));
+    if (target && await signedInTarget(target)) return target;
+    if (target) return target;
+  }
   const created = await fetch(`${CDP_URL}/json/new?${encodeURIComponent(STORE_URL)}`, { method: 'PUT', signal: AbortSignal.timeout(5000) });
   if (!created.ok) throw new Error(`Could not open the Foundry Store tab: HTTP ${created.status}`);
   await wait(2000);
   return created.json();
+}
+
+async function signedInTarget(target) {
+  try {
+    const client = cdpClient(target);
+    await client.ready;
+    try {
+      const result = await client.call('Runtime.evaluate', {
+        expression: "fetch('/api/auth/session', { cache: 'no-store' }).then((r) => r.json())",
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      const session = result.result?.value || {};
+      return Boolean(session.user?.id || session.user?.sub);
+    } finally { client.ws.close(); }
+  } catch { return false; }
 }
 
 function cdpClient(target) {
