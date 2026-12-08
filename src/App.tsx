@@ -343,15 +343,16 @@ export default function App() {
   ) => {
     const id = ++operationCounter.current;
     const startedAt = new Date().toISOString();
+    const uniqueInputs = inputs.filter((item, index) => inputs.findIndex((candidate) => candidate.id === item.id) === index);
     setOperations((current) => [{
       id, kind, state: 'running' as const, startedAt,
-      items: inputs.map((item) => ({ ...item, status: 'queued' as const })),
+      items: uniqueInputs.map((item) => ({ ...item, status: 'queued' as const })),
     }, ...current].slice(0, 12));
     setOperationId(id);
     setOperationOpen(true);
-    pushToast(`Started ${OP_VERB[kind]} ${inputs.length} ${inputs.length === 1 ? 'package' : 'packages'}.`);
+    pushToast(`Started ${OP_VERB[kind]} ${uniqueInputs.length} ${uniqueInputs.length === 1 ? 'package' : 'packages'}.`);
     let failed = 0;
-    for (const item of inputs) {
+    for (const item of uniqueInputs) {
       patchOperationItem(id, item.id, { status: 'active', detail: 'Working now' });
       try {
         const result = await task(item);
@@ -364,7 +365,7 @@ export default function App() {
     patchOperation(id, { state: failed ? 'failed' : 'done', finishedAt: new Date().toISOString() });
     pushToast(failed
       ? `Finished ${OP_VERB[kind]} with ${failed} ${failed === 1 ? 'error' : 'errors'}.`
-      : `Finished ${OP_VERB[kind]} ${inputs.length} ${inputs.length === 1 ? 'package' : 'packages'}.`,
+      : `Finished ${OP_VERB[kind]} ${uniqueInputs.length} ${uniqueInputs.length === 1 ? 'package' : 'packages'}.`,
     failed ? 'error' : 'success');
     await refreshMeta();
     await refreshPackages();

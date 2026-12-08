@@ -26,10 +26,22 @@ export function compareVersions(left, right) {
   return 0;
 }
 
+function dedupeLocalModules(rows) {
+  const byKey = new Map();
+  for (const local of rows) {
+    const current = byKey.get(local.package_key);
+    if (!current) { byKey.set(local.package_key, local); continue; }
+    const preferLocal = current.remote && local.source !== 'remote';
+    const preferNewer = current.source === local.source && compareVersions(local.version, current.version) > 0;
+    if (preferLocal || preferNewer) byKey.set(local.package_key, local);
+  }
+  return [...byKey.values()];
+}
+
 export function availableUpdates() {
   const db = getDb();
   const updates = [];
-  for (const local of getLocalModules()) {
+  for (const local of dedupeLocalModules(getLocalModules())) {
     const pkg = db.prepare('SELECT name, version, updated_at, source_url FROM packages WHERE key = ?').get(local.package_key);
     const ignored = db.prepare('SELECT ignore_updates FROM user_state WHERE package_key = ?').get(local.package_key);
     if (!pkg || !local.version || !pkg.version || ignored?.ignore_updates) continue;
@@ -79,7 +91,7 @@ export async function applyUpdates(keys, { dryRun = false } = {}) {
   fs.mkdirSync(UPDATE_DIR, { recursive: true });
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   const results = [];
-  const localModules = getLocalModules();
+  const localModules = dedupeLocalModules(getLocalModules());
 
   for (const key of keys) {
     const local = localModules.find((row) => row.package_key === key);
