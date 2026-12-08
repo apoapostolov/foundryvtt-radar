@@ -252,7 +252,18 @@ export default function App() {
     setSummary(null);
     try { setDetail(await api.detail(key)); } catch { setDetail({}); }
     try { setPreview(await api.preview(key)); } catch { setPreview(null); }
-    try { setSummary((await api.llmSummary(key)).summary); } catch { setSummary(null); }
+    const hasProvider = providers.some((provider) => provider.enabled);
+    try {
+      const cached = (await api.llmSummary(key)).summary;
+      setSummary(cached);
+      if (!cached && hasProvider) {
+        setSummaryBusy(true);
+        api.summarize(key)
+          .then((result) => setSummary(result))
+          .catch(() => { /* keep the source description until a provider is ready */ })
+          .finally(() => setSummaryBusy(false));
+      }
+    } catch { setSummary(null); }
   };
 
   const patchPackage = async (key: string, patch: Partial<Package>) => {

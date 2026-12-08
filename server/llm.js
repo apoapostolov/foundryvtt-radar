@@ -430,6 +430,7 @@ function evidenceFor(key) {
 }
 
 const PROMPT_VERSION = 2;
+const SUMMARY_TTL_MS = 30 * 24 * 3600000;
 const SYSTEM_PROMPT = `You write a concise product brief for a Foundry VTT package in plain language.
 Output exactly this shape:
 Line 1: one sentence under 180 characters saying what the package does and who it helps.
@@ -494,7 +495,8 @@ export async function summarize(key, options = {}) {
   const sourceHash = crypto.createHash('sha256').update(JSON.stringify({ promptVersion: PROMPT_VERSION, evidence })).digest('hex');
   const db = getDb();
   const cached = db.prepare('SELECT * FROM llm_summaries WHERE package_key = ? AND provider_id = ?').get(key, provider.id);
-  if (!options.force && cached?.source_hash === sourceHash && cached?.summary) {
+  if (!options.force && cached?.source_hash === sourceHash && cached?.summary
+    && Date.now() - Date.parse(cached.generated_at) < SUMMARY_TTL_MS) {
     return { key, summary: cached.summary, provider: redact(provider), cached: true, generatedAt: cached.generated_at };
   }
   const summary = await chat(provider, [
