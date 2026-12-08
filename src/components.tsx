@@ -889,13 +889,20 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
   );
 }
 
-export function SyncToast({ syncing, counts }: { syncing: boolean; counts?: Record<string, number | string> }) {
+export function SyncToast({ syncing, counts, onDone }: { syncing: boolean; counts?: Record<string, number | string>; onDone: () => void }) {
+  const [leaving, setLeaving] = React.useState(false);
+  React.useEffect(() => {
+    if (syncing || !counts) return;
+    const fade = window.setTimeout(() => setLeaving(true), 12000);
+    const done = window.setTimeout(() => { setLeaving(false); onDone(); }, 12400);
+    return () => { window.clearTimeout(fade); window.clearTimeout(done); };
+  }, [syncing, counts, onDone]);
   if (!syncing && !counts) return null;
   const feedSummary = counts
     ? Object.entries(counts).filter(([key]) => ['public', 'store', 'patreon'].includes(key)).map(([key, value]) => `${key} ${value}`).join(' · ')
     : '';
   return (
-    <div className={`sync-toast ${syncing ? 'busy' : ''}`}>
+    <div className={`sync-toast ${syncing ? 'busy' : ''} ${leaving ? 'leaving' : ''}`}>
       <RefreshCw size={15} className={syncing ? 'spin' : ''} />
       <span>{syncing ? `Syncing feeds${feedSummary ? `: ${feedSummary}` : ''}` : `Feeds refreshed${feedSummary ? `: ${feedSummary}` : ''}`}</span>
     </div>

@@ -369,6 +369,7 @@ export default function App() {
   };
 
   const dismissToast = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
+  const clearSyncToast = useCallback(() => setSyncCounts(undefined), []);
   const pushToast = useCallback((message: string, tone: Toast['tone'] = 'info') => {
     const id = ++operationCounter.current;
     setToasts((current) => [...current, { id, message, tone }].slice(-6));
@@ -723,7 +724,7 @@ export default function App() {
           onSave={(patch) => api.settings(patch).then((next) => { setSettings(next); refreshMeta(); }).catch((err) => setError((err as Error).message))}
         />
       )}
-      <SyncToast syncing={syncing} counts={syncCounts} />
+      <SyncToast syncing={syncing} counts={syncCounts} onDone={clearSyncToast} />
       {operationOpen && <OperationDrawer
         operations={operations} selectedId={operationId}
         onSelect={setOperationId} onClose={() => setOperationOpen(false)}
