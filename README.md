@@ -4,6 +4,8 @@ Foundry VTT Radar is a local discovery console for Foundry VTT systems, modules 
 
 The interface reads only cached data. A background collector snapshots the directory every 60 minutes by default, and **Sync now** starts a snapshot on demand. Package ranking uses a discovery score driven by update recency, first appearance and version bumps.
 
+![Foundry VTT Radar](assets/hero.png)
+
 ## Get started
 
 Requires Node.js. From a checkout of this repository:
@@ -38,4 +40,4 @@ There is no public JSON API for the Foundry package directory. The collector fet
 
 ## Assets
 
-The app icon (`assets/icon.png`), hero image (`assets/hero.png`) and favicon are not present in this checkout yet. Image references will be added when those files land in the repository.
+The app icon (`assets/icon.png`), hero image (`assets/hero.png`) and favicon (`assets/favicon.ico` and `assets/favicon.svg`) ship with the repository. `assets/fvtt-d20.png` is the unmodified Foundry Community Content Kit file used in the dial. The app presents these files as a media gallery arranged like a chat attachment group.

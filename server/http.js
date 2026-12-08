@@ -22,6 +22,7 @@ import {
 import { fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
 import { getThumbnail } from './images.js';
 import { getPreviewFor } from './preview.js';
+import { assetPath, galleryItems } from './gallery.js';
 import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
@@ -35,6 +36,14 @@ const MIME = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.json': 'application/json; charset=utf-8',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 };
 
 function sendJson(res, status, body) {
@@ -136,6 +145,10 @@ async function handleApi(req, res, url) {
   const { pathname, searchParams } = url;
   const method = req.method;
 
+  if (pathname === '/api/gallery' && method === 'GET' && !url.pathname.startsWith('/media/')) {
+    return sendJson(res, 200, { items: galleryItems() });
+  }
+
   if (pathname === '/api/health' && method === 'GET') {
     return sendJson(res, 200, { ok: true, db: DB_PATH, uptime: process.uptime() });
   }
@@ -236,7 +249,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/local/scan' && method === 'POST') {
-    try { return sendJson(res, 200, scanLocalInstall()); } catch (error) { return sendJson(res, 500, { error: error.message }); }
+    try { return sendJson(res, 200, await scanLocalInstall()); } catch (error) { return sendJson(res, 500, { error: error.message }); }
   }
 
   if (pathname === '/api/local/favorite' && method === 'POST') {
@@ -340,6 +353,13 @@ export function createServer() {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     try {
       if (url.pathname === '/api/stream') return streamEvents(req, res);
+      if (url.pathname.startsWith('/media/')) {
+        const name = decodeURIComponent(url.pathname.slice('/media/'.length));
+        const file = assetPath(name);
+        if (!file) { res.writeHead(404); return res.end('Not found'); }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
+        return fs.createReadStream(file).pipe(res);
+      }
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       return serveStatic(res, url.pathname === '/' ? '/index.html' : url.pathname);
     } catch (error) {

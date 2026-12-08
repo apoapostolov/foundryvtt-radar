@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from './api';
 import {
   ActivityFeed, DetailDrawer, EmptyState, FilterBar, Metric, PackageCard,
   PackageTable, SettingsPanel, Sidebar, SyncToast, TopBar,
   type ViewId,
 } from './components';
-import { LocalPanel, UpdatesPanel } from './Panels';
+import { GalleryPanel, LocalPanel, UpdatesPanel } from './Panels';
 import type {
-  Detail, FeedEvent, LocalModule, LocalSystem, Package, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -41,6 +41,7 @@ const TITLES: Record<ViewId, string> = {
   favorites: 'Favorite systems',
   updates: 'Updates available',
   local: 'Local installation',
+  gallery: 'Product media',
 };
 
 export default function App() {
@@ -60,6 +61,7 @@ export default function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [settings, setSettings] = useState<Record<string, string | number>>({});
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [localModules, setLocalModules] = useState<LocalModule[]>([]);
   const [updates, setUpdates] = useState<UpdateItem[]>([]);
   const [updateHistory, setUpdateHistory] = useState<UpdateHistory[]>([]);
@@ -78,10 +80,30 @@ export default function App() {
   const railTimer = useRef<number | null>(null);
   const [rail, setRail] = useState({ height: 40, top: 0, visible: false });
 
+  const startRailDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const element = contentRef.current;
+    if (!element) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const startY = event.clientY;
+    const startScroll = element.scrollTop;
+    const travel = Math.max(1, element.clientHeight - rail.height);
+    const ratio = (element.scrollHeight - element.clientHeight) / travel;
+    const move = (pointer: PointerEvent) => {
+      element.scrollTop = startScroll + (pointer.clientY - startY) * ratio;
+      updateRail();
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+  };
+
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available] = await Promise.all([
-        api.bootstrap(), api.events(100), api.local(), api.updates(),
+      const [bootstrap, feed, local, available, media] = await Promise.all([
+        api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -90,6 +112,7 @@ export default function App() {
       setLocalModules(local.modules);
       setUpdates(available.items);
       setUpdateHistory(available.history);
+      setGalleryItems(media.items);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -231,6 +254,7 @@ export default function App() {
       <Sidebar
         view={view} setView={setView} stats={stats} syncing={syncing}
         localSystems={localSystems} updateCount={updates.length}
+        galleryItems={galleryItems}
       />
       <main className="main">
         <TopBar
@@ -238,7 +262,7 @@ export default function App() {
           onSettings={() => setSettingsOpen(true)}
           lastSync={stats?.lastSync?.started_at || null}
         />
-        <div className="content" ref={contentRef}>
+        <div className="content" ref={contentRef} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
           <div className="hero">
             <div>
               <h1>{['radar', 'new', 'updated', 'watchlist', 'hidden'].includes(view)
@@ -272,6 +296,8 @@ export default function App() {
                 finally { setUpdateBusy(false); }
               }}
             />
+          ) : view === 'gallery' ? (
+            <GalleryPanel items={galleryItems} />
           ) : view === 'local' ? (
             <LocalPanel
               dataPath={String(settings.localDataPath || 'Foundry data folder')}
@@ -324,7 +350,7 @@ export default function App() {
             </>
           )}
         </div>
-        <div className={`scroll-rail ${rail.visible ? 'on' : ''}`} aria-hidden="true">
+        <div className={`scroll-rail ${rail.visible ? 'on' : ''}`} onPointerDown={startRailDrag} aria-hidden="true">
           <span style={{ height: rail.height, transform: `translateY(${rail.top}px)` }} />
         </div>
       </main>

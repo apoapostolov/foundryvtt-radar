@@ -82,6 +82,14 @@ export interface LocalModule {
   package_key: string;
 }
 
+export interface GalleryItem {
+  src: string;
+  name: string;
+  caption: string;
+  type: 'image' | 'video';
+  source: string;
+}
+
 export interface Preview {
   key: string;
   sourceUrl: string;

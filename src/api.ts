@@ -1,5 +1,5 @@
 import type {
-  Detail, FeedEvent, LocalModule, LocalSystem, Package, Preview, Stats,
+  Detail, FeedEvent, GalleryItem, LocalModule, LocalSystem, Package, Preview, Stats,
   UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -24,6 +24,7 @@ export const api = {
     method: 'POST', body: JSON.stringify(patch),
   }),
   sync: () => request<{ started: boolean; reason?: string }>('/api/sync', { method: 'POST' }),
+  gallery: () => request<{ items: GalleryItem[] }>('/api/gallery'),
   preview: (key: string) => request<Preview>(`/api/preview/${encodeURIComponent(key)}`),
   local: () => request<{ dataPath: string; systems: LocalSystem[]; modules: LocalModule[] }>('/api/local'),
   testLocal: (url: string) => request<{ ok: boolean; error?: string; status?: number; manifestsReadable?: boolean }>('/api/local/test', {

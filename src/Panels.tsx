@@ -1,6 +1,7 @@
+import React from 'react';
 import { ArrowRight, Check, RefreshCw, RotateCcw, Star } from 'lucide-react';
 import { relative } from './components';
-import type { LocalSystem, UpdateHistory, UpdateItem, UpdateResult } from './types';
+import type { GalleryItem, LocalSystem, UpdateHistory, UpdateItem, UpdateResult } from './types';
 
 export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, busy, results }: {
   items: UpdateItem[];
@@ -79,6 +80,35 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+export function GalleryPanel({ items }: { items: GalleryItem[] }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const visible = expanded ? items : items.slice(0, 4);
+  const layout = visible.length === 1 ? 'one' : visible.length === 2 ? 'two' : visible.length === 3 ? 'three' : 'four';
+  return (
+    <div className="gallery-wrap">
+      <div className="panel-head">
+        <h2>Product media</h2>
+        <span>Images and video shipped with the repository, arranged like a chat media group</span>
+      </div>
+      {!items.length && <div className="updates-empty">No product media found in the repository assets folder or README.</div>}
+      <div className={`tg-grid ${layout}`}>
+        {visible.map((item, index) => (
+          <figure className="tg-cell" key={item.src}>
+            {item.type === 'video'
+              ? <video src={item.src} controls preload="metadata" />
+              : <img src={item.src} alt={item.caption} />}
+            <figcaption>{item.caption}</figcaption>
+            {index === 3 && items.length > 4 && !expanded && (
+              <button className="tg-more" onClick={() => setExpanded(true)}>+{items.length - 4}</button>
+            )}
+          </figure>
+        ))}
+      </div>
+      {expanded && items.length > 4 && <button className="ghost tg-collapse" onClick={() => setExpanded(false)}>Show first four</button>}
     </div>
   );
 }

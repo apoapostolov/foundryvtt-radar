@@ -4,9 +4,9 @@ import { api } from './api';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
   Layers, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
-  LayoutGrid, EyeOff, Globe2, Box,
+  LayoutGrid, EyeOff, Globe2, Box, Images,
 } from 'lucide-react';
-import type { Detail, FeedEvent, LocalSystem, Package, Preview, Stats } from './types';
+import type { Detail, FeedEvent, GalleryItem, LocalSystem, Package, Preview, Stats } from './types';
 
 export function relative(iso: string | null): string {
   if (!iso) return 'unknown';
@@ -132,7 +132,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'favorites' | 'updates' | 'local' | 'gallery';
 
 const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'radar', label: 'All packages', icon: Radio },
@@ -142,17 +142,19 @@ const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'favorites', label: 'Favorite systems', icon: Bookmark },
   { id: 'updates', label: 'Updates available', icon: RefreshCw },
   { id: 'local', label: 'Local installation', icon: Layers },
+  { id: 'gallery', label: 'Product media', icon: Images },
   { id: 'activity', label: 'Activity feed', icon: Activity },
   { id: 'hidden', label: 'Muted', icon: EyeOff },
 ];
 
-export function Sidebar({ view, setView, stats, syncing, localSystems, updateCount }: {
+export function Sidebar({ view, setView, stats, syncing, localSystems, updateCount, galleryItems }: {
   view: ViewId;
   setView: (view: ViewId) => void;
   stats: Stats | null;
   syncing: boolean;
   localSystems: LocalSystem[];
   updateCount: number;
+  galleryItems: GalleryItem[];
 }) {
   const counts: Partial<Record<ViewId, number>> = {
     new: stats?.newWeek,
@@ -163,6 +165,7 @@ export function Sidebar({ view, setView, stats, syncing, localSystems, updateCou
     radar: stats?.total,
     updates: updateCount,
     favorites: localSystems.filter((system) => system.favorite).length,
+    gallery: galleryItems.length,
   };
   return (
     <aside className="sidebar">
@@ -186,6 +189,18 @@ export function Sidebar({ view, setView, stats, syncing, localSystems, updateCou
               <span>{system.title || system.id}</span>
             </button>
           ))}
+        </div>
+      )}
+      {!!galleryItems.length && (
+        <div className="sidebar-media">
+          <div className="nav-label">Product media</div>
+          <div className="sidebar-media-grid">
+            {galleryItems.slice(0, 4).map((item) => (
+              <button key={item.src} onClick={() => setView('gallery')} title={item.caption}>
+                {item.type === 'video' ? <video src={item.src} muted /> : <img src={item.src} alt={item.caption} />}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <div className="sidebar-foot">
@@ -478,6 +493,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     favorites: 'Favorite a system from its detail panel or from your local installation.',
     updates: 'No local module has a newer catalog version.',
     local: 'No local Foundry installation was detected at the configured data path.',
+    gallery: 'No product media found in the repository assets folder or README.',
   };
   return (
     <div className="empty">
