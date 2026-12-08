@@ -107,12 +107,14 @@ export function StoreDrawer({ product, onClose, onZoom }: { product: StoreProduc
   );
 }
 
-export function StoreFeedPanel({ feed, busy, sort, onSort, onSync }: {
+export function StoreFeedPanel({ feed, busy, sort, onSort, onSync, onLoadMore, loadingMore }: {
   feed: StoreFeed | null;
   busy: boolean;
   sort: StoreSort;
   onSort: (sort: StoreSort) => void;
   onSync: () => void;
+  onLoadMore: () => void;
+  loadingMore: boolean;
 }) {
   const [mode, setMode] = React.useState<StoreMode>(() => {
     const saved = localStorage.getItem('radar.storeMode');
@@ -180,6 +182,11 @@ export function StoreFeedPanel({ feed, busy, sort, onSort, onSync }: {
             </div>
           ))}
         </div>
+      )}
+      {!!feed?.stats?.total && items.length < feed.stats.total && (
+        <button className="ghost store-more" onClick={onLoadMore} disabled={loadingMore}>
+          {loadingMore ? 'Loading more products' : `Load ${Math.min(300, feed.stats.total - items.length)} more of ${feed.stats.total}`}
+        </button>
       )}
       {selected && <StoreDrawer product={selected} onClose={() => setSelected(null)} onZoom={openZoom} />}
       {zoom && <ImageLightbox imageUrl={zoom.url} sourceUrl={zoom.source} caption={zoom.caption} hue={265} onClose={() => setZoom(null)} />}

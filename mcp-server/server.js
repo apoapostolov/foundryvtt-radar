@@ -45,7 +45,7 @@ const tools = [
   } } },
   { name: 'radar_get_package', description: 'Package facts, capability data, and source links', inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } },
   { name: 'radar_preview', description: 'Source description, media, and facts for a package', inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } },
-  { name: 'radar_store', description: 'Public Foundry Store products with prices and product links', inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 500 } } } },
+  { name: 'radar_store', description: 'Public Foundry Store products with prices and product links', inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 2000 } } } },
   { name: 'radar_updates', description: 'Installed modules with newer catalog versions and update history', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_local', description: 'Detected local Foundry systems and modules', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_sync', description: 'Start catalog, store, and Patreon feed sync', inputSchema: { type: 'object', properties: {} } },
@@ -84,7 +84,7 @@ async function dispatch(name, args = {}) {
     return { package: data.package, capability: data.capability || null, post: data.post || null, ...linksFor(args.key, data) };
   }
   if (name === 'radar_preview') return request(`/api/preview/${encodeURIComponent(args.key)}`);
-  if (name === 'radar_store') return request(`/api/store/products?limit=${Math.min(args.limit || 100, 500)}`);
+  if (name === 'radar_store') return request(`/api/store/products?limit=${Math.min(args.limit || 200, 2000)}`);
   if (name === 'radar_updates') return request('/api/updates');
   if (name === 'radar_local') return request('/api/local');
   if (name === 'radar_sync') return request('/api/feeds/sync', { method: 'POST', body: '{}' });

@@ -36,7 +36,7 @@ export const api = {
   presets: () => request<{ items: Preset[] }>('/api/presets'),
   savePreset: (name: string, query: string) => request<Preset>('/api/presets', { method: 'POST', body: JSON.stringify({ name, query }) }),
   deletePreset: (id: number) => request<{ ok: boolean }>(`/api/presets/${id}`, { method: 'DELETE' }),
-  storeProducts: (sort = 'updated', limit = 200) => request<StoreFeed>(`/api/store/products?sort=${encodeURIComponent(sort)}&limit=${limit}`),
+  storeProducts: (sort = 'updated', limit = 300, offset = 0) => request<StoreFeed>(`/api/store/products?sort=${encodeURIComponent(sort)}&limit=${limit}&offset=${offset}`),
   storeSync: () => request<{ started: boolean }>('/api/store/sync', { method: 'POST' }),
   foundryStatus: () => request<FoundryStoreStatus>('/api/foundry/status'),
   foundryData: () => request<FoundryStoreData>('/api/foundry/data'),

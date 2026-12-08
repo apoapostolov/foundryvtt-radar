@@ -8,8 +8,9 @@ import {
 } from './db.js';
 
 const CATALOG_URL = 'https://www.foundryvtt.store/api/v1/static/catalog';
-const PRODUCT_LIMIT = Math.min(Number(process.env.RADAR_STORE_PRODUCT_LIMIT) || 300, 1500);
-const CONCURRENCY = Math.min(Number(process.env.RADAR_STORE_CONCURRENCY) || 5, 24);
+const PRODUCT_LIMIT = Math.min(Number(process.env.RADAR_STORE_PRODUCT_LIMIT) || 100000, 100000);
+const DETAIL_BATCH = Math.min(Number(process.env.RADAR_STORE_DETAIL_BATCH) || 500, 5000);
+const CONCURRENCY = Math.min(Number(process.env.RADAR_STORE_CONCURRENCY) || 8, 24);
 const FETCH_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36' };
 
 async function mapLimit(items, limit, task) {
@@ -103,8 +104,11 @@ function parseProductDetails(sourceHtml) {
   return details;
 }
 
-export function products(limit = 200, sort = 'updated') {
-  return { items: listStoreProducts(Math.min(limit, 500), sort), stats: storeProductStats() };
+export function products(limit = 300, sort = 'updated', offset = 0) {
+  return {
+    items: listStoreProducts(Math.min(limit, 5000), sort, Math.max(0, offset)),
+    stats: storeProductStats(),
+  };
 }
 
 let syncing = false;
@@ -141,19 +145,33 @@ export async function syncStoreFeed() {
       if (!existed) newCount += 1;
     }
 
-    const needingDetails = storeProductsNeedingDetails(PRODUCT_LIMIT);
-    const detailed = await mapLimit(needingDetails, CONCURRENCY, async (product) => {
-      const details = parseProductDetails(await fetchText(product.url));
-      setStoreProductDetails(product.key, details);
-      return details;
-    });
+    let detailedCount = 0;
+    let pricedCount = 0;
+    let batches = 0;
+    let batch;
+    while ((batch = storeProductsNeedingDetails(DETAIL_BATCH)) && batch.length) {
+      batches += 1;
+      const results = await mapLimit(batch, CONCURRENCY, async (product) => {
+        try {
+          const details = parseProductDetails(await fetchText(product.url));
+          setStoreProductDetails(product.key, details);
+          return details;
+        } catch {
+          setStoreProductDetails(product.key, {});
+          return null;
+        }
+      });
+      detailedCount += results.filter(Boolean).length;
+      pricedCount += results.filter((item) => item?.price !== undefined && item.price !== null).length;
+    }
     return {
       started: true,
       discovered: source.length,
       stored: Math.min(source.length, PRODUCT_LIMIT),
       new: newCount,
-      detailed: detailed.filter(Boolean).length,
-      priced: detailed.filter((item) => item?.price !== undefined && item.price !== null).length,
+      detailed: detailedCount,
+      priced: pricedCount,
+      detailBatches: batches,
       stats: storeProductStats(),
     };
   } finally {

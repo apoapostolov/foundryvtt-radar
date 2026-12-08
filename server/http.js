@@ -213,7 +213,9 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/store/products' && method === 'GET') {
     const sort = searchParams.get('sort') || 'updated';
-    return sendJson(res, 200, storeProducts(Math.min(500, Number(searchParams.get('limit')) || 200), sort));
+    const limit = Math.min(5000, Number(searchParams.get('limit')) || 300);
+    const offset = Math.max(0, Number(searchParams.get('offset')) || 0);
+    return sendJson(res, 200, storeProducts(limit, sort, offset));
   }
 
   if (pathname === '/api/store/sync' && method === 'POST') {
@@ -337,7 +339,7 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
     const settings = getSettings();
-    const storeFeed = storeProducts(500, 'updated');
+    const storeFeed = storeProducts(2000, 'updated');
     const packages = [
       ...allPackages(),
       ...storeFeed.items.map((row) => storePackage(row, settings)),
@@ -395,7 +397,7 @@ async function handleApi(req, res, url) {
       const generation = searchParams.get('generation');
       const label = searchParams.get('label');
       const installed = searchParams.get('installed');
-      let storeItems = storeProducts(500, sort === 'updated' ? 'updated' : 'seen').items
+      let storeItems = storeProducts(2000, sort === 'updated' ? 'updated' : 'seen').items
         .filter((row) => !types.length || types.includes('module'))
         .filter((row) => !generation || row.verified_version === generation)
         .filter((row) => !label || ['premium', 'store'].includes(label))

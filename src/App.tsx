@@ -120,6 +120,7 @@ export default function App() {
   const [storeFeed, setStoreFeed] = useState<StoreFeed | null>(null);
   const [storeSort, setStoreSort] = useState<'updated' | 'seen' | 'price'>('updated');
   const [storeBusy, setStoreBusy] = useState(false);
+  const [storeLoadingMore, setStoreLoadingMore] = useState(false);
   const [foundryStatus, setFoundryStatus] = useState<FoundryStoreStatus | null>(null);
   const [serviceBusy, setServiceBusy] = useState(false);
   const [serviceMessage, setServiceMessage] = useState<string | null>(null);
@@ -207,6 +208,20 @@ export default function App() {
       setError((err as Error).message);
     }
   }, [storeSort]);
+
+  const loadMoreStore = useCallback(async () => {
+    if (!storeFeed || storeFeed.items.length >= storeFeed.stats.total) return;
+    setStoreLoadingMore(true);
+    try {
+      const next = await api.storeProducts(storeSort, 300, storeFeed.items.length);
+      setStoreFeed((current) => current ? { ...next, items: [...current.items, ...next.items] } : next);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setStoreLoadingMore(false);
+    }
+  }, [storeFeed, storeSort]);
 
   const refreshPackages = useCallback(async () => {
     setLoading(true);
@@ -576,6 +591,7 @@ export default function App() {
           ) : view === 'store' ? (
             <StoreFeedPanel
               feed={storeFeed} busy={storeBusy} sort={storeSort} onSort={setStoreSort}
+              onLoadMore={loadMoreStore} loadingMore={storeLoadingMore}
               onSync={async () => {
                 setStoreBusy(true);
                 try { await api.storeSync(); setError(null); setTimeout(() => refreshMeta(), 1500); }
