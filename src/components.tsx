@@ -351,7 +351,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, mode, setMode
               {value ? TYPE_LABEL[value] : 'All types'}
             </button>
           ))}
-          <button className={`chip ${compat ? 'on' : ''}`} onClick={() => setCompat(!compat)}>Supports my favorite systems</button>
+          <button className={`chip ${compat ? 'on' : ''}`} onClick={() => setCompat(!compat)}>Favorite Systems Only</button>
           {system && <button className="chip on" onClick={() => setSystem('')}>{system} <X size={11} /></button>}
         </div>
         <div className="filter-spacer" />
