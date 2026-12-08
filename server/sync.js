@@ -12,6 +12,7 @@ import {
 } from './db.js';
 
 let running = false;
+let scheduleTimer;
 const listeners = new Set();
 
 export function subscribe(fn) {
@@ -24,6 +25,16 @@ function emit(payload) {
   for (const fn of listeners) {
     try { fn(message); } catch { /* a dead listener never blocks a sync */ }
   }
+}
+
+export function configureSchedule() {
+  if (scheduleTimer) clearInterval(scheduleTimer);
+  const minutes = Math.max(5, Number(getSettings().syncIntervalMinutes) || 60);
+  scheduleTimer = setInterval(() => {
+    runSync().catch((error) => console.error('Scheduled sync failed:', error.message));
+  }, minutes * 60000);
+  scheduleTimer.unref();
+  return minutes;
 }
 
 export function syncStatus() {

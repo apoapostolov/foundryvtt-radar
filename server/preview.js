@@ -1,8 +1,9 @@
 import { USER_AGENT } from './config.js';
-import { getDb, getPreview, savePreview } from './db.js';
+import { getDb, getDetail, getPreview, savePreview } from './db.js';
 import { textOf } from './parse.js';
 
-const SKIP_DESCRIPTION = /^(sign up|log in|subscribe|support me on patreon)/i;
+const SKIP = /icon|logo|avatar|emoji|badge|pixel|spacer|button|separator|data:|svg/i;
+const BOILERPLATE = /^(sign up|log in|subscribe|support me on patreon|get more from|install this module|foundry virtual tabletop)/i;
 
 function meta(html, name) {
   const patterns = [
@@ -16,21 +17,69 @@ function meta(html, name) {
   return null;
 }
 
-function pageTitle(html, fallback) {
-  return meta(html, 'og:title') || textOf((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || fallback;
+function absolute(value, base) {
+  if (!value) return null;
+  const clean = textOf(value);
+  try { return new URL(clean, base).toString(); } catch { return null; }
+}
+
+function normalizeDescription(text, title) {
+  if (!text) return null;
+  const lines = String(text)
+    .replace(/\r/g, '')
+    .split(/\n+/)
+    .map((line) => line
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/^\s*#+\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter((line) => line.length > 2 && !BOILERPLATE.test(line));
+
+  const unique = [];
+  for (const line of lines) {
+    if (title && line.toLowerCase() === title.toLowerCase()) continue;
+    if (unique.some((entry) => entry.toLowerCase() === line.toLowerCase())) continue;
+    unique.push(line);
+  }
+  return unique.join(' ').slice(0, 900) || null;
+}
+
+function mediaFromHtml(html, base) {
+  const items = [];
+  const add = (value, type, caption) => {
+    const url = absolute(value, base);
+    if (!url || SKIP.test(url)) return;
+    if (items.some((item) => item.url === url)) return;
+    items.push({ url, type, caption });
+  };
+  for (const match of html.matchAll(/<img\b[^>]+>/gi)) {
+    const tag = match[0];
+    const src = (tag.match(/src\s*=\s*["']([^"']+)["']/i) || tag.match(/data-src\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (src) add(src, 'image', textOf((tag.match(/alt\s*=\s*["']([^"']*)["']/i) || [])[1] || '') || 'image');
+  }
+  for (const match of html.matchAll(/<video\b[^>]+src\s*=\s*["']([^"']+)["']/gi)) add(match[1], 'video', 'video');
+  for (const match of html.matchAll(/<source\b[^>]+src\s*=\s*["']([^"']+)["']/gi)) add(match[1], 'video', 'video');
+  return items;
+}
+
+function mediaFromMarkdown(markdown, base) {
+  const items = [];
+  for (const match of markdown.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)) {
+    const url = absolute(match[2], base);
+    if (!url || SKIP.test(url) || !/\.(png|jpe?g|webp|gif|mp4|webm)(\?|$)/i.test(url)) continue;
+    if (items.some((item) => item.url === url)) continue;
+    items.push({ url, type: /\.(mp4|webm)/i.test(url) ? 'video' : 'image', caption: match[1] || 'image' });
+  }
+  return items;
 }
 
 function readmeText(markdown) {
-  const body = markdown
+  return markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/^#+\s*/gm, '')
-    .replace(/^\s*[-*]\s*/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return body.slice(0, 700) || null;
+    .slice(0, 6000);
 }
 
 async function fetchText(url, accept = 'text/html,application/xhtml+xml') {
@@ -51,15 +100,22 @@ export async function getPreviewFor(key) {
   const pkg = getDb().prepare('SELECT name, slug, type, author, version, generation, source_url, description FROM packages WHERE key = ?').get(key);
   if (!pkg) return null;
 
+  const detail = getDetail(key) || {};
+  const catalogUrl = `https://foundryvtt.com/packages/${pkg.slug}`;
   const result = {
     key,
-    sourceUrl: pkg.source_url || `https://foundryvtt.com/packages/${pkg.slug}`,
+    sourceUrl: pkg.source_url || catalogUrl,
     sourceName: 'Foundry catalog',
     title: pkg.name,
-    description: pkg.description || null,
+    description: normalizeDescription(detail.description || pkg.description, pkg.name),
     imageUrl: null,
+    media: [],
     facts: [],
   };
+
+  let catalogHtml = '';
+  try { catalogHtml = await fetchText(catalogUrl); } catch { /* catalog preview stays partial */ }
+  result.media.push(...mediaFromHtml(catalogHtml, catalogUrl));
 
   const source = pkg.source_url;
   if (source && /^https?:\/\//i.test(source)) {
@@ -69,27 +125,34 @@ export async function getPreviewFor(key) {
       if (/github\.com/i.test(host)) {
         const match = source.match(/github\.com\/([^/\s]+)\/([^/\s?#]+)/i);
         if (match) {
+          const readmeUrl = `https://github.com/${match[1]}/${match[2]}/raw/HEAD/README.md`;
           try {
-            const markdown = await fetchText(`https://github.com/${match[1]}/${match[2]}/raw/HEAD/README.md`, 'text/markdown,text/plain');
-            result.description = readmeText(markdown) || result.description;
+            const markdown = await fetchText(readmeUrl, 'text/markdown,text/plain');
+            const normalized = normalizeDescription(readmeText(markdown), pkg.name);
+            if (normalized && normalized.length > (result.description?.length || 0)) result.description = normalized;
+            result.media.push(...mediaFromMarkdown(markdown, readmeUrl));
           } catch { /* fall back to catalog description */ }
         }
+        const repoHtml = await fetchText(source).catch(() => '');
+        result.media.push(...mediaFromHtml(repoHtml, source));
+        result.imageUrl = meta(repoHtml, 'og:image');
       } else {
         const html = await fetchText(source);
-        result.title = meta(html, 'og:title') || pageTitle(html, pkg.name);
-        result.description = meta(html, 'og:description') || meta(html, 'description') || result.description;
+        result.title = meta(html, 'og:title') || textOf((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || pkg.name;
+        const sourceDescription = normalizeDescription(meta(html, 'og:description') || meta(html, 'description'), result.title);
+        if (sourceDescription && sourceDescription.length > (result.description?.length || 0)) result.description = sourceDescription;
         result.imageUrl = meta(html, 'og:image');
+        result.media.push(...mediaFromHtml(html, source));
       }
-      if (result.description && SKIP_DESCRIPTION.test(result.description)) result.description = null;
     } catch (error) {
       result.facts.push(`Source preview unavailable: ${error.message}`);
     }
   }
 
+  result.media = [...new Map(result.media.map((item) => [item.url, item])).values()].slice(0, 6);
   if (pkg.author) result.facts.push(`Author: ${pkg.author}`);
   if (pkg.version) result.facts.push(`Version: ${pkg.version}`);
   if (pkg.generation) result.facts.push(`Foundry v${pkg.generation}`);
-  result.description = result.description ? result.description.slice(0, 700) : null;
   savePreview(key, result);
   return { ...result, fetchedAt: new Date().toISOString(), cached: false };
 }

@@ -39,91 +39,79 @@ function hash(value: string): number {
 export function Thumb({ pkg, size = 'card' }: { pkg: Package; size?: 'card' | 'row' }) {
   const [failed, setFailed] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
-  const [preview, setPreview] = React.useState<Preview | null>(null);
-  const [previewLoading, setPreviewLoading] = React.useState(false);
-  const [position, setPosition] = React.useState({ left: 0, top: 0 });
-  const closeTimer = React.useRef<number | null>(null);
   const Icon = typeIcon(pkg.type);
   const hue = hash(pkg.slug) % 360;
+  return (
+    <div className={`thumb ${size}`} style={{ '--hue': hue } as React.CSSProperties}>
+      <div className="thumb-fallback">
+        <span>{pkg.name.slice(0, 1).toUpperCase()}</span>
+        <Icon size={size === 'row' ? 13 : 22} strokeWidth={1.3} />
+      </div>
+      {!failed && (
+        <img
+          src={`/api/thumbnail/${encodeURIComponent(pkg.key)}`}
+          alt=""
+          loading="lazy"
+          className={loaded ? 'shown' : ''}
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
 
-  const open = (element: HTMLElement) => {
-    if (size !== 'row') return;
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    const rect = element.getBoundingClientRect();
-    setPosition({
-      left: Math.max(12, Math.min(rect.left, window.innerWidth - 400)),
-      top: rect.bottom + 10 + 320 > window.innerHeight ? Math.max(12, rect.top - 330) : rect.bottom + 10,
-    });
-    setPreviewLoading(true);
+export function RowHover({ pkg, position, onClose, onEnter }: {
+  pkg: Package;
+  position: { left: number; top: number };
+  onClose: () => void;
+  onEnter: () => void;
+}) {
+  const [preview, setPreview] = React.useState<Preview | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    setLoading(true);
+    setPreview(null);
     api.preview(pkg.key)
       .then(setPreview)
       .catch(() => setPreview(null))
-      .finally(() => setPreviewLoading(false));
-  };
+      .finally(() => setLoading(false));
+  }, [pkg.key]);
 
-  const scheduleClose = () => {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setPreview(null), 220);
-  };
-
-  React.useEffect(() => () => { if (closeTimer.current) window.clearTimeout(closeTimer.current); }, []);
-
-  return (
-    <>
-      <div
-        className={`thumb ${size}`}
-        style={{ '--hue': hue } as React.CSSProperties}
-        onMouseEnter={(event) => open(event.currentTarget)}
-        onMouseLeave={scheduleClose}
-      >
-        <div className="thumb-fallback">
-          <span>{pkg.name.slice(0, 1).toUpperCase()}</span>
-          <Icon size={size === 'row' ? 13 : 22} strokeWidth={1.3} />
+  return createPortal(
+    <div className="hover-card" style={position} onMouseEnter={onEnter} onMouseLeave={onClose}>
+      <div className="hover-head">
+        <Thumb pkg={pkg} size="row" />
+        <div>
+          <span className="hover-source">{preview?.sourceName || pkg.type}</span>
+          <h4>{preview?.title || pkg.name}</h4>
+          <span className="hover-version mono">v{pkg.version || '?'}</span>
         </div>
-        {!failed && (
-          <img
-            src={`/api/thumbnail/${encodeURIComponent(pkg.key)}`}
-            alt=""
-            loading="lazy"
-            className={loaded ? 'shown' : ''}
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
-          />
-        )}
       </div>
-      {size === 'row' && (preview || previewLoading) && createPortal(
-        <div
-          className="hover-card"
-          style={{ left: position.left, top: position.top }}
-          onMouseEnter={() => { if (closeTimer.current) window.clearTimeout(closeTimer.current); }}
-          onMouseLeave={scheduleClose}
-        >
-          {previewLoading && !preview && <p className="muted">Reading source page…</p>}
-          {preview && (
-            <>
-              <div className="hover-head">
-                <img src={`/api/thumbnail/${encodeURIComponent(pkg.key)}`} alt="" />
-                <div>
-                  <span className="hover-source">{preview.sourceName}</span>
-                  <h4>{preview.title || pkg.name}</h4>
-                </div>
-              </div>
-              {preview.description && <p>{preview.description}</p>}
-              {!!preview.facts.length && <div className="hover-facts">{preview.facts.map((fact) => <span key={fact}>{fact}</span>)}</div>}
-              <a href={preview.sourceUrl} target="_blank" rel="noreferrer">Open source page <ExternalLink size={12} /></a>
-            </>
-          )}
-        </div>,
-        document.body,
+      {loading && !preview && <p className="muted">Reading source page…</p>}
+      {preview?.description && <p>{preview.description}</p>}
+      {!!preview?.media?.length && (
+        <div className="hover-media">
+          {preview.media.map((media) => (
+            <a href={media.url} target="_blank" rel="noreferrer" key={media.url} title={media.caption}>
+              {media.type === 'video' ? <video src={media.url} muted preload="metadata" /> : <img src={media.url} alt={media.caption} loading="lazy" />}
+              <span>{media.type === 'video' ? 'play' : 'view'}</span>
+            </a>
+          ))}
+        </div>
       )}
-    </>
+      {!!preview?.facts.length && <div className="hover-facts">{preview.facts.map((fact) => <span key={fact}>{fact}</span>)}</div>}
+      <a href={preview?.sourceUrl || `https://foundryvtt.com/packages/${pkg.slug}`} target="_blank" rel="noreferrer">Open source page <ExternalLink size={12} /></a>
+    </div>,
+    document.body,
   );
 }
 
 export function Logo() {
   return (
     <div className="logo">
-      <div className="logo-mark"><span /><span /><span /><i /></div>
+      <div className="logo-mark logo-with-art"><img src="/media/icon.png" alt="Foundry VTT Radar" /></div>
       <div>
         <strong>Foundry Radar</strong>
         <small>package discovery console</small>
@@ -147,11 +135,10 @@ const NAV: { id: ViewId; label: string; icon: typeof Radio }[] = [
   { id: 'hidden', label: 'Muted', icon: EyeOff },
 ];
 
-export function Sidebar({ view, setView, stats, syncing, localSystems, updateCount, galleryItems }: {
+export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems }: {
   view: ViewId;
   setView: (view: ViewId) => void;
   stats: Stats | null;
-  syncing: boolean;
   localSystems: LocalSystem[];
   updateCount: number;
   galleryItems: GalleryItem[];
@@ -191,22 +178,11 @@ export function Sidebar({ view, setView, stats, syncing, localSystems, updateCou
           ))}
         </div>
       )}
-      {!!galleryItems.length && (
-        <div className="sidebar-media">
-          <div className="nav-label">Product media</div>
-          <div className="sidebar-media-grid">
-            {galleryItems.slice(0, 4).map((item) => (
-              <button key={item.src} onClick={() => setView('gallery')} title={item.caption}>
-                {item.type === 'video' ? <video src={item.src} muted /> : <img src={item.src} alt={item.caption} />}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="sidebar-foot">
-        <div className={`live-dot ${syncing ? 'busy' : ''}`} />
-        <span>{syncing ? 'Syncing catalog' : 'Local catalog'}</span>
-      </div>
+      <footer className="sidebar-footer">
+        <span>Local catalog</span>
+        <span>Foundry VTT Radar v0.1.0</span>
+        <a href="https://github.com/apoapostolov/foundryvtt-radar" target="_blank" rel="noreferrer">Source repository</a>
+      </footer>
     </aside>
   );
 }
@@ -320,6 +296,28 @@ export function PackageCard({ pkg, onOpen, onWatch }: {
 export function PackageTable({ items, onOpen, onWatch }: {
   items: Package[]; onOpen: (pkg: Package) => void; onWatch: (pkg: Package) => void;
 }) {
+  const [hover, setHover] = React.useState<{ pkg: Package; left: number; top: number } | null>(null);
+  const timer = React.useRef<number | null>(null);
+  const last = React.useRef({ x: 0, y: 0 });
+
+  React.useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+
+  const show = (pkg: Package, event: React.MouseEvent<HTMLTableRowElement>) => {
+    if (timer.current) window.clearTimeout(timer.current);
+    if (hover?.pkg.key === pkg.key && Math.abs(event.clientX - last.current.x) < 12 && Math.abs(event.clientY - last.current.y) < 12) return;
+    last.current = { x: event.clientX, y: event.clientY };
+    setHover({
+      pkg,
+      left: Math.max(12, Math.min(event.clientX + 16, window.innerWidth - 420)),
+      top: Math.max(12, Math.min(event.clientY + 16, window.innerHeight - 450)),
+    });
+  };
+  const hide = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setHover(null), 200);
+  };
+  const keep = () => { if (timer.current) window.clearTimeout(timer.current); };
+
   return (
     <div className="table-wrap">
       <table>
@@ -330,7 +328,13 @@ export function PackageTable({ items, onOpen, onWatch }: {
           {items.map((pkg) => {
             const Icon = typeIcon(pkg.type);
             return (
-              <tr key={pkg.key} onClick={() => onOpen(pkg)}>
+              <tr
+                key={pkg.key}
+                onClick={() => onOpen(pkg)}
+                onMouseEnter={(event) => show(pkg, event)}
+                onMouseMove={(event) => show(pkg, event)}
+                onMouseLeave={hide}
+              >
                 <td className="name-cell"><Thumb pkg={pkg} size="row" /><Icon size={14} className={`row-icon ${pkg.type}`} /> <strong>{pkg.name}</strong>
                   {pkg.isNew && <span className="badge new">NEW</span>}
                   {pkg.isChanged && <span className="badge changed">BUMP</span>}
@@ -349,6 +353,14 @@ export function PackageTable({ items, onOpen, onWatch }: {
           })}
         </tbody>
       </table>
+      {hover && (
+        <RowHover
+          pkg={hover.pkg}
+          position={{ left: hover.left, top: hover.top }}
+          onClose={() => setHover(null)}
+          onEnter={keep}
+        />
+      )}
     </div>
   );
 }
@@ -374,12 +386,14 @@ export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: 
   );
 }
 
-export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail }: {
+export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall }: {
   pkg: Package;
   detail: Detail | null;
   onClose: () => void;
   onPatch: (patch: Partial<Package>) => void;
   onLoadDetail: () => void;
+  onIndexSystems: () => void;
+  onInstall: (dryRun: boolean) => void;
 }) {
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
@@ -436,6 +450,15 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail }: {
           </div>
 
           <section>
+            <h4>Install into configured Foundry</h4>
+            <div className="action-row">
+              <button className="ghost" onClick={() => onInstall(true)}>Preview install</button>
+              <button className="primary" onClick={() => onInstall(false)}>Install</button>
+            </div>
+            <p className="muted small">Downloads the release archive named by the manifest, verifies its id, and backs up an existing folder before replacing it.</p>
+          </section>
+
+          <section>
             <h4>Your labels</h4>
             <div className="label-row">
               {pkg.userLabels.map((label) => (
@@ -459,6 +482,15 @@ export function DetailDrawer({ pkg, detail, onClose, onPatch, onLoadDetail }: {
               {pkg.manifest_url && <a href={pkg.manifest_url} target="_blank" rel="noreferrer">Manifest <ExternalLink size={13} /></a>}
             </div>
           </section>
+
+          {pkg.type === 'module' && (
+            <section>
+              <div className="section-head"><h4>Compatible systems</h4><button onClick={onIndexSystems}>Index from manifest</button></div>
+              {!!detail?.systems?.length
+                ? <div className="label-row">{detail.systems.map((system) => <span className="mini-tag" key={system.system_id}>{system.system_id}<small> {system.source}</small></span>)}</div>
+                : <p className="muted">No system relation recorded yet. Index from the manifest to fill this from the package source.</p>}
+            </section>
+          )}
 
           <section>
             <div className="section-head"><h4>Package detail</h4>{!detail && <button onClick={onLoadDetail}>Load from catalog</button>}</div>

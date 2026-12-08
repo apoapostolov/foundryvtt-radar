@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import AdmZip from 'adm-zip';
+import { DATA_DIR, USER_AGENT } from './config.js';
+import { dataPath } from './local-foundry.js';
+import { getPackage, recordUpdate } from './db.js';
+import { fetchManifest } from './manifest.js';
+import { scanLocalInstall } from './local-foundry.js';
+
+const INSTALL_DIR = path.join(DATA_DIR, 'installs');
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+
+function insideData(folder) {
+  const root = path.resolve(dataPath()) + path.sep;
+  return path.resolve(folder).startsWith(root);
+}
+
+function findPackageDir(root, expectedId) {
+  const names = ['module.json', 'system.json'];
+  const hasManifest = (dir) => names.some((name) => fs.existsSync(path.join(dir, name)));
+  if (hasManifest(root)) return root;
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const candidate = path.join(root, entry.name);
+    if (!hasManifest(candidate)) continue;
+    const manifestPath = names.map((name) => path.join(candidate, name)).find((file) => fs.existsSync(file));
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
+      if (!expectedId || String(manifest.id).toLowerCase() === String(expectedId).toLowerCase()) return candidate;
+    } catch { /* try the next folder */ }
+  }
+  throw new Error('No matching module.json or system.json found in the downloaded archive');
+}
+
+export async function installPackage(key, { dryRun = false } = {}) {
+  const pkg = getPackage(key);
+  if (!pkg) throw new Error('Package not found');
+  if (!insideData(dataPath())) throw new Error('Configured Foundry data path is not usable for local installs');
+
+  const manifest = await fetchManifest(key);
+  const folderName = manifest.id || pkg.slug;
+  const target = path.join(dataPath(), pkg.type === 'system' ? 'systems' : 'modules', folderName);
+  const plan = {
+    key,
+    name: pkg.name,
+    type: pkg.type,
+    version: manifest.version,
+    downloadUrl: manifest.download,
+    target,
+    existing: fs.existsSync(path.join(target, pkg.type === 'system' ? 'system.json' : 'module.json')),
+  };
+  if (dryRun || !manifest.download) return { ...plan, status: dryRun ? 'planned' : 'error' };
+
+  fs.mkdirSync(INSTALL_DIR, { recursive: true });
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const safe = key.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const zipPath = path.join(INSTALL_DIR, `${safe}-${stamp}.zip`);
+  const extraction = path.join(INSTALL_DIR, `${safe}-${stamp}-extracted`);
+
+  try {
+    const response = await fetch(manifest.download, {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(120000),
+    });
+    if (!response.ok) throw new Error(`Download HTTP ${response.status}`);
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > 200 * 1024 * 1024) throw new Error('Install archive is larger than 200 MB');
+    fs.writeFileSync(zipPath, buffer);
+    fs.mkdirSync(extraction, { recursive: true });
+    new AdmZip(zipPath).extractAllTo(extraction, true);
+    const source = findPackageDir(extraction, manifest.id);
+
+    let backupPath = null;
+    if (fs.existsSync(target)) {
+      backupPath = path.join(BACKUP_DIR, safe, `${stamp}-preinstall`);
+      fs.mkdirSync(path.dirname(backupPath), { recursive: true });
+      fs.cpSync(target, backupPath, { recursive: true });
+    }
+
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const stash = fs.existsSync(target) ? `${target}.radar-stash-${stamp}` : null;
+    if (stash) fs.renameSync(target, stash);
+    try {
+      fs.cpSync(source, target, { recursive: true });
+    } catch (error) {
+      if (stash) fs.renameSync(stash, target);
+      throw error;
+    }
+    if (stash) fs.rmSync(stash, { recursive: true, force: true });
+    fs.rmSync(zipPath, { force: true });
+    fs.rmSync(extraction, { recursive: true, force: true });
+
+    recordUpdate({
+      packageKey: key,
+      fromVersion: plan.existing ? pkg.version : null,
+      toVersion: manifest.version,
+      manifestUrl: manifest.url,
+      downloadUrl: manifest.download,
+      backupPath,
+      status: 'installed',
+    });
+    scanLocalInstall();
+    return { ...plan, status: 'installed', backupPath };
+  } catch (error) {
+    recordUpdate({
+      packageKey: key,
+      toVersion: manifest.version,
+      manifestUrl: manifest.url,
+      downloadUrl: manifest.download,
+      status: 'failed-install',
+      error: error.message,
+    });
+    return { ...plan, status: 'error', error: error.message };
+  }
+}

@@ -63,6 +63,7 @@ export interface Detail {
   versions?: { version: string; createdAt: string | null; createdText: string }[];
   fetchedAt?: string;
   cached?: boolean;
+  systems?: { system_id: string; source: string }[];
 }
 
 export interface LocalSystem {
@@ -97,6 +98,7 @@ export interface Preview {
   title: string | null;
   description: string | null;
   imageUrl: string | null;
+  media: { url: string; type: 'image' | 'video'; caption: string }[];
   facts: string[];
   fetchedAt?: string;
   cached?: boolean;

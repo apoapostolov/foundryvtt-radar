@@ -265,7 +265,7 @@ export default function App() {
   return (
     <div className="app">
       <Sidebar
-        view={view} setView={setView} stats={stats} syncing={syncing}
+        view={view} setView={setView} stats={stats}
         localSystems={localSystems} updateCount={updates.length}
         galleryItems={galleryItems}
       />
@@ -371,7 +371,11 @@ export default function App() {
           pkg={selected} detail={detail}
           onClose={() => setSelectedKey(null)}
           onPatch={(patch) => patchPackage(selected.key, patch)}
-          onLoadDetail={() => api.detail(selected.key).then(setDetail).catch(() => setDetail({}))}
+          onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}
+          onIndexSystems={() => api.manifestSystems(selected.key).then(() => openPackage(selected.key)).catch((err) => setError((err as Error).message))}
+          onInstall={(dryRun) => api.install(selected.key, dryRun)
+            .then((result) => setError(result.error || `Install ${result.status}: ${result.version || ''} ${result.target || ''}`))
+            .catch((err) => setError((err as Error).message))}
         />
       )}
       {settingsOpen && (

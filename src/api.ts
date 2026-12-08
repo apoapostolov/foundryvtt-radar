@@ -19,7 +19,13 @@ export const api = {
   bootstrap: () => request<{ settings: Record<string, string | number>; stats: Stats }>('/api/bootstrap'),
   packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
   events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
-  detail: (key: string) => request<Detail>('/api/detail', { method: 'POST', body: JSON.stringify({ key }) }),
+  detail: async (key: string) => {
+    const response = await request<{ detail: Detail; systems: { system_id: string; source: string }[] }>(
+      `/api/package/${encodeURIComponent(key)}`,
+    );
+    return { ...(response.detail || {}), systems: response.systems || [] };
+  },
+  loadDetail: (key: string) => request<Detail>('/api/detail', { method: 'POST', body: JSON.stringify({ key }) }),
   mark: (key: string, patch: Partial<Package>) => request<{ package: Package }>(`/api/package/${encodeURIComponent(key)}`, {
     method: 'POST', body: JSON.stringify(patch),
   }),
@@ -33,6 +39,9 @@ export const api = {
   scanLocal: () => request<{ systems: number; modules: number; matchedSystems: number; matchedModules: number }>('/api/local/scan', { method: 'POST' }),
   favoriteLocal: (id: string, favorite: boolean) => request<{ systems: LocalSystem[] }>('/api/local/favorite', {
     method: 'POST', body: JSON.stringify({ id, favorite }),
+  }),
+  install: (key: string, dryRun = false) => request<{ status: string; error?: string; target?: string; version?: string }>('/api/install', {
+    method: 'POST', body: JSON.stringify({ key, dryRun }),
   }),
   updates: () => request<{ items: UpdateItem[]; history: UpdateHistory[] }>('/api/updates'),
   applyUpdates: (keys: string[], dryRun = false) => request<{ results: UpdateResult[] }>('/api/updates/apply', {

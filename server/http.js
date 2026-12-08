@@ -13,18 +13,20 @@ import {
   getDetail,
   getLocalModules,
   getLocalSystems,
+  getModuleSystems,
   listPresets,
   listSnapshots,
   saveUserState,
   setLocalSystemFavorite,
   setSettings,
 } from './db.js';
-import { fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
+import { configureSchedule, fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
 import { getThumbnail } from './images.js';
 import { getPreviewFor } from './preview.js';
 import { assetPath, galleryItems } from './gallery.js';
 import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
+import { installPackage } from './installer.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
 const DIST = path.join(ROOT, 'dist');
@@ -231,7 +233,7 @@ async function handleApi(req, res, url) {
       const settings = getSettings();
       const detail = getDetail(key);
       const history = getEvents({ key, limit: 100 });
-      return sendJson(res, 200, { package: withDerived(pkg, settings), detail, history });
+      return sendJson(res, 200, { package: withDerived(pkg, settings), detail, history, systems: getModuleSystems(key) });
     }
     if (method === 'POST') {
       const patch = await readBody(req);
@@ -255,6 +257,13 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/local/favorite' && method === 'POST') {
     const body = await readBody(req);
     return sendJson(res, 200, { systems: setLocalSystemFavorite(body.id, body.favorite) });
+  }
+
+  if (pathname === '/api/install' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.key) return sendJson(res, 400, { error: 'key is required' });
+    try { return sendJson(res, 200, await installPackage(body.key, { dryRun: Boolean(body.dryRun) })); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/updates' && method === 'GET') {
@@ -302,7 +311,9 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/settings' && method === 'PUT') {
-    return sendJson(res, 200, setSettings(await readBody(req)));
+    const settings = setSettings(await readBody(req));
+    configureSchedule();
+    return sendJson(res, 200, settings);
   }
 
   if (pathname === '/api/presets' && method === 'GET') {
