@@ -1059,9 +1059,14 @@ const SYNC_STAGES = [
   { key: 'public', label: 'Catalog' },
   { key: 'store', label: 'Store' },
   { key: 'patreon', label: 'Patreon' },
+  { key: 'posts', label: 'Posts' },
 ];
 
 function syncProgress(state: unknown): { width: number; label: string } {
+  if (typeof state === 'string' && /^\d+\/\d+$/.test(state)) {
+    const [done, total] = state.split('/').map(Number);
+    return { width: total ? Math.max(4, Math.round((done / total) * 100)) : 4, label: 'running' };
+  }
   if (state === 'done' || state === 'skipped') return { width: 100, label: state };
   if (state === 'error') return { width: 100, label: 'error' };
   if (state === 'running') return { width: 62, label: 'running' };

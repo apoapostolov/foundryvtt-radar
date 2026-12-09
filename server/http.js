@@ -238,7 +238,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/feeds/sync' && method === 'POST') {
-    return sendJson(res, 200, await syncAllFeeds());
+    return sendJson(res, 200, syncAllFeeds());
   }
 
   if (pathname === '/api/store/products' && method === 'GET') {
