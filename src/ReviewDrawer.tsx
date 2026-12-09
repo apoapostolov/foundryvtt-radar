@@ -56,11 +56,11 @@ export function ReviewDrawer({ eventId, onClose }: { eventId: number; onClose: (
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
-      <aside className="drawer review-drawer" role="dialog" aria-modal="true" aria-label={`Review changes for ${data?.name || 'package'}`} onClick={(event) => event.stopPropagation()}>
+      <aside className="drawer review-drawer" role="dialog" aria-modal="true" aria-label={`What's new for ${data?.name || 'package'}`} onClick={(event) => event.stopPropagation()}>
         <header>
           <div className="drawer-top-row">
-            <span className="eyebrow">REVIEW CHANGES</span>
-            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close review"><X size={19} /></button>
+            <span className="eyebrow">WHAT'S NEW</span>
+            <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close what's new"><X size={19} /></button>
           </div>
           <div className="drawer-title-row">
             <h2 title={data?.name}>{data?.name || 'Loading update'}</h2>
@@ -77,16 +77,18 @@ export function ReviewDrawer({ eventId, onClose }: { eventId: number; onClose: (
                   : <span>{data.name.slice(0, 1).toUpperCase()}</span>}
               </div>
               <div className="review-meta">
-                <span className="review-source">{sourceIcon} {sourceLabel}</span>
-                {data.from && data.to && <span>{data.from} → {data.to}</span>}
-              </div>
-              <div className="review-links">
-                {data.releaseUrl && <a href={data.releaseUrl} target="_blank" rel="noreferrer">Open release <ExternalLink size={13} /></a>}
-                {data.changelogUrl && <a href={data.changelogUrl} target="_blank" rel="noreferrer">Open changelog <ExternalLink size={13} /></a>}
-                {data.postUrl && <a href={data.postUrl} target="_blank" rel="noreferrer">Open creator post <ExternalLink size={13} /></a>}
+                <div className="review-meta-main">
+                  <span className="review-source">{sourceIcon} {sourceLabel}</span>
+                  {data.from && data.to && <span>{data.from} → {data.to}</span>}
+                </div>
+                <div className="review-links">
+                  {data.releaseUrl && <a href={data.releaseUrl} target="_blank" rel="noreferrer">Open release <ExternalLink size={13} /></a>}
+                  {data.changelogUrl && <a href={data.changelogUrl} target="_blank" rel="noreferrer">Open changelog <ExternalLink size={13} /></a>}
+                  {data.postUrl && <a href={data.postUrl} target="_blank" rel="noreferrer">Open creator post <ExternalLink size={13} /></a>}
+                </div>
               </div>
 
-              <div className="review-tabs" role="tablist" aria-label="Review sources">
+              <div className="review-tabs" role="tablist" aria-label="What's new sources">
                 <button className={tab === 'whats' ? 'active' : ''} role="tab" aria-selected={tab === 'whats'} onClick={() => setTab('whats')}><Sparkles size={13} /> What's new</button>
                 <button className={tab === 'release' ? 'active' : ''} role="tab" aria-selected={tab === 'release'} onClick={() => setTab('release')}>Release notes</button>
                 <button className={tab === 'changelog' ? 'active' : ''} role="tab" aria-selected={tab === 'changelog'} onClick={() => setTab('changelog')}>Changelog</button>

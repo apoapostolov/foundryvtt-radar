@@ -42,7 +42,7 @@ Generating a summary sends only the facts already stored for that package: catal
 
 ## Activity feed review
 
-Activity entries with a GitHub release or a Patreon post show **Review Changes**. The drawer shows the project hero, the version range, and links to the release, changelog, or creator post. Its tabs cover What's new, Release notes, and Changelog.
+Activity entries with a GitHub release or a Patreon post show **What's New**. The drawer shows the project hero, the version range, and links to the release, changelog, or creator post. Its tabs cover What's new, Release notes, and Changelog.
 
 With an AI provider connected, Sonar asks the provider to turn the release notes and changelog into a plain-language note about what changed for players and game masters. When those sources give little detail, the drawer offers **Compare commits between versions**. That sends the commit titles between the two versions to the provider and builds a short description. Without a provider, the release notes and changelog tabs stay available.
 
