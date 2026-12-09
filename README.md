@@ -82,6 +82,20 @@ The app opens at `http://127.0.0.1:4173`. Sonar data is stored in the `sonar-dat
 FOUNDRY_DATA_PATH=/path/to/FoundryData docker compose up -d --build
 ```
 
+## Connect Patreon
+
+Create an OAuth client in the [Patreon developer portal](https://www.patreon.com/platform/documentation/oauth). Use a name you recognize, such as Foundry VTT Sonar, and register this redirect URI:
+
+```text
+http://127.0.0.1:4173/api/patreon/callback
+```
+
+Copy the client ID and client secret. In Sonar, open **Services**, find **Patreon**, and select **Configure**. Enter the client ID, client secret, and the same redirect URI, then save. Select **Connect Patreon** and approve the request on Patreon. When the browser returns to Sonar, select **Sync posts**. Creators, posts, attachments, and product mentions then appear in the Patreon pages.
+
+If your Patreon client already uses `http://localhost:30002/callback`, keep that URI in both Patreon and Sonar. Run `node scripts/patreon-callback.mjs` before selecting **Connect Patreon** so the local relay can pass the callback back to Sonar.
+
+Credentials and tokens stay in the local Sonar database. The saved secret is never shown again.
+
 ## MCP for AI agents
 
 The repository includes a stdio MCP server in `mcp-server/`. It uses the same local API as the web UI, so agents can search the catalog, inspect metadata and source links, sync feeds, and manage installed packages. Start Sonar before connecting an agent.
