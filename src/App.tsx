@@ -565,7 +565,7 @@ export default function App() {
             </div>
           </div>
 
-          {error && <div className="error-bar">{error} <button onClick={() => { refreshMeta(); refreshPackages(); }}>retry</button></div>}
+          {error && <div className="error-bar">{error} <button onClick={() => { setError(null); void refreshMeta(); void refreshPackages(); }}>retry</button></div>}
 
           {view === 'updates' ? (
             <UpdatesPanel
