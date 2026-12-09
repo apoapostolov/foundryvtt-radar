@@ -535,6 +535,10 @@ td.fresh { color: var(--signal); }
 .patreon-search:focus-within { border-color: rgba(126, 231, 135, 0.45); box-shadow: 0 0 0 3px rgba(126, 231, 135, 0.06); }
 .patreon-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 11px; }
 .patreon-search input::placeholder { color: var(--faint); }
+.patreon-sort { flex: 0 1 180px; display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: rgba(4, 8, 13, 0.55); color: var(--faint); }
+.patreon-sort:focus-within { border-color: rgba(126, 231, 135, 0.45); box-shadow: 0 0 0 3px rgba(126, 231, 135, 0.06); }
+.patreon-sort span { color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; }
+.patreon-sort select { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 11px; }
 .patreon-posts { --post-columns: 30px minmax(0, 1fr) 112px 96px 56px 58px auto; }
 .patreon-post-columns, .patreon-row { display: grid; grid-template-columns: var(--post-columns); align-items: center; gap: 12px; }
 .patreon-post-columns { padding: 8px 16px; border-bottom: 1px solid var(--line); color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em; }

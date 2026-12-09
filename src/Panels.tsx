@@ -217,6 +217,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
 }) {
   const [view, setView] = React.useState<'cards' | 'table'>('cards');
   const [creatorQuery, setCreatorQuery] = React.useState('');
+  const [creatorSort, setCreatorSort] = React.useState<'name' | 'latest' | 'posts'>('name');
   const [postQuery, setPostQuery] = React.useState('');
   const [shownPosts, setShownPosts] = React.useState(50);
   const [creatorHover, setCreatorHover] = React.useState<{ creator: PatreonCreator; post: PatreonPost; left: number; top: number } | null>(null);
@@ -228,6 +229,11 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
   const filteredCreators = creatorSearch
     ? creators.filter((creator) => matches(creator.name, creatorSearch) || matches(creator.description, creatorSearch) || matches(creator.id, creatorSearch))
     : creators;
+  const sortedCreators = [...filteredCreators].sort((a, b) => {
+    if (creatorSort === 'posts') return b.post_count - a.post_count || String(a.name || '').localeCompare(String(b.name || ''));
+    if (creatorSort === 'latest') return String(b.last_post_at || '').localeCompare(String(a.last_post_at || '')) || String(a.name || '').localeCompare(String(b.name || ''));
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
   const filteredPosts = postSearch
     ? posts.filter((post) => [
       post.title, post.campaign_name, post.classification?.contentType, post.classification?.contentName,
@@ -275,6 +281,16 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
             aria-label={section === 'creators' ? 'Search creators' : 'Search posts'}
           />
         </label>
+        {section === 'creators' && (
+          <label className="patreon-sort">
+            <span>Sort</span>
+            <select value={creatorSort} onChange={(event) => setCreatorSort(event.target.value as 'name' | 'latest' | 'posts')} aria-label="Sort creators">
+              <option value="name">Alphabetical</option>
+              <option value="latest">Latest post</option>
+              <option value="posts">Post count</option>
+            </select>
+          </label>
+        )}
         <div className="update-actions">
           {!status?.connected && <button className="primary" onClick={onConnect} disabled={busy || !status?.configured}>Connect</button>}
           {status?.connected && <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync posts</button>}
@@ -312,7 +328,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
           {!creators.length && <div className="updates-empty">No creators discovered yet. Connect Patreon and sync posts.</div>}
           {!!creators.length && view === 'cards' && (
             <div className="patreon-creator-grid">
-              {filteredCreators.map((creator) => (
+              {sortedCreators.map((creator) => (
                 <article
                   className="patreon-creator-card"
                   key={creator.id}
@@ -355,7 +371,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
             <table className="patreon-creator-table">
               <thead><tr><th>Creator</th><th>Posts</th><th>Description</th><th>Page</th></tr></thead>
               <tbody>
-                {filteredCreators.map((creator) => (
+                {sortedCreators.map((creator) => (
                   <tr key={creator.id}>
                     <td>
                       <span className="creator-table-name">
