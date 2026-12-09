@@ -308,6 +308,9 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/patreon/posts' && method === 'GET') {
     return sendJson(res, 200, { items: patreon.posts(Math.min(500, Number(searchParams.get('limit')) || 200)) });
   }
+  if (pathname === '/api/patreon/post-sync' && method === 'GET') {
+    return sendJson(res, 200, patreon.postSyncStatus());
+  }
 
   if (pathname === '/api/patreon/identify' && method === 'POST') {
     const body = await readBody(req);
@@ -663,6 +666,14 @@ export function createServer() {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     try {
       if (url.pathname === '/api/stream') return streamEvents(req, res);
+      if (url.pathname.startsWith('/media/patreon/')) {
+        const name = path.basename(decodeURIComponent(url.pathname.slice('/media/patreon/'.length)));
+        const file = path.join(DATA_DIR, 'patreon-images', name);
+        const allowed = /^[0-9]+\.(png|jpe?g|webp|avif)$/i.test(name);
+        if (!allowed || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
+        return fs.createReadStream(file).pipe(res);
+      }
       if (url.pathname.startsWith('/media/')) {
         const name = decodeURIComponent(url.pathname.slice('/media/'.length));
         const file = assetPath(name);

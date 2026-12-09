@@ -216,12 +216,25 @@ export interface CacheStats {
   totalBytes: number;
 }
 
+export interface PatreonPostSyncStatus {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  processed: number;
+  total: number;
+  postsSeen: number;
+  linksSeen: number;
+  errors: string[];
+  identified: { processed: number; relevant: number; errors: string[] } | null;
+}
+
 export interface PatreonCreator {
   id: string;
   name: string | null;
   url: string | null;
   description: string | null;
   image_url: string | null;
+  image_file: string | null;
   post_count: number;
   last_scanned_at: string | null;
 }

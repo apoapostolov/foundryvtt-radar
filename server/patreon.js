@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
-import { PATREON, USER_AGENT } from './config.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DATA_DIR, PATREON, USER_AGENT } from './config.js';
 import {
   clearPatreonAuth,
   getDb,
@@ -16,9 +18,12 @@ import {
   setSettings,
 } from './db.js';
 import { identifyPatreonPosts } from './llm.js';
+import { emit } from './sync.js';
 
 const API = 'https://www.patreon.com/api/oauth2/v2';
 const TOKEN_URL = 'https://www.patreon.com/api/oauth2/token';
+const HERO_DIR = path.join(DATA_DIR, 'patreon-images');
+const HERO_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'avif'];
 
 function configured() {
   return Boolean(PATREON.clientId && PATREON.clientSecret);
@@ -121,6 +126,94 @@ async function api(path, token) {
   return request(`${API}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
 }
 
+function metaImage(html) {
+  const patterns = [
+    /(?:property|name)=["'](?:og|twitter):image["'][^>]*content=["']([^"']+)/i,
+    /content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og|twitter):image["']/i,
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+function pageDescription(html) {
+  const scripts = html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
+  for (const script of scripts) {
+    try {
+      const data = JSON.parse(script[1]);
+      const description = data?.about?.description;
+      if (typeof description === 'string' && description.trim()) return description.trim();
+    } catch { /* other JSON-LD blocks are unrelated */ }
+  }
+  const meta = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i);
+  return meta?.[1] ? meta[1].trim() : null;
+}
+
+function heroExtension(url, contentType) {
+  let candidate = '';
+  try { candidate = path.extname(new URL(url).pathname).slice(1).toLowerCase(); } catch { candidate = ''; }
+  if (HERO_EXTS.includes(candidate)) return candidate;
+  const type = String(contentType || '').toLowerCase();
+  if (type.includes('webp')) return 'webp';
+  if (type.includes('avif')) return 'avif';
+  if (type.includes('jpeg')) return 'jpg';
+  return 'png';
+}
+
+function existingHero(id) {
+  if (!fs.existsSync(HERO_DIR)) return null;
+  const found = fs.readdirSync(HERO_DIR).find((name) => HERO_EXTS.some((ext) => name === `${id}.${ext}`));
+  return found ? `/media/patreon/${found}` : null;
+}
+
+async function creatorHero(campaign) {
+  const id = String(campaign.id);
+  const name = campaign.attributes?.name || id;
+  const existing = getDb().prepare('SELECT image_url, description FROM patreon_campaigns WHERE id = ?').get(id);
+  let sourceUrl = campaign.attributes?.image_url || existing?.image_url || null;
+  let description = existing?.description || null;
+  let error = null;
+
+  if (campaign.attributes?.url && (!sourceUrl || !description)) {
+    try {
+      const response = await fetch(campaign.attributes.url, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const html = await response.text();
+      if (!sourceUrl) sourceUrl = metaImage(html);
+      description = pageDescription(html);
+      if (!sourceUrl) error = `${name}: no og:image or twitter:image on creator page`;
+      if (!description) error = `${error ? `${error}; ` : ''}${name}: no profile description on creator page`;
+    } catch (pageError) {
+      error = `${name}: creator page ${pageError.message}`;
+    }
+  }
+  if (sourceUrl) {
+    try { sourceUrl = new URL(sourceUrl, 'https://www.patreon.com').toString(); }
+    catch { error = `${name}: invalid hero image URL`; sourceUrl = null; }
+  }
+
+  let imageFile = existingHero(id);
+  if (sourceUrl && !imageFile && getSettings().cachePatreonImages !== false) {
+    try {
+      const response = await fetch(sourceUrl, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const ext = heroExtension(sourceUrl, response.headers.get('content-type'));
+      fs.mkdirSync(HERO_DIR, { recursive: true });
+      const file = path.join(HERO_DIR, `${id}.${ext}`);
+      if (!fs.existsSync(file)) fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+      imageFile = `/media/patreon/${id}.${ext}`;
+    } catch (imageError) {
+      error = `${name}: hero image ${imageError.message}`;
+    }
+  }
+  return { imageUrl: sourceUrl, imageFile, description, error };
+}
+
 function extractLinks(post) {
   const attributes = post.attributes || {};
   const attachments = (post.relationships?.attachments?.data || []).map((entry) => entry.id);
@@ -146,6 +239,134 @@ function matchPackage(urls) {
   return null;
 }
 
+const postJob = {
+  running: false,
+  startedAt: null,
+  finishedAt: null,
+  processed: 0,
+  total: 0,
+  postsSeen: 0,
+  linksSeen: 0,
+  errors: [],
+  identified: null,
+};
+
+export function postSyncStatus() {
+  return { ...postJob, errors: [...postJob.errors] };
+}
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function pacedApi(path, token) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try { return await api(path, token); }
+    catch (error) {
+      const throttled = /HTTP 429/i.test(error.message);
+      if (!throttled || attempt === 3) throw error;
+      const retry = Number(error.message.match(/retry_after_seconds["':\s]*(\d+)/i)?.[1] || 2);
+      await delay(Math.min(10000, Math.max(1000, retry * 1000)));
+    }
+  }
+  throw new Error('Patretry unavailable');
+}
+
+async function mapLimit(items, limit, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index], index);
+    }
+  }));
+  return results;
+}
+
+async function syncPatreonPosts() {
+  if (postJob.running) return postSyncStatus();
+  Object.assign(postJob, {
+    running: true,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    processed: 0,
+    total: 0,
+    postsSeen: 0,
+    linksSeen: 0,
+    errors: [],
+    identified: null,
+  });
+  emit({ phase: 'patreon-posts-start' });
+  try {
+    const token = await accessToken();
+    const campaigns = getPatreonCreators();
+    const scannedAt = new Date().toISOString();
+    postJob.total = campaigns.length;
+    const maxPages = Math.max(1, Math.min(500, Number(getSettings().patreonPostPages) || 20));
+
+    await mapLimit(campaigns, 1, async (campaign) => {
+      let cursor = '';
+      for (let page = 0; page < maxPages; page += 1) {
+        const postParams = new URLSearchParams({
+          'fields[post]': 'title,content,published_at,url',
+          sort: '-published_at',
+          'page[count]': '50',
+        });
+        if (cursor) postParams.set('page[cursor]', cursor);
+        let posts;
+        try { posts = await pacedApi(`/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`, token); }
+        catch (error) { postJob.errors.push(`${campaign.name || campaign.id} page ${page + 1}: ${error.message}`); break; }
+        for (const post of posts.data || []) {
+          const links = extractLinks({ ...post, included: posts.included || [] });
+          if (links.manifestUrl || links.archiveUrl) postJob.linksSeen += 1;
+          if (getSettings().cachePatreonMetadata !== false) {
+            savePatreonPost({
+              id: post.id,
+              campaignId: campaign.id,
+              title: post.attributes?.title || null,
+              url: post.attributes?.url || null,
+              content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
+              publishedAt: post.attributes?.published_at || scannedAt,
+              manifestUrl: links.manifestUrl,
+              archiveUrl: links.archiveUrl,
+              packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
+              discoveredAt: scannedAt,
+            });
+            postJob.postsSeen += 1;
+          }
+        }
+        cursor = posts.meta?.pagination?.cursors?.next || '';
+        if (!cursor) break;
+      }
+      postJob.processed += 1;
+      emit({ phase: 'patreon-posts-progress', processed: postJob.processed, total: postJob.total, postsSeen: postJob.postsSeen });
+      await delay(900);
+    });
+
+    if (getSettings().patreonAutoIdentify) {
+      try { postJob.identified = await identifyPatreonPosts(getUnclassifiedPatreonPosts().length); }
+      catch (error) { postJob.errors.push(`identify: ${error.message}`); }
+    }
+  } catch (error) {
+    postJob.errors.push(error.message);
+  } finally {
+    postJob.running = false;
+    postJob.finishedAt = new Date().toISOString();
+    emit({ phase: 'patreon-posts-done', postsSeen: postJob.postsSeen, errors: postJob.errors.length });
+  }
+  return postSyncStatus();
+}
+
+export function startPatreonPosts() {
+  if (postJob.running) return false;
+  void syncPatreonPosts().catch((error) => {
+    postJob.running = false;
+    postJob.finishedAt = new Date().toISOString();
+    postJob.errors.push(error.message);
+    emit({ phase: 'patreon-posts-done', postsSeen: postJob.postsSeen, errors: postJob.errors.length });
+  });
+  return true;
+}
+
 export async function syncPatreon() {
   const token = await accessToken();
   const identityParams = new URLSearchParams({
@@ -156,9 +377,7 @@ export async function syncPatreon() {
   const identity = await api(`/identity?${identityParams}`, token);
   const campaigns = (identity.included || []).filter((entry) => entry.type === 'campaign');
   const scannedAt = new Date().toISOString();
-  let postsSeen = 0;
-  let linksSeen = 0;
-  const errors = [];
+  const heroErrors = [];
 
   if (identity.data?.attributes?.full_name) {
     const auth = getPatreonAuth();
@@ -172,58 +391,21 @@ export async function syncPatreon() {
   }
 
   for (const campaign of campaigns) {
+    const hero = await creatorHero(campaign);
+    if (hero.error) heroErrors.push(hero.error);
     savePatreonCampaign({
       id: campaign.id,
       name: campaign.attributes?.name || campaign.id,
       url: campaign.attributes?.url || (campaign.attributes?.vanity ? `https://www.patreon.com/${campaign.attributes.vanity}` : null),
-      description: null,
-      imageUrl: campaign.attributes?.image_url || null,
+      description: hero.description,
+      imageUrl: hero.imageUrl,
+      imageFile: hero.imageFile,
       lastScannedAt: scannedAt,
     });
-    const maxPages = Math.max(1, Math.min(500, Number(getSettings().patreonPostPages) || 20));
-    let cursor = '';
-    for (let page = 0; page < maxPages; page += 1) {
-      const postParams = new URLSearchParams({
-        'fields[post]': 'title,content,published_at,url',
-        'sort': '-published_at',
-        'page[count]': '50',
-      });
-      if (cursor) postParams.set('page[cursor]', cursor);
-      let posts;
-      try { posts = await api(`/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`, token); }
-      catch (error) { errors.push(`${campaign.attributes?.name || campaign.id} page ${page + 1}: ${error.message}`); break; }
-      for (const post of posts.data || []) {
-        const links = extractLinks({ ...post, included: posts.included || [] });
-        if (links.manifestUrl || links.archiveUrl) linksSeen += 1;
-        if (getSettings().cachePatreonMetadata !== false) {
-          savePatreonPost({
-            id: post.id,
-            campaignId: campaign.id,
-            title: post.attributes?.title || null,
-            url: post.attributes?.url || null,
-            content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
-            publishedAt: post.attributes?.published_at || scannedAt,
-            manifestUrl: links.manifestUrl,
-            archiveUrl: links.archiveUrl,
-            packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
-            discoveredAt: scannedAt,
-          });
-          postsSeen += 1;
-        }
-      }
-      cursor = posts.meta?.pagination?.cursors?.next || '';
-      if (!cursor) break;
-    }
   }
-  const result = { ...status(), campaignsSeen: campaigns.length, postsSeen, linksSeen, errors };
-  if (getSettings().patreonAutoIdentify) {
-    try {
-      result.identified = await identifyPatreonPosts(getUnclassifiedPatreonPosts().length);
-    } catch (error) {
-      result.errors.push(`identify: ${error.message}`);
-    }
-  }
-  return result;
+
+  const postsStarted = startPatreonPosts();
+  return { ...status(), campaignsSeen: campaigns.length, heroErrors, postsSync: { started: postsStarted, ...postSyncStatus() } };
 }
 
 export function posts(limit = 100) {

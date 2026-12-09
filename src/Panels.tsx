@@ -3,7 +3,7 @@ import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, LayoutGrid, Li
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonCreator, PatreonPost, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -133,19 +133,20 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
   );
 }
 
-type PatreonTab = 'creators' | 'posts';
+type PatreonSection = 'creators' | 'posts';
 
-export function PatreonPanel({ status, creators, posts, busy, onConnect, onSync, onIdentify, onOpen }: {
+export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen }: {
+  section: PatreonSection;
   status: PatreonStatus | null;
   creators: PatreonCreator[];
   posts: PatreonPost[];
+  postSync: PatreonPostSyncStatus | null;
   busy: boolean;
   onConnect: () => void;
   onSync: () => void;
   onIdentify: () => void;
   onOpen: (key: string) => void;
 }) {
-  const [tab, setTab] = React.useState<PatreonTab>('creators');
   const [view, setView] = React.useState<'cards' | 'table'>('cards');
   const identified = posts.filter((post) => post.classification).length;
   const relevant = posts.filter((post) => post.classification?.relevant).length;
@@ -154,30 +155,27 @@ export function PatreonPanel({ status, creators, posts, busy, onConnect, onSync,
     <div className="patreon-panel">
       <div className="panel patreon-head">
         <div>
-          <h2>{status?.connected ? (status.account?.accountName || 'Patreon') : 'Connect Patreon'}</h2>
+          <h2>{section === 'creators' ? 'Patreon creators' : 'Patreon posts'}</h2>
           <span>{status?.configured
-            ? `${creators.length} creators · ${posts.length} cached posts · ${relevant} product announcements`
+            ? section === 'creators'
+              ? `${status.account?.accountName || 'Patreon'} · ${creators.length} followed creators`
+              : `${posts.length} cached posts · ${relevant} product announcements`
             : 'Set PATREON_CLIENT_ID and PATREON_CLIENT_SECRET for the local service, then restart it.'}</span>
         </div>
         <div className="update-actions">
           {!status?.connected && <button className="primary" onClick={onConnect} disabled={busy || !status?.configured}>Connect</button>}
           {status?.connected && <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync posts</button>}
-          {status?.connected && <button className="ghost" onClick={onIdentify} disabled={busy}><Sparkles size={15} /> Identify posts</button>}
+          {status?.connected && section === 'posts' && <button className="ghost" onClick={onIdentify} disabled={busy}><Sparkles size={15} /> Identify posts</button>}
+          {section === 'creators' && (
+            <span className="patreon-view-switch">
+              <button className={view === 'cards' ? 'active' : ''} onClick={() => setView('cards')} aria-label="Creator cards"><LayoutGrid size={14} /></button>
+              <button className={view === 'table' ? 'active' : ''} onClick={() => setView('table')} aria-label="Creator table"><List size={14} /></button>
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="patreon-tabs" role="tablist" aria-label="Patreon views">
-        <button className={tab === 'creators' ? 'active' : ''} role="tab" aria-selected={tab === 'creators'} onClick={() => setTab('creators')}>Creators <span>{creators.length}</span></button>
-        <button className={tab === 'posts' ? 'active' : ''} role="tab" aria-selected={tab === 'posts'} onClick={() => setTab('posts')}>Posts <span>{posts.length}</span></button>
-        {tab === 'creators' && (
-          <span className="patreon-view-switch">
-            <button className={view === 'cards' ? 'active' : ''} onClick={() => setView('cards')} aria-label="Creator cards"><LayoutGrid size={14} /></button>
-            <button className={view === 'table' ? 'active' : ''} onClick={() => setView('table')} aria-label="Creator table"><List size={14} /></button>
-          </span>
-        )}
-      </div>
-
-      {tab === 'creators' ? (
+      {section === 'creators' ? (
         <div className="panel patreon-creators">
           {!creators.length && <div className="updates-empty">No creators discovered yet. Connect Patreon and sync posts.</div>}
           {!!creators.length && view === 'cards' && (
@@ -185,8 +183,8 @@ export function PatreonPanel({ status, creators, posts, busy, onConnect, onSync,
               {creators.map((creator) => (
                 <article className="patreon-creator-card" key={creator.id}>
                   <div className="patreon-creator-hero">
-                    {creator.image_url
-                      ? <img src={creator.image_url} alt="" loading="lazy" />
+                    {(creator.image_file || creator.image_url)
+                      ? <img src={creator.image_file || creator.image_url || ''} alt="" loading="lazy" />
                       : <span>{creator.name?.slice(0, 1).toUpperCase() || '?'}</span>}
                   </div>
                   <div className="patreon-creator-body">
@@ -218,6 +216,16 @@ export function PatreonPanel({ status, creators, posts, busy, onConnect, onSync,
       ) : (
         <div className="panel patreon-posts">
           <div className="panel-head"><h2>Cached posts</h2><span>{identified} identified · {relevant} product announcements</span></div>
+          {postSync?.running && (
+            <div className="patreon-async">
+              <div><RefreshCw size={14} className="spin" /><strong>Syncing posts in the background</strong></div>
+              <div className="patreon-async-track"><i style={{ width: `${postSync.total ? Math.round((postSync.processed / postSync.total) * 100) : 0}%` }} /></div>
+              <span>{postSync.processed}/{postSync.total || 0} creators · {postSync.postsSeen} posts cached</span>
+            </div>
+          )}
+          {!postSync?.running && !!postSync?.finishedAt && postSync.errors.length > 0 && (
+            <div className="patreon-async-note">{postSync.errors.length} creator pages need a retry after throttling.</div>
+          )}
           {!posts.length && <div className="updates-empty">No posts cached yet. Connect Patreon and sync posts.</div>}
           {posts.map((post) => (
             <div className="patreon-row" key={post.id}>

@@ -222,7 +222,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'history' | 'local' | 'gallery' | 'patreon' | 'store' | 'services' | 'ai' | 'about';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'history' | 'local' | 'gallery' | 'patreonCreators' | 'patreonPosts' | 'store' | 'services' | 'ai' | 'about';
 
 const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
   { label: 'Discover', items: [
@@ -237,27 +237,29 @@ const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label:
     { id: 'updates', label: 'Updates available', icon: RefreshCw },
     { id: 'history', label: 'Update history', icon: History },
     { id: 'local', label: 'Local installation', icon: Layers },
+    { id: 'hidden', label: 'Muted', icon: EyeOff },
+    { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
   { label: 'Sources', items: [
     { id: 'services', label: 'Services', icon: Link2 },
     { id: 'store', label: 'Store feed', icon: ShoppingBag },
-    { id: 'patreon', label: 'Patreon', icon: Users },
-    { id: 'hidden', label: 'Muted', icon: EyeOff },
-    { id: 'ignored', label: 'Ignored updates', icon: Ban },
+    { id: 'patreonCreators', label: 'Patreon creators', icon: Users },
+    { id: 'patreonPosts', label: 'Patreon posts', icon: FileText },
   ] },
   { label: 'Learn', hidden: true, items: [
     { id: 'about', label: 'About Sonar', icon: Info },
   ] },
 ];
 
-export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCount, onSelectSystem, onFavoriteSystem }: {
+export function Sidebar({ view, setView, stats, localSystems, updateCount, galleryItems, patreonCreatorCount, patreonPostCount, onSelectSystem, onFavoriteSystem }: {
   view: ViewId;
   setView: (view: ViewId) => void;
   stats: Stats | null;
   localSystems: LocalSystem[];
   updateCount: number;
   galleryItems: GalleryItem[];
-  patreonCount: number;
+  patreonCreatorCount: number;
+  patreonPostCount: number;
   onSelectSystem: (id: string) => void;
   onFavoriteSystem: (id: string, favorite: boolean) => void;
 }) {
@@ -273,7 +275,8 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
     updates: updateCount,
     favorites: localSystems.length,
     gallery: galleryItems.length,
-    patreon: patreonCount,
+    patreonCreators: patreonCreatorCount,
+    patreonPosts: patreonPostCount,
     store: stats?.storeTotal,
   };
   return (
@@ -976,7 +979,8 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     history: 'No updates have been applied yet.',
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
-    patreon: 'Connect Patreon in settings, then sync posts.',
+    patreonCreators: 'Connect Patreon in settings, then sync creators.',
+    patreonPosts: 'Connect Patreon in settings, then sync posts.',
     store: 'No store products were captured yet. Sync the public feed.',
     services: 'No service is connected yet.',
     ai: 'No LLM provider yet. Add one in AI setup.',
@@ -1106,11 +1110,34 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
           )}
 
           <section>
+            <h4>Sync timing</h4>
+            <div className="settings-grid">
+              {[
+                { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 5, max: 1440 },
+                { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
+                { key: 'changedWindowHours', label: 'Version update window (hours)', min: 1, max: 720 },
+                { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
+              ].map((field) => (
+                <div className="settings-field" key={field.key}>
+                  <h5>{field.label}</h5>
+                  <input type="number" min={field.min} max={field.max} defaultValue={String(settings[field.key] ?? '')} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
             <h4>Patreon post identification</h4>
-            <label className="settings-check">
-              <input type="checkbox" checked={Boolean(settings.patreonAutoIdentify)} onChange={(e) => onSave({ patreonAutoIdentify: e.target.checked })} />
-              Identify new posts automatically after sync
-            </label>
+            <div className="settings-grid">
+              <div className="settings-field">
+                <h5>Pages per creator</h5>
+                <input type="number" min={1} max={500} defaultValue={String(settings.patreonPostPages ?? '')} onChange={(e) => onSave({ patreonPostPages: Number(e.target.value) })} />
+              </div>
+              <label className="settings-check">
+                <input type="checkbox" checked={Boolean(settings.patreonAutoIdentify)} onChange={(e) => onSave({ patreonAutoIdentify: e.target.checked })} />
+                Identify new posts automatically after sync
+              </label>
+            </div>
             <p className="muted small">Uses the default AI provider to mark product announcements. Off by default.</p>
           </section>
 
@@ -1144,28 +1171,12 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                   <option value="0">Indefinitely</option>
                 </select>
               </div>
+              <div className="settings-cache-usage">
+                <span>{cacheStats ? `${formatBytes(cacheStats.totalBytes)} cached` : 'Reading cache size'}</span>
+                {cacheStats && <span>{formatBytes(cacheStats.metadataBytes)} metadata · {formatBytes(cacheStats.imageBytes)} images in {cacheStats.imageFiles} files</span>}
+              </div>
             </div>
-            <p className="muted small">
-              {cacheStats
-                ? `${formatBytes(cacheStats.totalBytes)} cached · ${formatBytes(cacheStats.metadataBytes)} metadata · ${formatBytes(cacheStats.imageBytes)} images in ${cacheStats.imageFiles} files`
-                : 'Reading cache size'}
-            </p>
           </section>
-
-          <div className="settings-grid">
-          {[
-            { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 5, max: 1440 },
-            { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
-            { key: 'changedWindowHours', label: 'Version update window (hours)', min: 1, max: 720 },
-            { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
-            { key: 'patreonPostPages', label: 'Patreon pages per creator', min: 1, max: 500 },
-          ].map((field) => (
-            <section key={field.key}>
-              <h4>{field.label}</h4>
-              <input type="number" min={field.min} max={field.max} defaultValue={String(settings[field.key] ?? '')} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
-            </section>
-          ))}
-          </div>
         </div>
       </aside>
     </div>

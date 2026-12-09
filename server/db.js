@@ -124,6 +124,7 @@ export function openDb() {
       url TEXT,
       description TEXT,
       image_url TEXT,
+      image_file TEXT,
       last_scanned_at TEXT
     );
 
@@ -288,7 +289,7 @@ export function openDb() {
     db.exec("ALTER TABLE llm_providers ADD COLUMN expires_at TEXT");
   }
   const patreonCampaignColumns = db.prepare('PRAGMA table_info(patreon_campaigns)').all();
-  for (const [name, type] of Object.entries({ description: 'TEXT', image_url: 'TEXT' })) {
+  for (const [name, type] of Object.entries({ description: 'TEXT', image_url: 'TEXT', image_file: 'TEXT' })) {
     if (!patreonCampaignColumns.some((column) => column.name === name)) {
       db.exec(`ALTER TABLE patreon_campaigns ADD COLUMN ${name} ${type}`);
     }
@@ -638,15 +639,16 @@ export function clearPatreonAuth() {
 export function savePatreonCampaign(row) {
   getDb()
     .prepare(`
-      INSERT INTO patreon_campaigns (id, name, url, description, image_url, last_scanned_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO patreon_campaigns (id, name, url, description, image_url, image_file, last_scanned_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name, url = excluded.url,
         description = COALESCE(excluded.description, patreon_campaigns.description),
         image_url = COALESCE(excluded.image_url, patreon_campaigns.image_url),
+        image_file = COALESCE(excluded.image_file, patreon_campaigns.image_file),
         last_scanned_at = excluded.last_scanned_at
     `)
-    .run(row.id, row.name, row.url, row.description || null, row.imageUrl || null, row.lastScannedAt);
+    .run(row.id, row.name, row.url, row.description || null, row.imageUrl || null, row.imageFile || null, row.lastScannedAt);
 }
 
 export function savePatreonPost(row) {
