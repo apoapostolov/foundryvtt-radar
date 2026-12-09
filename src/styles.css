@@ -903,9 +903,11 @@ button.store-thumb { border: 0; padding: 0; cursor: zoom-in; }
 .creator-meta { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
 .creator-meta a { margin-left: auto; color: var(--signal); font-size: 11px; }
 .creator-age-chip { padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
-.creator-age-chip.stale { color: #d7b56d; }
-.creator-age-chip.abandoned { color: #e0937a; }
-.creator-age-chip.dead { color: #ff7a85; }
+.creator-age-chip.stale { color: #a68f61; }
+.creator-age-chip.abandoned { color: #9c7063; }
+.creator-age-chip.dead { color: #9c6068; }
+.creator-table-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.creator-card-head .creator-age-chip { flex: 0 0 auto; }
 .creator-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .creator-stats > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, 0.02); }
 .creator-stats small { display: block; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }

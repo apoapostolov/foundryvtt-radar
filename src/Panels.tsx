@@ -135,6 +135,16 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
 
 type PatreonSection = 'creators' | 'posts';
 
+function creatorAgeTag(lastPostAt: string | null | undefined): string | null {
+  if (!lastPostAt) return null;
+  const months = (Date.now() - Date.parse(lastPostAt)) / (1000 * 60 * 60 * 24 * 30);
+  if (!Number.isFinite(months)) return null;
+  if (months >= 12) return 'dead';
+  if (months >= 3) return 'abandoned';
+  if (months >= 1) return 'stale';
+  return null;
+}
+
 export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
@@ -204,6 +214,9 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                   <div className="patreon-creator-body">
                     <div className="creator-card-head">
                       <strong className="creator-card-name">{creator.name || creator.id}</strong>
+                      {creatorAgeTag(creator.last_post_at) && (
+                        <span className={`creator-age-chip ${creatorAgeTag(creator.last_post_at)}`}>{creatorAgeTag(creator.last_post_at)}</span>
+                      )}
                       {creator.url && (
                         <a className="creator-card-link" href={creator.url} target="_blank" rel="noreferrer" title={`Open ${creator.name || creator.id} in a new tab`} aria-label={`Open ${creator.name || creator.id} in a new tab`} onClick={(event) => event.stopPropagation()}>
                           <ExternalLink size={13} />
@@ -223,7 +236,14 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
               <tbody>
                 {creators.map((creator) => (
                   <tr key={creator.id}>
-                    <td><button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button></td>
+                    <td>
+                      <span className="creator-table-name">
+                        <button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button>
+                        {creatorAgeTag(creator.last_post_at) && (
+                          <span className={`creator-age-chip ${creatorAgeTag(creator.last_post_at)}`}>{creatorAgeTag(creator.last_post_at)}</span>
+                        )}
+                      </span>
+                    </td>
                     <td className="mono">{creator.post_count}</td>
                     <td>{creator.description || '-'}</td>
                     <td>{creator.url && <a href={creator.url} target="_blank" rel="noreferrer">Open <ExternalLink size={11} /></a>}</td>
