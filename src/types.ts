@@ -228,6 +228,7 @@ export interface PatreonPostSyncStatus {
   total: number;
   postsSeen: number;
   linksSeen: number;
+  tiersSeen: number;
   errors: string[];
   identified: { processed: number; relevant: number; errors: string[] } | null;
 }

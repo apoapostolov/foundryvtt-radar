@@ -240,7 +240,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
             <div className="patreon-async">
               <div><RefreshCw size={14} className="spin" /><strong>Syncing posts in the background</strong></div>
               <div className="patreon-async-track"><i style={{ width: `${postSync.total ? Math.round((postSync.processed / postSync.total) * 100) : 0}%` }} /></div>
-              <span>{postSync.processed}/{postSync.total || 0} creators · {postSync.postsSeen} posts cached</span>
+              <span>{postSync.processed}/{postSync.total || 0} creators · {postSync.postsSeen} posts · {postSync.tiersSeen} tier sets cached</span>
             </div>
           )}
           {!postSync?.running && !!postSync?.finishedAt && postSync.errors.length > 0 && (

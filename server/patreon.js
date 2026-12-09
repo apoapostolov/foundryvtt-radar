@@ -220,6 +220,16 @@ export function pageTiers(html) {
   return tiers;
 }
 
+async function fetchCreatorTiers(campaign) {
+  if (!campaign.url) return [];
+  const response = await fetch(campaign.url, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return pageTiers(await response.text());
+}
+
 function pageDescription(html) {
   const scripts = html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
   for (const script of scripts) {
@@ -329,6 +339,7 @@ const postJob = {
   total: 0,
   postsSeen: 0,
   linksSeen: 0,
+  tiersSeen: 0,
   errors: [],
   identified: null,
 };
@@ -374,6 +385,7 @@ async function syncPatreonPosts() {
     total: 0,
     postsSeen: 0,
     linksSeen: 0,
+    tiersSeen: 0,
     errors: [],
     identified: null,
   });
@@ -418,6 +430,13 @@ async function syncPatreonPosts() {
         }
         cursor = posts.meta?.pagination?.cursors?.next || '';
         if (!cursor) break;
+      }
+      try {
+        const tiers = await fetchCreatorTiers(campaign);
+        if (getSettings().cachePatreonMetadata !== false) savePatreonTiers(campaign.id, tiers, new Date().toISOString());
+        postJob.tiersSeen += tiers.length;
+      } catch (error) {
+        postJob.errors.push(`${campaign.name || campaign.id}: tiers ${error.message}`);
       }
       postJob.processed += 1;
       emit({ phase: 'patreon-posts-progress', processed: postJob.processed, total: postJob.total, postsSeen: postJob.postsSeen });
@@ -506,12 +525,7 @@ export async function creatorDetail(id) {
   const fresh = tiers.length && tiers[0].updated_at && Date.now() - Date.parse(tiers[0].updated_at) < 24 * 3600000;
   if (!fresh && creator.url) {
     try {
-      const response = await fetch(creator.url, {
-        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      tiers = pageTiers(await response.text());
+      tiers = await fetchCreatorTiers(creator);
       if (getSettings().cachePatreonMetadata !== false) savePatreonTiers(creator.id, tiers, new Date().toISOString());
     } catch (error) {
       tiersError = error.message;
