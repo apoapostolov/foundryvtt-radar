@@ -521,7 +521,9 @@ td.fresh { color: var(--signal); }
 .patreon-view-switch button.active { color: var(--muted); background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--line); }
 .patreon-creators { overflow: hidden; }
 .patreon-creator-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding: 14px; }
-.patreon-creator-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.02); }
+.patreon-creator-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.02); cursor: pointer; outline: 0; }
+.patreon-creator-card:hover, .patreon-creator-card:focus { border-color: rgba(126, 231, 135, 0.4); }
+.creator-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .patreon-creator-hero { height: 104px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(135deg, hsl(340 45% 24%), hsl(260 40% 12%)); }
 .patreon-creator-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .patreon-creator-hero span { font: 700 42px 'JetBrains Mono', monospace; color: rgba(232, 238, 246, 0.7); }

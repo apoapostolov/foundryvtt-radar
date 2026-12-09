@@ -182,7 +182,20 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
           {!!creators.length && view === 'cards' && (
             <div className="patreon-creator-grid">
               {creators.map((creator) => (
-                <article className="patreon-creator-card" key={creator.id}>
+                <article
+                  className="patreon-creator-card"
+                  key={creator.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onOpenCreator(creator.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onOpenCreator(creator.id);
+                    }
+                  }}
+                  aria-label={`Open ${creator.name || creator.id} details`}
+                >
                   <div className="patreon-creator-hero">
                     {(creator.image_file || creator.image_url)
                       ? <img src={creator.image_file || creator.image_url || ''} alt="" loading="lazy" />
@@ -190,9 +203,9 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                   </div>
                   <div className="patreon-creator-body">
                     <div className="creator-card-head">
-                      <button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button>
+                      <strong className="creator-card-name">{creator.name || creator.id}</strong>
                       {creator.url && (
-                        <a className="creator-card-link" href={creator.url} target="_blank" rel="noreferrer" title={`Open ${creator.name || creator.id} in a new tab`} aria-label={`Open ${creator.name || creator.id} in a new tab`}>
+                        <a className="creator-card-link" href={creator.url} target="_blank" rel="noreferrer" title={`Open ${creator.name || creator.id} in a new tab`} aria-label={`Open ${creator.name || creator.id} in a new tab`} onClick={(event) => event.stopPropagation()}>
                           <ExternalLink size={13} />
                         </a>
                       )}
