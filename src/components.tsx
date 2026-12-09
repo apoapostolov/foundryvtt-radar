@@ -947,16 +947,17 @@ export function SettingsPanel({ settings, onSave, onClose }: {
           <section>
             <h4>Install source</h4>
             <select value={mode} onChange={(event) => { setMode(event.target.value); onSave({ sourceMode: event.target.value }); }}>
-              <option value="folder">Local folder</option>
-              <option value="remote">Remote Foundry over HTTP</option>
-              <option value="both">Folder and remote together</option>
+              <option value="folder">Local</option>
+              <option value="remote">Remote</option>
+              <option value="both">Both</option>
             </select>
-            <p className="muted small">Folder reads system.json and module.json directly. Remote reads the same manifests from a running Foundry server. Both merges the two sources.</p>
+            <p className="muted small">Local reads system.json and module.json directly. Remote reads the same manifests from a running Foundry server. Both merges the two sources.</p>
           </section>
 
           {(mode === 'folder' || mode === 'both') && (
             <section>
-              <h4>Foundry data folders</h4>
+              <h4>Local</h4>
+              <h5>Foundry data folder</h5>
               <input type="text" value={folder} onChange={(e) => setFolder(e.target.value)} onBlur={() => onSave({ localDataPath: folder })} placeholder="C:/FoundryData.14/Data" />
               <p className="muted small">Separate multiple paths with a semicolon or comma.</p>
             </section>
