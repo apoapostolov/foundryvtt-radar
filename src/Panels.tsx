@@ -273,6 +273,16 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
             <div className="patreon-async-note">{postSync.errors.length} creator pages need a retry after throttling.</div>
           )}
           {!posts.length && <div className="updates-empty">No posts cached yet. Connect Patreon and sync posts.</div>}
+          {!!posts.length && (
+            <div className="patreon-post-columns">
+              <span />
+              <span>Post</span>
+              <span>Posted</span>
+              <span>Cached</span>
+              <span />
+              <span />
+            </div>
+          )}
           {posts.map((post) => {
             const access = postAccess(post);
             const AccessIcon = access === 'public' ? Globe2 : access === 'unlocked' ? LockOpen : Lock;
@@ -280,7 +290,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
               <span className="feed-dot"><Users size={14} /></span>
               <span className="feed-body">
                 <strong>{post.title || 'Untitled post'}</strong>
-                <span>{post.campaign_name || 'Creator'} · {relative(post.published_at)} · cached</span>
+                <span>{post.campaign_name || 'Creator'}</span>
                 {post.classification && (
                   <span className="patreon-classification">
                     <span className={`mini-tag ${post.classification.relevant ? 'mine' : ''}`}>{post.classification.relevant ? 'Announcement' : 'Not product news'}</span>
@@ -294,6 +304,10 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                   {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
                   {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}
                 </span>
+              </span>
+              <span className="patreon-posted">{relative(post.published_at)}</span>
+              <span className="patreon-cached">
+                {Boolean(post.content) && <input type="checkbox" checked readOnly disabled aria-label="Post body cached" title="Post body cached" />}
               </span>
               <span className="patreon-row-actions">
                 <span className={`post-access ${access}`} title={`${access[0].toUpperCase()}${access.slice(1)} post`} aria-label={`${access} post`}><AccessIcon size={13} /></span>
