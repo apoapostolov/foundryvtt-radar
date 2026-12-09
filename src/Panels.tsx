@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, Copy, ExternalLink, EyeOff, Globe2, KeyRound, LayoutGrid, Link2, List, Lock, LockOpen, Package, RefreshCw, Search, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, Download, ExternalLink, EyeOff, Globe2, KeyRound, LayoutGrid, Link2, List, Lock, LockOpen, Package, Paperclip, RefreshCw, Search, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
@@ -152,6 +152,38 @@ function postAccess(post: PatreonPost): 'public' | 'unlocked' | 'locked' {
   return 'locked';
 }
 
+function AttachmentList({ post }: { post: PatreonPost }) {
+  if (!post.attachments?.length) return null;
+  const unlocked = postAccess(post) !== 'locked';
+  return (
+    <div className="attachment-list">
+      {post.attachments.map((attachment) => (
+        <div className="attachment-item" key={attachment.id}>
+          <span>{attachment.name || attachment.id}</span>
+          {unlocked && attachment.url
+            ? <a className="attachment-download" href={attachment.url} target="_blank" rel="noreferrer" download title={`Download ${attachment.name || 'attachment'}`} aria-label={`Download ${attachment.name || 'attachment'}`}><Download size={12} /></a>
+            : <span className="attachment-locked" title="Attachment locked" aria-label="Attachment locked"><Lock size={12} /></span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PatreonAttachmentHoverCard({ post, position, onClose, onEnter }: {
+  post: PatreonPost;
+  position: { left: number; top: number };
+  onClose: () => void;
+  onEnter: () => void;
+}) {
+  return createPortal(
+    <div className="hover-card attachment-hover-card" style={position} onMouseEnter={onEnter} onMouseLeave={onClose}>
+      <strong className="attachment-head">Attachments</strong>
+      <AttachmentList post={post} />
+    </div>,
+    document.body,
+  );
+}
+
 function PatreonPostHoverCard({ creator, post, position, onClose, onEnter, onOpen }: {
   creator: PatreonCreator;
   post: PatreonPost;
@@ -186,6 +218,7 @@ function PatreonPostHoverCard({ creator, post, position, onClose, onEnter, onOpe
           </div>
           <p>{post.classification?.summary || 'This post has not been analysed yet.'}</p>
         </div>
+        {!!post.attachments?.length && <div className="creator-hover-analysis"><strong>Attachments</strong><AttachmentList post={post} /></div>}
         <button className="ghost" onClick={onOpen}>Open creator details</button>
       </div>
     </div>,
@@ -221,7 +254,9 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
   const [postQuery, setPostQuery] = React.useState('');
   const [shownPosts, setShownPosts] = React.useState(50);
   const [creatorHover, setCreatorHover] = React.useState<{ creator: PatreonCreator; post: PatreonPost; left: number; top: number } | null>(null);
+  const [attachmentHover, setAttachmentHover] = React.useState<{ post: PatreonPost; left: number; top: number } | null>(null);
   const hoverTimer = React.useRef<number | null>(null);
+  const attachmentTimer = React.useRef<number | null>(null);
   const hoverLast = React.useRef({ x: 0, y: 0 });
   const matches = (value: unknown, query: string) => String(value || '').toLowerCase().includes(query);
   const creatorSearch = creatorQuery.trim().toLowerCase();
@@ -257,6 +292,19 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
     hoverTimer.current = window.setTimeout(() => setCreatorHover(null), 200);
   };
   const keepCreatorHover = () => { if (hoverTimer.current) window.clearTimeout(hoverTimer.current); };
+  const showAttachmentHover = (post: PatreonPost, event: React.MouseEvent) => {
+    if (attachmentTimer.current) window.clearTimeout(attachmentTimer.current);
+    setAttachmentHover({
+      post,
+      left: Math.max(12, Math.min(event.clientX + 16, window.innerWidth - 320)),
+      top: Math.max(12, Math.min(event.clientY + 16, window.innerHeight - 260)),
+    });
+  };
+  const hideAttachmentHover = () => {
+    if (attachmentTimer.current) window.clearTimeout(attachmentTimer.current);
+    attachmentTimer.current = window.setTimeout(() => setAttachmentHover(null), 200);
+  };
+  const keepAttachmentHover = () => { if (attachmentTimer.current) window.clearTimeout(attachmentTimer.current); };
   const relevant = filteredPosts.filter((post) => post.classification?.relevant).length;
   React.useEffect(() => { setShownPosts(50); }, [postQuery]);
   const visiblePosts = filteredPosts.slice(0, shownPosts);
@@ -416,10 +464,21 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
             return <div className="patreon-row" key={post.id}>
               <span className="feed-dot"><Users size={14} /></span>
               <span className="feed-body">
-                <strong
-                  onMouseEnter={(event) => { if (creator) showCreatorHover(creator, post, event); }}
-                  onMouseLeave={hideCreatorHover}
-                >{post.title || 'Untitled post'}</strong>
+                <span className="post-title-row">
+                  <strong
+                    onMouseEnter={(event) => { if (creator) showCreatorHover(creator, post, event); }}
+                    onMouseLeave={hideCreatorHover}
+                  >{post.title || 'Untitled post'}</strong>
+                  {!!post.attachments?.length && (
+                    <span
+                      className="post-attachment-glyph"
+                      onMouseEnter={(event) => showAttachmentHover(post, event)}
+                      onMouseLeave={hideAttachmentHover}
+                      title={`${post.attachments.length} attachments`}
+                      aria-label={`${post.attachments.length} attachments`}
+                    ><Paperclip size={12} /></span>
+                  )}
+                </span>
                 <span>{post.campaign_name || 'Creator'}</span>
                 <span className="patreon-links">
                   {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
@@ -453,6 +512,14 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
             </div>
           )}
         </div>
+      )}
+      {section === 'posts' && attachmentHover && (
+        <PatreonAttachmentHoverCard
+          post={attachmentHover.post}
+          position={{ left: attachmentHover.left, top: attachmentHover.top }}
+          onClose={() => setAttachmentHover(null)}
+          onEnter={keepAttachmentHover}
+        />
       )}
       {section === 'posts' && creatorHover && (
         <PatreonPostHoverCard

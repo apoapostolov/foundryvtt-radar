@@ -151,6 +151,7 @@ export function openDb() {
       archive_url TEXT,
       package_key TEXT,
       content TEXT,
+      attachments TEXT,
       min_cents_pledged_to_view INTEGER,
       classification TEXT,
       classified_at TEXT,
@@ -324,7 +325,7 @@ export function openDb() {
   }
   const patreonPostColumns = db.prepare('PRAGMA table_info(patreon_posts)').all();
   const patreonPostMigrations = {
-    content: 'TEXT', min_cents_pledged_to_view: 'INTEGER', classification: 'TEXT', classified_at: 'TEXT',
+    content: 'TEXT', attachments: 'TEXT', min_cents_pledged_to_view: 'INTEGER', classification: 'TEXT', classified_at: 'TEXT',
     content_type: 'TEXT', content_name: 'TEXT', version: 'TEXT', is_announcement: 'INTEGER',
   };
   for (const [name, type] of Object.entries(patreonPostMigrations)) {
@@ -699,17 +700,18 @@ export function savePatreonTiers(campaignId, tiers, updatedAt) {
 export function savePatreonPost(row) {
   getDb()
     .prepare(`
-      INSERT INTO patreon_posts (id, campaign_id, title, url, published_at, manifest_url, archive_url, package_key, content, min_cents_pledged_to_view, discovered_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO patreon_posts (id, campaign_id, title, url, published_at, manifest_url, archive_url, package_key, content, attachments, min_cents_pledged_to_view, discovered_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title, url = excluded.url, published_at = excluded.published_at,
         manifest_url = COALESCE(excluded.manifest_url, patreon_posts.manifest_url),
         archive_url = COALESCE(excluded.archive_url, patreon_posts.archive_url),
         package_key = COALESCE(excluded.package_key, patreon_posts.package_key),
         content = COALESCE(excluded.content, patreon_posts.content),
+        attachments = COALESCE(excluded.attachments, patreon_posts.attachments),
         min_cents_pledged_to_view = COALESCE(excluded.min_cents_pledged_to_view, patreon_posts.min_cents_pledged_to_view)
     `)
-    .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.content || null, row.minCentsPledgedToView ?? null, row.discoveredAt);
+    .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.content || null, row.attachments ? JSON.stringify(row.attachments) : null, row.minCentsPledgedToView ?? null, row.discoveredAt);
 }
 
 export function savePatreonPostClassification(id, payload) {
@@ -779,7 +781,7 @@ export function getPatreonPosts(limit = 100) {
     SELECT p.*, c.name AS campaign_name, c.image_url AS campaign_image_url
     FROM patreon_posts p LEFT JOIN patreon_campaigns c ON c.id = p.campaign_id
     ORDER BY p.published_at DESC LIMIT ?
-  `).all(limit).map((row) => ({ ...row, classification: asJson(row.classification, null) }));
+  `).all(limit).map((row) => ({ ...row, classification: asJson(row.classification, null), attachments: asJson(row.attachments, []) }));
 }
 
 export function getUnclassifiedPatreonPosts(limit = 50) {

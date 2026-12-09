@@ -401,6 +401,21 @@ function extractLinks(post) {
   };
 }
 
+function extractAttachments(post, included = []) {
+  const ids = new Set((post.relationships?.attachments?.data || []).map((entry) => entry.id));
+  return included
+    .filter((entry) => ids.has(entry.id) || String(entry.type || '').includes('attachment'))
+    .map((entry) => {
+      const attributes = entry.attributes || {};
+      return {
+        id: String(entry.id || ''),
+        name: attributes.name || attributes.file_name || attributes.fileName || null,
+        url: attributes.url || attributes.download_url || attributes.file_url || null,
+      };
+    })
+    .filter((attachment) => attachment.id && attachment.url);
+}
+
 function matchPackage(urls) {
   if (!urls.length) return null;
   const candidates = getDb().prepare('SELECT key, slug FROM packages').all()
@@ -568,6 +583,7 @@ async function syncPatreonPosts(campaignId = null) {
     await mapLimit(campaigns, 1, async (campaign) => {
       const postParams = new URLSearchParams({
         sort: '-published_at',
+        include: 'attachments,attachments_media',
         'filter[is_by_creator]': 'true',
         'json-api-use': 'true',
         'json-api-version': '1.0',
@@ -585,6 +601,7 @@ async function syncPatreonPosts(campaignId = null) {
             addedThisPage += 1;
           }
           const links = extractLinks({ ...post, included: posts.included || [] });
+          const attachments = extractAttachments(post, posts.included || []);
           if (links.manifestUrl || links.archiveUrl) postJob.linksSeen += 1;
           if (getSettings().cachePatreonMetadata !== false) {
             savePatreonPost({
@@ -593,6 +610,7 @@ async function syncPatreonPosts(campaignId = null) {
               title: post.attributes?.title || null,
               url: post.attributes?.url || null,
               content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
+              attachments,
               publishedAt: post.attributes?.published_at || scannedAt,
               minCentsPledgedToView: post.attributes?.min_cents_pledged_to_view ?? post.minCentsPledgedToView ?? null,
               manifestUrl: links.manifestUrl,
@@ -618,6 +636,7 @@ async function syncPatreonPosts(campaignId = null) {
               title: post.title,
               url: post.url,
               content: post.content || null,
+              attachments: [],
               publishedAt: post.publishedAt || scanned,
               minCentsPledgedToView: post.minCentsPledgedToView,
               manifestUrl: links.manifestUrl,
@@ -745,7 +764,7 @@ export async function creatorDetail(id) {
   const posts = getPatreonPosts(500)
     .filter((post) => post.campaign_id === creator.id)
     .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
-    .map((post) => ({ id: post.id, title: post.title, url: post.url, publishedAt: post.published_at }));
+    .map((post) => ({ id: post.id, title: post.title, url: post.url, publishedAt: post.published_at, attachments: post.attachments || [] }));
   const cachedLastPostAt = posts[0]?.publishedAt || null;
   const lastPostAt = creator.last_post_at && cachedLastPostAt
     ? (creator.last_post_at > cachedLastPostAt ? creator.last_post_at : cachedLastPostAt)

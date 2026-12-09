@@ -146,7 +146,9 @@ export default function App() {
   const [type, setType] = useState('');
   const [source, setSource] = useState('all');
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState('score');
+  const [sortsByView, setSortsByView] = useState<Partial<Record<ViewId, string>>>({ radar: 'score', new: 'updated' });
+  const sort = sortsByView[view] || (view === 'new' ? 'updated' : 'score');
+  const setSort = (value: string) => setSortsByView((current) => ({ ...current, [view]: value }));
   const [generation, setGeneration] = useState('');
   const [installed, setInstalled] = useState('');
   const [compat, setCompat] = useState(false);

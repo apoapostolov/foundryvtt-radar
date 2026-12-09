@@ -547,6 +547,18 @@ td.fresh { color: var(--signal); }
 .patreon-post-paging { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--faint); font-size: 10px; }
 .patreon-row { padding: 11px 16px; border-bottom: 1px solid var(--line); }
 .patreon-row .feed-body { min-width: 0; }
+.post-title-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.post-title-row strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-attachment-glyph { flex: 0 0 auto; display: inline-grid; place-items: center; color: var(--violet); cursor: help; }
+.attachment-list { display: grid; gap: 5px; }
+.attachment-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255, 255, 255, 0.02); font-size: 10px; }
+.attachment-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-download, .attachment-locked { flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; text-decoration: none; }
+.attachment-download { border: 1px solid rgba(126, 231, 135, 0.38); color: var(--signal); }
+.attachment-download:hover { border-color: var(--signal); background: var(--signal-soft); }
+.attachment-locked { border: 1px solid rgba(255, 122, 133, 0.35); color: #ff7a85; }
+.attachment-head { display: block; margin-bottom: 8px; color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; }
+.attachment-hover-card { width: 320px; max-height: 260px; overflow-y: auto; }
 .patreon-post-type { display: flex; align-items: center; min-width: 0; }
 .patreon-post-type .mini-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .patreon-posted { color: var(--faint); font-size: 10px; white-space: nowrap; }

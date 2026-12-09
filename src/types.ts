@@ -285,10 +285,16 @@ export interface PatreonProductDiscoveryStatus {
   errors: string[];
 }
 
+export interface PatreonAttachment {
+  id: string;
+  name: string | null;
+  url: string | null;
+}
+
 export interface PatreonCreatorDetail extends PatreonCreator {
   tiers: PatreonTier[];
   products: PatreonProduct[];
-  posts: { id: string; title: string | null; url: string | null; publishedAt: string | null }[];
+  posts: { id: string; title: string | null; url: string | null; publishedAt: string | null; attachments: PatreonAttachment[] }[];
   tiersError: string | null;
 }
 
@@ -304,6 +310,7 @@ export interface PatreonPost {
   archive_url: string | null;
   package_key: string | null;
   content: string | null;
+  attachments: PatreonAttachment[];
   min_cents_pledged_to_view: number | null;
   classification: {
     relevant: boolean;
