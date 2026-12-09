@@ -1,0 +1,19 @@
+services:
+  sonar:
+    build: .
+    image: foundryvtt-sonar:14.0.0
+    container_name: foundryvtt-sonar
+    restart: unless-stopped
+    ports:
+      - "4173:4173"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4173
+      RADAR_DATA: /data
+      RADAR_FOUNDRY_DATA: /foundry-data
+    volumes:
+      - sonar-data:/data
+      - ${FOUNDRY_DATA_PATH:-./foundry-data}:/foundry-data:ro
+
+volumes:
+  sonar-data:

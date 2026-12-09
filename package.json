@@ -1,6 +1,6 @@
 {
   "name": "foundryvtt-sonar",
-  "version": "0.1.0",
+  "version": "14.0.0",
   "private": true,
   "type": "module",
   "description": "Local discovery console for Foundry VTT systems, modules and worlds",

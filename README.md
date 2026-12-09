@@ -65,6 +65,20 @@ npm run dev
 
 The UI opens at `http://127.0.0.1:5173` and the API listens at `http://127.0.0.1:4173`. To run the built app, use `npm run build` followed by `npm start`. A one-off catalog snapshot is available with `npm run sync`. For a persistent Windows service, run `scripts/install-service.ps1` from an elevated PowerShell. It installs NSSM service `FoundrySonar` with automatic start.
 
+## Run with Docker Compose
+
+Requires Docker with Compose. From the repository root:
+
+```bash
+docker compose up -d --build
+```
+
+The app opens at `http://127.0.0.1:4173`. Sonar data is stored in the `sonar-data` volume. To scan a local Foundry installation, set `FOUNDRY_DATA_PATH` before starting the stack:
+
+```bash
+FOUNDRY_DATA_PATH=/path/to/FoundryData docker compose up -d --build
+```
+
 ## MCP for AI agents
 
 The repository includes a stdio MCP server in `mcp-server/`. It uses the same local API as the web UI, so agents can search the catalog, inspect metadata and source links, sync feeds, and manage installed packages. Start Sonar before connecting an agent.
@@ -112,7 +126,7 @@ There is no public JSON API for the Foundry package directory. The collector fet
 
 ## Documentation
 
-- [Release notes for 0.1.0](docs/release-notes/0.1.0.md)
+- [Release notes for 14.0.0](docs/release-notes/14.0.0.md)
 - [Changelog](CHANGELOG.md)
 - [How catalog data is collected](docs/catalog-data.md)
 - [Updates and local installs](docs/updates-and-local-installs.md)

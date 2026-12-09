@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - 2026-12-09
+## 14.0.0 - 2026-12-09
 
 First release of Foundry Sonar.
 
@@ -15,3 +15,4 @@ First release of Foundry Sonar.
 - Follow Foundry Store products in the same catalog.
 - Read Patreon posts and open links found in them.
 - Ask an AI provider for short package summaries.
+- Run Sonar with Docker Compose and build the release image in CI.
