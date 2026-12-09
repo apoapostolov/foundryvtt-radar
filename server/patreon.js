@@ -255,15 +255,40 @@ export function pageTiers(html) {
   return tiers;
 }
 
-async function fetchCreatorTiers(campaign) {
-  if (!campaign.url) return { tiers: [], lastPostAt: null };
+async function fetchCreatorPage(campaign) {
+  if (!campaign.url) return { tiers: [], lastPostAt: null, posts: [] };
   const response = await fetch(campaign.url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const html = await response.text();
-  return { tiers: pageTiers(html), lastPostAt: pageLastPost(html) };
+  return { tiers: pageTiers(html), lastPostAt: pageLastPost(html), posts: pagePosts(html) };
+}
+
+export function pagePosts(html) {
+  const blob = nextFlightBlob(html);
+  const posts = [];
+  const seen = new Set();
+  for (const match of blob.matchAll(/"type":"post"/g)) {
+    const json = jsonObjectAt(blob, match.index);
+    if (!json) continue;
+    let post;
+    try { post = JSON.parse(json); } catch { continue; }
+    const id = String(post.id || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const content = post.contentTeaserText || post.cleanedTeaserText || '';
+    const url = post.url || post.patreonUrl || null;
+    posts.push({
+      id,
+      title: post.title || null,
+      url: url ? new URL(url, 'https://www.patreon.com').toString() : null,
+      publishedAt: post.publishedAt || null,
+      content: String(content || ''),
+    });
+  }
+  return posts;
 }
 
 export function pageLastPost(html) {
@@ -482,12 +507,29 @@ async function syncPatreonPosts() {
         if (!cursor) break;
       }
       try {
-        const page = await fetchCreatorTiers(campaign);
+        const page = await fetchCreatorPage(campaign);
         if (getSettings().cachePatreonMetadata !== false) {
-          savePatreonTiers(campaign.id, page.tiers, new Date().toISOString());
+          const scanned = new Date().toISOString();
+          savePatreonTiers(campaign.id, page.tiers, scanned);
           if (page.lastPostAt) savePatreonCampaign({
-            id: campaign.id, name: campaign.name, url: campaign.url, lastPostAt: page.lastPostAt, lastScannedAt: new Date().toISOString(),
+            id: campaign.id, name: campaign.name, url: campaign.url, lastPostAt: page.lastPostAt, lastScannedAt: scanned,
           });
+          for (const post of page.posts) {
+            const links = extractLinks({ attributes: { content: post.content } });
+            savePatreonPost({
+              id: post.id,
+              campaignId: campaign.id,
+              title: post.title,
+              url: post.url,
+              content: post.content || null,
+              publishedAt: post.publishedAt || scanned,
+              manifestUrl: links.manifestUrl,
+              archiveUrl: links.archiveUrl,
+              packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
+              discoveredAt: scanned,
+            });
+            postJob.postsSeen += 1;
+          }
         }
         postJob.tiersSeen += page.tiers.length;
       } catch (error) {
@@ -581,11 +623,12 @@ export async function creatorDetail(id) {
   const fresh = tiers.length && tiers[0].updated_at && Date.now() - Date.parse(tiers[0].updated_at) < 24 * 3600000;
   if (!fresh && creator.url) {
     try {
-      const page = await fetchCreatorTiers(creator);
+      const page = await fetchCreatorPage(creator);
       tiers = page.tiers;
       if (getSettings().cachePatreonMetadata !== false) {
-        savePatreonTiers(creator.id, tiers, new Date().toISOString());
-        if (page.lastPostAt) savePatreonCampaign({ id: creator.id, name: creator.name, url: creator.url, lastPostAt: page.lastPostAt, lastScannedAt: new Date().toISOString() });
+        const scanned = new Date().toISOString();
+        savePatreonTiers(creator.id, tiers, scanned);
+        if (page.lastPostAt) savePatreonCampaign({ id: creator.id, name: creator.name, url: creator.url, lastPostAt: page.lastPostAt, lastScannedAt: scanned });
       }
     } catch (error) {
       tiersError = error.message;
