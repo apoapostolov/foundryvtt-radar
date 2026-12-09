@@ -754,6 +754,13 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
               {pkg.installed ? 'Uninstall' : 'Install'}
             </button>
           </div>
+          {!!tabs.length && (
+            <div className="review-tabs drawer-header-tabs" role="tablist" aria-label="Package information">
+              {tabs.map((tab) => (
+                <button key={tab.id} className={activeTab === tab.id ? 'active' : ''} role="tab" aria-selected={activeTab === tab.id} onClick={() => setDrawerTab(tab.id)}>{tab.label}</button>
+              ))}
+            </div>
+          )}
         </header>
         <div className="drawer-scroll">
           {notice && <p className="notice" role="status">{notice}</p>}
@@ -812,16 +819,20 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
           </div>
 
           {!!tabs.length && (
-            <section className="drawer-tabs-section">
-              <div className="review-tabs" role="tablist" aria-label="Package information">
-                {tabs.map((tab) => (
-                  <button key={tab.id} className={activeTab === tab.id ? 'active' : ''} role="tab" aria-selected={activeTab === tab.id} onClick={() => setDrawerTab(tab.id)}>{tab.label}</button>
-                ))}
-              </div>
-              <div className="drawer-tab-body">
+            <section className="drawer-tab-body">
                 {activeTab === 'description' && (
-                  <div className="ai-summary">
-                    <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
+                  <div className="ai-summary review-summary">
+                    <button
+                      className="review-regenerate-glyph"
+                      type="button"
+                      disabled={summaryBusy}
+                      title={summary ? 'Refresh description' : 'Generate description'}
+                      aria-label={summary ? 'Refresh description' : 'Generate description'}
+                      onClick={() => onSummarize(Boolean(summary))}
+                    >
+                      <RefreshCw size={14} className={summaryBusy ? 'spin' : undefined} />
+                    </button>
+                    <h4>Description{summary ? ' · AI' : ''}</h4>
                     {summary ? (
                       <>
                         <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
@@ -861,7 +872,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
                       : <p className="muted">No post text was captured for this product.</p>}
                   </div>
                 )}
-              </div>
             </section>
           )}
 

@@ -316,9 +316,8 @@ td.fresh { color: var(--signal); }
 .review-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
 .review-tabs button.active { background: rgba(126, 231, 135, 0.12); color: var(--signal); }
 .review-body { margin-top: 14px; }
-.drawer-tabs-section { margin-bottom: 16px; }
-.drawer-tabs-section .review-tabs { flex-wrap: wrap; }
-.drawer-tabs-section .review-tabs button { flex: 0 1 auto; padding: 8px 12px; }
+.drawer-header-tabs { margin-top: 12px; flex-wrap: wrap; }
+.drawer-header-tabs button { flex: 0 1 auto; padding: 6px 10px; font-size: 10px; }
 .drawer-tab-body { margin-top: 12px; }
 .source-tab { display: grid; gap: 9px; }
 .source-tab .section-head a { display: inline-flex; align-items: center; gap: 5px; color: var(--signal); font-size: 11px; text-decoration: none; }
@@ -595,6 +594,7 @@ td.fresh { color: var(--signal); }
 .drawer-hero-fallback { width: 100%; height: 100%; border: 0; background: transparent; display: grid; place-items: center; cursor: zoom-in; }
 .drawer-hero-fallback span { font-family: 'JetBrains Mono', monospace; font-size: 74px; font-weight: 700; letter-spacing: -0.08em; color: hsl(var(--hue) 85% 78% / .86); }
 .ai-summary { padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(179, 156, 255, 0.24); background: rgba(179, 156, 255, 0.06); }
+.ai-summary.review-summary { padding-right: 36px; }
 .ai-summary h4 { color: var(--violet); }
 .ai-summary p { color: var(--text); font-size: 12px; line-height: 1.65; margin: 6px 0 8px; white-space: pre-line; }
 .ai-summary small { color: var(--faint); font-size: 10px; }
