@@ -731,7 +731,8 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
   const [zoom, setZoom] = React.useState<{ url: string | null; source: string; caption: string; hue: number } | null>(null);
   const [drawerTab, setDrawerTab] = React.useState<DrawerTab>('description');
-  React.useEffect(() => setDrawerTab('description'), [pkg.key]);
+  const [descriptionMode, setDescriptionMode] = React.useState<'ai' | 'source'>('ai');
+  React.useEffect(() => { setDrawerTab('description'); setDescriptionMode('ai'); }, [pkg.key]);
   const descriptionText = preview?.description || detail?.description || null;
   const descriptionBody = descriptionText
     ? descriptionText.replace(/\r\n/g, '\n').replace(/\n/g, '\n').replace(/<\s*br\s*\/?\s*>/gi, '\n')
@@ -744,6 +745,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
   if (review?.source === 'store') tabs.push({ id: 'product', label: 'Product Update' });
   if (review?.source === 'patreon') tabs.push({ id: 'patreon', label: 'Patreon Post' });
   const activeTab = tabs.some((tab) => tab.id === drawerTab) ? drawerTab : tabs[0]?.id;
+  const showAiDescription = Boolean(summary) && descriptionMode === 'ai';
   const links = React.useMemo(() => {
     const found: { label: string; url: string }[] = [];
     const add = (label: string, url: string | null | undefined) => {
@@ -877,8 +879,20 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
                     >
                       <RefreshCw size={14} className={summaryBusy ? 'spin' : undefined} />
                     </button>
-                    <h4>Description{summary ? ' · AI' : ''}</h4>
-                    {summary ? (
+                    <div className="description-heading">
+                      <h4>Description{showAiDescription ? ' · AI' : ''}</h4>
+                      {summary && (
+                        <button
+                          className="description-mode-glyph"
+                          type="button"
+                          disabled={!descriptionBody}
+                          title={showAiDescription ? 'Show original description' : 'Show AI description'}
+                          aria-label={showAiDescription ? 'Show original description' : 'Show AI description'}
+                          onClick={() => setDescriptionMode(showAiDescription ? 'source' : 'ai')}
+                        >{showAiDescription ? <FileText size={14} /> : <Sparkles size={14} />}</button>
+                      )}
+                    </div>
+                    {summary && showAiDescription ? (
                       <>
                         <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
                         <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
