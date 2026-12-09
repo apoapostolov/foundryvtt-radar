@@ -588,7 +588,42 @@ export function PackageTable({ items, onOpen, onWatch, onFavorite }: {
   );
 }
 
-export function ActivityFeed({ events, onOpen, onReview }: { events: FeedEvent[]; onOpen: (key: string) => void; onReview: (eventId: number) => void }) {
+export function ActivityFeed({ events, packages, onOpen, onReview }: { events: FeedEvent[]; packages: Package[]; onOpen: (key: string) => void; onReview: (eventId: number) => void }) {
+  const [hover, setHover] = React.useState<{ pkg: Package; left: number; top: number } | null>(null);
+  const timer = React.useRef<number | null>(null);
+  const last = React.useRef({ x: 0, y: 0 });
+
+  React.useEffect(() => {
+    const close = () => setHover(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('keydown', close);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('keydown', close);
+    };
+  }, []);
+
+  const show = (event: FeedEvent, mouse: React.MouseEvent<HTMLElement>) => {
+    if (timer.current) window.clearTimeout(timer.current);
+    const pkg = packages.find((item) => item.key === event.package_key) || {
+      key: event.package_key, name: event.name, type: event.type, slug: event.slug,
+      version: event.payload.to || event.payload.version || '',
+    } as Package;
+    if (hover?.pkg.key === pkg.key && Math.abs(mouse.clientX - last.current.x) < 12 && Math.abs(mouse.clientY - last.current.y) < 12) return;
+    last.current = { x: mouse.clientX, y: mouse.clientY };
+    setHover({
+      pkg,
+      left: Math.max(12, Math.min(mouse.clientX + 16, window.innerWidth - 480)),
+      top: Math.max(12, Math.min(mouse.clientY + 16, window.innerHeight - 560)),
+    });
+  };
+  const hide = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setHover(null), 200);
+  };
+  const keep = () => { if (timer.current) window.clearTimeout(timer.current); };
+
   return (
     <div className="feed">
       {events.map((event) => (
@@ -608,7 +643,7 @@ export function ActivityFeed({ events, onOpen, onReview }: { events: FeedEvent[]
           <span className={`feed-dot ${event.kind}`}>
             {event.kind === 'new' ? <Sparkles size={14} /> : <GitBranch size={14} />}
           </span>
-          <span className="feed-body">
+          <span className="feed-body" onMouseEnter={(mouse) => show(event, mouse)} onMouseLeave={hide}>
             <strong>{event.name || event.package_key}</strong>
             <span>{event.kind === 'new'
               ? `first appeared in the catalog at ${event.payload.version || 'unknown version'}`
@@ -624,6 +659,14 @@ export function ActivityFeed({ events, onOpen, onReview }: { events: FeedEvent[]
           <time>{relative(event.at)}</time>
         </div>
       ))}
+      {hover && (
+        <RowHover
+          pkg={hover.pkg}
+          position={{ left: hover.left, top: hover.top }}
+          onClose={() => setHover(null)}
+          onEnter={keep}
+        />
+      )}
     </div>
   );
 }

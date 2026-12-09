@@ -717,7 +717,7 @@ export default function App() {
           ) : view === 'activity' ? (
             <div className="panel activity-panel">
               <div className="panel-head"><h2>Catalog activity</h2><span>New arrivals and version updates as our snapshots see them</span></div>
-              <ActivityFeed events={events} onOpen={openPackage} onReview={(eventId) => { setSelectedKey(null); setReviewEventId(eventId); }} />
+              <ActivityFeed events={events} packages={items} onOpen={openPackage} onReview={(eventId) => { setSelectedKey(null); setReviewEventId(eventId); }} />
             </div>
           ) : (
             <>
