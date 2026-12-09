@@ -237,7 +237,7 @@ const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label:
     { id: 'installedModules', label: 'Installed modules', icon: PackageIcon },
     { id: 'updates', label: 'Updates available', icon: RefreshCw },
     { id: 'history', label: 'Update history', icon: History },
-    { id: 'hidden', label: 'Muted', icon: EyeOff },
+    { id: 'hidden', label: 'Muted packages', icon: EyeOff },
     { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
   { label: 'Sources', items: [
