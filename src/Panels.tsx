@@ -673,19 +673,11 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
         <div className="local-systems">
           <table className="local-systems-table">
             <thead>
-              <tr><th /><th /><th>System</th><th>Installed</th><th>Catalog</th><th>Updated</th><th>Mods</th></tr>
+              <tr><th /><th>System</th><th>Installed</th><th>Catalog</th><th>Updated</th><th>Mods</th></tr>
             </thead>
             <tbody>
               {systems.map((system) => (
                 <tr key={system.id}>
-                  <td>
-                    <button
-                      className="local-modules-glyph"
-                      onClick={() => onSelect(system.id)}
-                      aria-label={`View modules for ${system.title || system.id}`}
-                      title={`View modules for ${system.title || system.id}`}
-                    ><Package size={15} /></button>
-                  </td>
                   <td>
                     <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
                       <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
@@ -701,7 +693,7 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
                       onClick={() => onSelect(system.id)}
                       aria-label={`View ${system.moduleCount || 0} modules for ${system.title || system.id}`}
                       title={`View modules for ${system.title || system.id}`}
-                    >{system.moduleCount || 0} mods</button>
+                    ><Package size={12} /> {system.moduleCount || 0}</button>
                   </td>
                 </tr>
               ))}

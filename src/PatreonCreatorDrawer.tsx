@@ -75,14 +75,11 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
                       return (
                         <div className={`tier-widget tier-${grade}`} key={tier.id} tabIndex={0} title={tier.benefits || 'No benefits listed'}>
                           <div className="tier-portrait">
-                            {tier.imageUrl
-                              ? <img src={tier.imageUrl} alt="" loading="lazy" />
-                              : <span>{tier.name.slice(0, 1).toUpperCase()}</span>}
-                            <em>{grade}</em>
-                          </div>
-                          <div className="tier-details">
-                            <strong>{tier.name}</strong>
-                            <span>{tierCost(tier)}</span>
+                            {tier.imageUrl && <img src={tier.imageUrl} alt="" loading="lazy" />}
+                            <div className="tier-main">
+                              <strong>{tier.name}</strong>
+                              <span>{tierCost(tier)}</span>
+                            </div>
                           </div>
                           <div className="tier-benefits">{tier.benefits || 'No benefits listed for this tier.'}</div>
                         </div>
