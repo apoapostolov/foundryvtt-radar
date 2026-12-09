@@ -390,7 +390,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSo
             <option value="">All</option>
             <option value="pending">Pending Update</option>
             <option value="installed">Installed</option>
-            <option value="uninstalled">Uninstalled</option>
+            <option value="uninstalled">Not Installed</option>
           </select>
         </div>
         <div className="generation">

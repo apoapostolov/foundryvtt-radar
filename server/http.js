@@ -125,7 +125,15 @@ function withDerived(packageRow, settings, postAt = null) {
   return { ...packageRow, isNew, isChanged, postAt, recentPost: Boolean(recentPost), recency: Math.round(recency), score };
 }
 
-function storePackage(row, settings) {
+const normalizeStoreMatch = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+function storeCatalogMatch(row, bySlug, byTitle) {
+  const byKey = bySlug.get(`module:${row.slug}`);
+  if (byKey) return byKey;
+  return (byTitle.get(normalizeStoreMatch(row.title)) || [])[0] || null;
+}
+
+function storePackage(row, settings, match = null) {
   const base = {
     key: row.key,
     type: 'module',
@@ -145,13 +153,13 @@ function storePackage(row, settings) {
     last_seen_at: row.last_seen_at,
     changed_at: null,
     absent_since: null,
-    watch: 0,
-    muted: 0,
-    installed: 0,
-    favorite: 0,
-    ignoreUpdates: 0,
-    userLabels: [],
-    note: '',
+    watch: match?.watch || 0,
+    muted: match?.muted || 0,
+    installed: match?.installed || 0,
+    favorite: match?.favorite || 0,
+    ignoreUpdates: match?.ignoreUpdates || 0,
+    userLabels: match?.userLabels || [],
+    note: match?.note || '',
     source: 'store',
     price: row.price,
     currency: row.currency,
@@ -479,49 +487,76 @@ async function handleApi(req, res, url) {
 
     const postRows = getDb().prepare('SELECT package_key, MAX(published_at) AS at FROM patreon_posts WHERE package_key IS NOT NULL GROUP BY package_key').all();
     const postMap = new Map(postRows.map((row) => [row.package_key, row.at]));
+    const installedParam = searchParams.get('installed');
+    const watch = searchParams.get('watch') === '1';
+    const muted = searchParams.get('muted') === null ? false : searchParams.get('muted') === '1';
+    const userLabel = searchParams.get('userLabel') || null;
+    const favorite = searchParams.get('favorite') === '1';
+    const compatible = searchParams.get('compatible') === '1';
+    const ignoredUpdates = searchParams.get('ignoreUpdates') === '1';
+    const system = searchParams.get('system') || null;
+    const pending = searchParams.get('pending') === '1';
+    const onlyNew = searchParams.get('new') === '1';
+    const onlyChanged = searchParams.get('changed') === '1';
+    const pendingKeys = new Set(pending ? availableUpdates().map((item) => item.key) : []);
 
     let items = source === 'store' ? [] : filterPackages({
       types,
       q,
       generation: searchParams.get('generation') || null,
       label: searchParams.get('label') || null,
-      userLabel: searchParams.get('userLabel') || null,
-      watch: searchParams.get('watch') === '1',
-      muted: searchParams.get('muted') === null ? false : searchParams.get('muted') === '1',
+      userLabel,
+      watch,
+      muted,
       includeAbsent: searchParams.get('absent') === '1',
-      favorite: searchParams.get('favorite') === '1',
-      compatible: searchParams.get('compatible') === '1',
-      ignoredUpdates: searchParams.get('ignoreUpdates') === '1',
-      system: searchParams.get('system') || null,
-      installed: searchParams.get('installed') === '1' ? true : searchParams.get('installed') === '0' ? false : null,
+      favorite,
+      compatible,
+      ignoredUpdates,
+      system,
+      installed: installedParam === '1' ? true : installedParam === '0' ? false : null,
     }).map((pkg) => withDerived({ ...pkg, source: 'public' }, settings, postMap.get(pkg.key) || null));
 
-    if (searchParams.get('pending') === '1') {
-      const pending = new Set(availableUpdates().map((item) => item.key));
-      items = items.filter((item) => pending.has(item.key));
-    }
-    if (searchParams.get('new') === '1') items = items.filter((item) => item.isNew);
-    if (searchParams.get('changed') === '1') items = items.filter((item) => item.isChanged);
+    if (pending) items = items.filter((item) => pendingKeys.has(item.key));
+    if (onlyNew) items = items.filter((item) => item.isNew);
+    if (onlyChanged) items = items.filter((item) => item.isChanged);
 
     if (source !== 'public') {
       const needle = q.toLowerCase();
       const generation = searchParams.get('generation');
       const label = searchParams.get('label');
-      const installed = searchParams.get('installed');
+      const catalogRows = allPackages();
+      const catalogBySlug = new Map(catalogRows.map((row) => [row.key, row]));
+      const catalogByTitle = new Map();
+      for (const row of catalogRows) {
+        const key = normalizeStoreMatch(row.name);
+        if (!catalogByTitle.has(key)) catalogByTitle.set(key, []);
+        catalogByTitle.get(key).push(row);
+      }
+      const systemRows = getDb().prepare('SELECT package_key, system_id FROM module_systems').all();
+      const favoriteSystems = new Set(getLocalSystems().filter((row) => row.favorite).map((row) => row.id));
+      const compatibleKeys = new Set(systemRows.filter((row) => favoriteSystems.has(row.system_id)).map((row) => row.package_key));
+      const systemKeys = new Set(system === null ? [] : systemRows.filter((row) => row.system_id === system).map((row) => row.package_key));
       let storeItems = storeProducts(2000, sort === 'updated' ? 'updated' : 'seen').items
-        .filter((row) => !types.length || types.includes('module'))
-        .filter((row) => !generation || row.verified_version === generation)
-        .filter((row) => !label || ['premium', 'store'].includes(label))
-        .filter((row) => installed !== '1')
-        .filter((row) => !needle || [row.title, row.creator, row.description_full, row.description, ...(row.tags || [])]
+        .map((row) => ({ row, match: storeCatalogMatch(row, catalogBySlug, catalogByTitle) }))
+        .filter(({ row, match }) => !types.length || types.includes('module'))
+        .filter(({ row }) => !generation || row.verified_version === generation)
+        .filter(({ row }) => !label || ['premium', 'store'].includes(label))
+        .filter(({ row }) => !needle || [row.title, row.creator, row.description_full, row.description, ...(row.tags || [])]
           .some((value) => String(value || '').toLowerCase().includes(needle)))
-        .map((row) => storePackage(row, settings));
-      if (searchParams.get('watch') === '1' || searchParams.get('muted') === '1'
-        || searchParams.get('favorite') === '1' || searchParams.get('compatible') === '1'
-        || searchParams.get('ignoreUpdates') === '1' || searchParams.get('system')
-        || searchParams.get('userLabel') || searchParams.get('absent') === '1'
-        || searchParams.get('pending') === '1' || searchParams.get('new') === '1'
-        || searchParams.get('changed') === '1') storeItems = [];
+        .filter(({ match }) => installedParam !== '1' || Boolean(match?.installed))
+        .filter(({ match }) => installedParam !== '0' || !match?.installed)
+        .filter(({ match }) => !watch || Boolean(match?.watch))
+        .filter(({ match }) => muted === Boolean(match?.muted))
+        .filter(({ match }) => !favorite || Boolean(match?.favorite))
+        .filter(({ match }) => !ignoredUpdates || Boolean(match?.ignoreUpdates))
+        .filter(({ match }) => !userLabel || (match?.userLabels || []).includes(userLabel))
+        .filter(({ match }) => !compatible || compatibleKeys.has(match?.key))
+        .filter(({ match }) => !system || systemKeys.has(match?.key))
+        .filter(({ match }) => !pending || pendingKeys.has(match?.key))
+        .filter(() => searchParams.get('absent') !== '1')
+        .map(({ row, match }) => storePackage(row, settings, match));
+      if (onlyNew) storeItems = storeItems.filter((item) => item.isNew);
+      if (onlyChanged) storeItems = storeItems.filter((item) => item.isChanged);
       items.push(...storeItems);
     }
 
