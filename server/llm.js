@@ -406,6 +406,7 @@ function evidenceFor(key) {
   if (!pkg) throw new Error('Package not found');
   const detail = getDetail(key) || {};
   const capability = detail.capability || (detail.description ? capabilityFromCatalog({ ...detail, labels: pkg.labels }) : null);
+  if (capability) { capability.systems ||= []; capability.requires ||= []; }
   const systems = getModuleSystems(key).map((row) => row.system_id);
   const post = getDb().prepare('SELECT title, published_at, url FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(key) || null;
   const capabilityFacts = [];

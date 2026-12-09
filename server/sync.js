@@ -1,5 +1,5 @@
 import { CATALOG, USER_AGENT } from './config.js';
-import { parseDetail, parseLastPage, parseListing } from './parse.js';
+import { capabilityFromCatalog, parseDetail, parseLastPage, parseListing } from './parse.js';
 import {
   createSnapshot,
   finishSnapshot,
@@ -141,12 +141,17 @@ export async function runSync() {
 
 export async function fetchDetail(key, force = false) {
   const cached = getDb().prepare('SELECT payload, fetched_at FROM detail_cache WHERE package_key = ?').get(key);
-  if (cached && !force) return { ...JSON.parse(cached.payload), fetchedAt: cached.fetched_at, cached: true };
-
   const pkg = getPackage(key);
+  const normalize = (detail) => {
+    if (!detail) return detail;
+    const capability = detail.capability || (detail.description ? capabilityFromCatalog({ ...detail, labels: pkg?.labels }) : null);
+    if (capability) { capability.systems ||= []; capability.requires ||= []; }
+    return { ...detail, capability };
+  };
+  if (cached && !force) return { ...normalize(JSON.parse(cached.payload)), fetchedAt: cached.fetched_at, cached: true };
   if (!pkg) return null;
   const html = await fetchText(`https://foundryvtt.com/packages/${pkg.slug}`);
   const detail = parseDetail(html);
   saveDetail(key, detail);
-  return { ...detail, fetchedAt: new Date().toISOString(), cached: false };
+  return { ...normalize(detail), fetchedAt: new Date().toISOString(), cached: false };
 }

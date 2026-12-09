@@ -452,7 +452,7 @@ async function handleApi(req, res, url) {
       const detail = getDetail(key);
       const history = getEvents({ key, limit: 100 });
       const post = getDb().prepare('SELECT published_at, url FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(key);
-      const capability = detail?.capability || (detail ? capabilityFromCatalog({ ...detail, labels: pkg.labels }) : null);
+      const capability = detail ? { systems: [], requires: [], ...(detail.capability || capabilityFromCatalog({ ...detail, labels: pkg.labels })) } : null;
       return sendJson(res, 200, { package: withDerived(pkg, settings, post?.published_at || null), detail, history, systems: getModuleSystems(key), post, capability });
     }
     if (method === 'POST') {

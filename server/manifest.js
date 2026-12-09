@@ -29,6 +29,7 @@ export function capabilityFromManifest(manifest) {
       maximum: compatibility.maximum ?? null,
       source: 'manifest',
     },
+    systems: manifestSystems(manifest).map((id) => ({ id, source: 'manifest' })),
     requires,
     protection: manifest.protected ? 'protected' : 'free',
     directInstall: Boolean(manifest.download) && !manifest.protected,

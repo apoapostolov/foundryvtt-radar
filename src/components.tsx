@@ -189,7 +189,7 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
         <div className="hover-facts">
           <span>Foundry {detail.capability.core.minimum || '?'}{detail.capability.core.maximum ? ` - ${detail.capability.core.maximum}` : '+'}</span>
           {detail.capability.core.verified && <span>verified {detail.capability.core.verified}</span>}
-          {detail.capability.systems.slice(0, 2).map((system) => <span key={system.id}>{system.id}</span>)}
+          {(detail.capability.systems || []).slice(0, 2).map((system) => <span key={system.id}>{system.id}</span>)}
         </div>
       )}
       {!summary && preview?.description && <p>{preview.description}</p>}
