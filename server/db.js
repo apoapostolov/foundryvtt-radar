@@ -409,7 +409,8 @@ export function getPackage(key) {
   if (!row) return null;
   const state = getDb().prepare('SELECT * FROM user_state WHERE package_key = ?').get(key);
   const local = getDb().prepare('SELECT favorite FROM local_systems WHERE package_key = ?').get(key);
-  return hydrate({ ...row, ...state, favorite: row.type === 'system' ? (local?.favorite ?? state?.favorite ?? 0) : (state?.favorite ?? 0), user_labels: state?.labels ?? null });
+  const { updated_at: stateUpdatedAt, ...userState } = state || {};
+  return hydrate({ ...row, ...userState, favorite: row.type === 'system' ? (local?.favorite ?? state?.favorite ?? 0) : (state?.favorite ?? 0), user_labels: state?.labels ?? null });
 }
 
 function hydrate(row) {
