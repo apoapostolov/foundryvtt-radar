@@ -23,7 +23,7 @@ export const USER_AGENT = 'FoundryRadar/0.1 (local discovery console; personal u
 export const FOUNDRY_DATA = process.env.RADAR_FOUNDRY_DATA || 'C:/FoundryData.14/Data';
 
 export const DEFAULT_SETTINGS = {
-  syncIntervalMinutes: 60,
+  syncIntervalMinutes: 180,
   newWindowHours: 72,
   changedWindowHours: 168,
   patreonSyncIntervalDays: 1,

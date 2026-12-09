@@ -25,7 +25,7 @@ Foundry Sonar 14.0.0 is the first public release. It brings package discovery, u
 
 ## Features
 
-- Catalog snapshots. Sonar saves dated public directory snapshots in SQLite, refreshed every 60 minutes or with Sync now.
+- Catalog snapshots. Sonar saves dated public directory snapshots in SQLite, refreshed every 180 minutes or with Sync now.
 - Browse and filter. Search by name, filter by type, Foundry version and compatibility, and sort each view its own way.
 - Package details. Read descriptions, release notes, changelogs, product updates and Patreon posts with cached artwork and hover previews.
 
