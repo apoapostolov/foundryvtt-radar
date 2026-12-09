@@ -50,6 +50,7 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
   const postAgeMs = newestPost ? Date.now() - Date.parse(newestPost) : null;
   const postAgeMonths = postAgeMs === null ? null : postAgeMs / (1000 * 60 * 60 * 24 * 30);
   const creatorAgeTag = postAgeMonths === null ? null : postAgeMonths >= 12 ? 'dead' : postAgeMonths >= 3 ? 'abandoned' : postAgeMonths >= 1 ? 'stale' : null;
+  const creatorAgeTitle = creatorAgeTag === 'stale' ? 'No posts for at least 1 month' : creatorAgeTag === 'abandoned' ? 'No posts for at least 3 months' : creatorAgeTag === 'dead' ? 'No posts for at least 12 months' : '';
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -68,7 +69,7 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
               </div>
               <div className="creator-meta">
                 <span className="review-source"><Users size={12} /> Patreon creator</span>
-                {creatorAgeTag && <span className={`creator-age-chip ${creatorAgeTag}`}>{creatorAgeTag}</span>}
+                {creatorAgeTag && <span className={`creator-age-chip ${creatorAgeTag}`} title={creatorAgeTitle} aria-label={creatorAgeTitle}>{creatorAgeTag}</span>}
                 {data.url && <a href={data.url} target="_blank" rel="noreferrer">Open creator page <ExternalLink size={12} /></a>}
               </div>
               <div className="creator-stats">

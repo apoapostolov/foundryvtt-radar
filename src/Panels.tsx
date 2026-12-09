@@ -151,6 +151,13 @@ function postAccess(post: PatreonPost): 'public' | 'unlocked' | 'locked' {
   return 'locked';
 }
 
+function creatorAgeTitle(tag: string | null): string {
+  if (tag === 'stale') return 'No posts for at least 1 month';
+  if (tag === 'abandoned') return 'No posts for at least 3 months';
+  if (tag === 'dead') return 'No posts for at least 12 months';
+  return '';
+}
+
 export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
@@ -221,7 +228,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                     <div className="creator-card-head">
                       <strong className="creator-card-name">{creator.name || creator.id}</strong>
                       {creatorAgeTag(creator.last_post_at) && (
-                        <span className={`creator-age-chip ${creatorAgeTag(creator.last_post_at)}`}>{creatorAgeTag(creator.last_post_at)}</span>
+                        <span className={`creator-age-chip ${creatorAgeTag(creator.last_post_at)}`} title={creatorAgeTitle(creatorAgeTag(creator.last_post_at))} aria-label={creatorAgeTitle(creatorAgeTag(creator.last_post_at))}>{creatorAgeTag(creator.last_post_at)}</span>
                       )}
                       {creator.url && (
                         <a className="creator-card-link" href={creator.url} target="_blank" rel="noreferrer" title={`Open ${creator.name || creator.id} in a new tab`} aria-label={`Open ${creator.name || creator.id} in a new tab`} onClick={(event) => event.stopPropagation()}>
@@ -246,7 +253,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                       <span className="creator-table-name">
                         <button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button>
                         {creatorAgeTag(creator.last_post_at) && (
-                          <span className={`creator-age-chip ${creatorAgeTag(creator.last_post_at)}`}>{creatorAgeTag(creator.last_post_at)}</span>
+                          <span className={`creator-age-chip ${creatorAgeTag(creator.last_post_at)}`} title={creatorAgeTitle(creatorAgeTag(creator.last_post_at))} aria-label={creatorAgeTitle(creatorAgeTag(creator.last_post_at))}>{creatorAgeTag(creator.last_post_at)}</span>
                         )}
                       </span>
                     </td>
