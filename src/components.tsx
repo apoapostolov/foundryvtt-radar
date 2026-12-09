@@ -611,7 +611,7 @@ export function ActivityFeed({ events, onOpen, onReview }: { events: FeedEvent[]
           <span className="feed-actions">
             {event.hasReview && (
               <button className="ghost feed-review" onClick={(buttonEvent) => { buttonEvent.stopPropagation(); onReview(event.id); }}>
-                <FileText size={13} /> Review Changes
+                <FileText size={13} /> What's New
               </button>
             )}
             <time>{relative(event.at)}</time>
