@@ -4,6 +4,8 @@ Foundry VTT Radar is a local discovery console for Foundry VTT systems, modules 
 
 The interface reads only cached data. A background collector snapshots the directory every 60 minutes by default, and **Sync now** starts a snapshot on demand. Package ranking uses a discovery score driven by update recency, first appearance and version updates. The table starts with 300 rows and can load the rest of the catalog in steps.
 
+Current release: 0.1.0.
+
 ![Foundry VTT Radar](assets/hero.png)
 
 ## Get started
@@ -86,6 +88,8 @@ There is no public JSON API for the Foundry package directory. The collector fet
 
 ## Documentation
 
+- [Release notes for 0.1.0](docs/release-notes/0.1.0.md)
+- [Changelog](CHANGELOG.md)
 - [How catalog data is collected](docs/catalog-data.md)
 - [Updates and local installs](docs/updates-and-local-installs.md)
 - [MCP server setup](mcp-server/README.md)
