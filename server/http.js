@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { DATA_DIR, DB_PATH, HOST, PORT, ROOT } from './config.js';
+import { exportBackup, importBackup, finishImport, listBackups } from './backup.js';
 import {
   addPreset,
   allPackages,
   deletePreset,
   filterPackages,
+  closeDb,
   getDb,
   getEvents,
   getPackage,
@@ -18,6 +20,7 @@ import {
   getModuleSystems,
   listPresets,
   listSnapshots,
+  openDb,
   saveUserState,
   setLocalSystemFavorite,
   setSettings,
@@ -96,10 +99,14 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
-async function readBody(req) {
+async function readRaw(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
-  const raw = Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
+}
+
+async function readBody(req) {
+  const raw = (await readRaw(req)).toString('utf8');
   return raw ? JSON.parse(raw) : {};
 }
 
@@ -689,6 +696,43 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/snapshots' && method === 'GET') {
     return sendJson(res, 200, { items: listSnapshots(20) });
+  }
+
+  if (pathname === '/api/backup/export' && method === 'GET') {
+    const file = exportBackup();
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${path.basename(file)}"`,
+      'Cache-Control': 'no-store',
+    });
+    const stream = fs.createReadStream(file);
+    stream.on('close', () => fs.rmSync(file, { force: true }));
+    return stream.pipe(res);
+  }
+
+  if (pathname === '/api/backup/create' && method === 'POST') {
+    const file = exportBackup();
+    return sendJson(res, 200, { path: file, name: path.basename(file), createdAt: new Date().toISOString() });
+  }
+
+  if (pathname === '/api/backup/list' && method === 'GET') {
+    return sendJson(res, 200, { items: listBackups() });
+  }
+
+  if (pathname === '/api/backup/import' && method === 'POST') {
+    try {
+      const prepared = importBackup(await readRaw(req));
+      closeDb();
+      try {
+        finishImport(prepared.temp);
+        openDb();
+      } catch (error) {
+        openDb();
+        throw error;
+      }
+      return sendJson(res, 200, { importedAt: new Date().toISOString(), backupPath: prepared.backup });
+    }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/settings' && method === 'GET') {

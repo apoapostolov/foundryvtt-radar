@@ -58,11 +58,19 @@ Use `radar_search` for catalog discovery. Pass `query`, `type`, `generation`, `i
 
 Use `radar_get_package` for one package. It returns package facts, capability data, and a `links` array. The links include Foundry catalog, source or Patreon creator page, manifest, Patreon post, purchase page, and author page. Use `radar_preview` for the source description and ordered media.
 
-Use `radar_store` for public Foundry Store products with prices and product-page links. Use `radar_updates` for installed modules with newer versions and update history. Use `radar_local` for detected local systems and modules.
+Use `radar_store` for public Foundry Store products with prices and product-page links. Use `radar_updates` for installed modules with newer versions and update history. Use `radar_local` for detected local systems and modules. Use `radar_foundry_status` and `radar_foundry_data` for the browser-captured Store session. Use `radar_local_test` before changing the remote Foundry URL.
+
+Remote Foundry access is read-only. Install, update, uninstall, rollback, and scan actions operate on the configured local Foundry data folder.
+
+## Patreon and cached content
+
+Call `radar_patreon_health` first for account state, post sync, identify, product discovery, and cache health. Use `radar_patreon_creators`, `radar_patreon_posts`, and `radar_patreon_creator` to read cached data. Use `radar_patreon_post_sync` for post indexing, `radar_patreon_identify` for post classification, and `radar_patreon_product_discovery` for product extraction. Read their matching `_status` tools until `running` is false.
+
+Use `radar_cache_stats` for cache size and `radar_settings_get` with `radar_settings_update` for non-secret settings. Use `radar_backup_create`, `radar_backup_list`, and `radar_backup_import` for database maintenance. Backup import replaces the local database after validation, so use it only on explicit request.
 
 ## Sync
 
-Call `radar_sync` to force the catalog, store, and Patreon feeds to refresh. Call `radar_sync_status` until `running` is false. Sync first after changing settings or scraping rules.
+Call `radar_sync` to force the catalog, store, and Patreon feeds to refresh. Call `radar_sync_status` until `running` is false. Sync first after changing settings or scraping rules. Use `radar_store_sync` for the Store feed alone. Use `radar_patreon_sync` for Patreon metadata and post indexing alone.
 
 ## Change local packages
 

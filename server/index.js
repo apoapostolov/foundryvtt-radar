@@ -1,4 +1,5 @@
 import { allPackages, openDb } from './db.js';
+import { startBackupScheduler } from './backup.js';
 import { startServer } from './http.js';
 import { configureSchedule, runSync } from './sync.js';
 import { syncStoreFeed } from './foundry-store-feed.js';
@@ -6,6 +7,7 @@ import { syncStoreFeed } from './foundry-store-feed.js';
 openDb();
 startServer();
 configureSchedule();
+startBackupScheduler();
 
 if (allPackages().length === 0) {
   console.log('Empty catalog, running the first sync now.');

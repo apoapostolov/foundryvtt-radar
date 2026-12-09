@@ -441,6 +441,7 @@ const postJob = {
   tiersSeen: 0,
   errors: [],
   identified: null,
+  discovered: null,
 };
 
 export function postSyncStatus() {
@@ -615,6 +616,7 @@ async function syncPatreonPosts(campaignId = null) {
     tiersSeen: 0,
     errors: [],
     identified: null,
+    discovered: null,
   });
   emit({ phase: 'patreon-posts-start' });
   try {
@@ -725,6 +727,10 @@ async function syncPatreonPosts(campaignId = null) {
     if (getSettings().patreonAutoIdentify) {
       try { postJob.identified = await identifyPatreonPosts(getUnclassifiedPatreonPosts().length); }
       catch (error) { postJob.errors.push(`identify: ${error.message}`); }
+    }
+    if (getSettings().patreonAutoDiscover) {
+      const started = startProductDiscovery(500);
+      postJob.discovered = { started, ...productDiscoveryStatus() };
     }
   } catch (error) {
     postJob.errors.push(error.message);

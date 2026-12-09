@@ -237,6 +237,7 @@ export interface PatreonPostSyncStatus {
   tiersSeen: number;
   errors: string[];
   identified: { processed: number; relevant: number; errors: string[] } | null;
+  discovered: PatreonProductDiscoveryStatus | null;
 }
 
 export interface PatreonCreator {

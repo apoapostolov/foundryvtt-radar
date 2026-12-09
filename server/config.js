@@ -46,4 +46,5 @@ export const DEFAULT_SETTINGS = {
   cachePatreonMetadata: true,
   cachePatreonImages: true,
   cachePeriodDays: 30,
+  autoBackupDays: 7,
 };
