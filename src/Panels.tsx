@@ -671,21 +671,35 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
           <button className="ghost" onClick={onScan} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Scanning' : 'Rescan'}</button>
         </div>
         <div className="local-systems">
-          {systems.map((system) => (
-            <div className="local-system" key={system.id}>
-              <button
-                className="local-modules-glyph"
-                onClick={() => onSelect(system.id)}
-                aria-label={`View modules for ${system.title || system.id}`}
-                title={`View modules for ${system.title || system.id}`}
-              ><Package size={15} /></button>
-              <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
-                <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
-              </button>
-              <span className="local-system-title">{system.title || system.id}<small>{system.id} · installed v{system.version || '?'} · catalog v{system.availableVersion || '?'} · updated {system.availableUpdatedAt ? relative(system.availableUpdatedAt) : 'unknown'}</small></span>
-              <span className="local-module-chip">{system.moduleCount || 0} mods</span>
-            </div>
-          ))}
+          <table className="local-systems-table">
+            <thead>
+              <tr><th /><th /><th>System</th><th>Installed</th><th>Catalog</th><th>Updated</th><th>Mods</th></tr>
+            </thead>
+            <tbody>
+              {systems.map((system) => (
+                <tr key={system.id}>
+                  <td>
+                    <button
+                      className="local-modules-glyph"
+                      onClick={() => onSelect(system.id)}
+                      aria-label={`View modules for ${system.title || system.id}`}
+                      title={`View modules for ${system.title || system.id}`}
+                    ><Package size={15} /></button>
+                  </td>
+                  <td>
+                    <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
+                      <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
+                    </button>
+                  </td>
+                  <td><span className="local-system-title">{system.title || system.id}<small>{system.id}</small></span></td>
+                  <td className="mono">{system.version || '-'}</td>
+                  <td className="mono">{system.availableVersion || '-'}</td>
+                  <td>{system.availableUpdatedAt ? relative(system.availableUpdatedAt) : 'unknown'}</td>
+                  <td><span className="local-module-chip">{system.moduleCount || 0} mods</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

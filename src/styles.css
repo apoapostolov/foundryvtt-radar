@@ -491,14 +491,15 @@ td.fresh { color: var(--signal); }
 .history-dot.error, .history-dot.failed { background: var(--amber); }
 .local-summary { display: flex; gap: 22px; color: var(--muted); font-size: 12px; }
 .local-summary strong { color: var(--text); }
-.local-system { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.local-systems-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.local-systems-table th, .local-systems-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.local-systems-table th { color: var(--faint); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.local-systems-table th:first-child, .local-systems-table th:nth-child(2), .local-systems-table td:first-child, .local-systems-table td:nth-child(2) { width: 34px; padding-right: 0; }
 .local-modules-glyph { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--faint); cursor: pointer; }
 .local-modules-glyph:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
-.local-system-title { flex: 1; color: var(--text); font-size: 12px; }
+.local-system-title { color: var(--text); font-size: 12px; }
 .local-system-title small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
-.local-module-chip { flex: 0 0 auto; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; white-space: nowrap; }
-.local-match { color: var(--signal); font-size: 10px; }
-.local-match.missing { color: var(--faint); }
+.local-module-chip { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; white-space: nowrap; }
 
 .sidebar-footer { margin-top: auto; border-top: 1px solid var(--line); padding: 11px 10px 2px; display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 10px; color: var(--faint); white-space: nowrap; }
 .sidebar-footer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
