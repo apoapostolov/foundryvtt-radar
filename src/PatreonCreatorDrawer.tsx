@@ -73,7 +73,7 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
                     {data.tiers.map((tier) => {
                       const grade = tierGrade(tier);
                       return (
-                        <div className={`tier-widget tier-${grade}`} key={tier.id} tabIndex={0} title={tier.benefits || 'No benefits listed'}>
+                        <div className={`tier-widget tier-${grade}`} key={tier.id} tabIndex={0} aria-label={`${tier.name}, ${tierCost(tier)} tier`}>
                           <div className="tier-portrait">
                             {tier.imageUrl && <img src={tier.imageUrl} alt="" loading="lazy" />}
                             <div className="tier-main">
