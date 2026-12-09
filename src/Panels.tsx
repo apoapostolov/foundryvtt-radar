@@ -3,7 +3,7 @@ import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, LayoutGrid, Li
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -277,19 +277,27 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
   );
 }
 
-export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onFoundryLogin, onFoundryCapture, onFoundryData, onFoundryDisconnect }: {
+export function ServicesPanel({ patreon, patreonConfig, foundry, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onSavePatreonConfig, onRemovePatreonConfig, onFoundryLogin, onFoundryCapture, onFoundryData, onFoundryDisconnect }: {
   patreon: PatreonStatus | null;
+  patreonConfig: PatreonConfig | null;
   foundry: FoundryStoreStatus | null;
   busy: boolean;
   message: string | null;
   onPatreonConnect: () => void;
   onPatreonSync: () => void;
   onPatreonDisconnect: () => void;
+  onSavePatreonConfig: (input: { clientId: string; clientSecret?: string; redirectUri: string }) => void;
+  onRemovePatreonConfig: () => void;
   onFoundryLogin: () => void;
   onFoundryCapture: () => void;
   onFoundryData: () => void;
   onFoundryDisconnect: () => void;
 }) {
+  const [showPatreonConfig, setShowPatreonConfig] = React.useState(false);
+  const [patreonForm, setPatreonForm] = React.useState({ clientId: '', clientSecret: '', redirectUri: '' });
+  React.useEffect(() => {
+    setPatreonForm({ clientId: patreonConfig?.clientId || '', clientSecret: '', redirectUri: patreonConfig?.redirectUri || '' });
+  }, [patreonConfig]);
   const foundryState = !foundry?.connected ? 'offline' : foundry.errorCount ? 'warning' : 'ok';
   const patreonState = patreon?.connected ? 'ok' : patreon?.configured ? 'warning' : 'offline';
   return (
@@ -318,9 +326,21 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
               {!patreon?.connected && <button className="primary" onClick={onPatreonConnect} disabled={busy || !patreon?.configured}><Link2 size={14} /> Connect Patreon</button>}
               {patreon?.connected && <button className="ghost" onClick={onPatreonSync} disabled={busy}><RefreshCw size={14} /> Sync posts</button>}
               {patreon?.connected && <button className="ghost" onClick={onPatreonDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
+              <button className="ghost" onClick={() => setShowPatreonConfig((current) => !current)} disabled={busy}>Configure</button>
             </div>
             {patreon?.connected && <span className="service-stats">{patreon.campaigns} creators · {patreon.posts} posts · {patreon.withLinks} links</span>}
           </div>
+          {showPatreonConfig && (
+            <div className="service-config">
+              <label><span>Client ID</span><input value={patreonForm.clientId} onChange={(event) => setPatreonForm((current) => ({ ...current, clientId: event.target.value }))} /></label>
+              <label><span>Client secret</span><input type="password" value={patreonForm.clientSecret} placeholder={patreonConfig?.hasSecret ? 'Saved secret' : ''} onChange={(event) => setPatreonForm((current) => ({ ...current, clientSecret: event.target.value }))} /></label>
+              <label><span>Redirect URI</span><input value={patreonForm.redirectUri} onChange={(event) => setPatreonForm((current) => ({ ...current, redirectUri: event.target.value }))} /></label>
+              <div className="service-config-actions">
+                <button className="primary" disabled={busy || !patreonForm.clientId.trim() || !patreonForm.redirectUri.trim()} onClick={() => onSavePatreonConfig(patreonForm)}>Save credentials</button>
+                <button className="ghost danger" disabled={busy} onClick={onRemovePatreonConfig}><Trash2 size={13} /> Remove</button>
+              </div>
+            </div>
+          )}
         </section>
         <section className="panel service-card">
           <div className="service-head">

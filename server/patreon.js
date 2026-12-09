@@ -27,8 +27,40 @@ const TOKEN_URL = 'https://www.patreon.com/api/oauth2/token';
 const HERO_DIR = path.join(DATA_DIR, 'patreon-images');
 const HERO_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'avif'];
 
+function credentials() {
+  const settings = getSettings();
+  const managed = settings.patreonCredentialsManaged === true;
+  return {
+    clientId: managed ? String(settings.patreonClientId || '') : PATREON.clientId,
+    clientSecret: managed ? String(settings.patreonClientSecret || '') : PATREON.clientSecret,
+    redirectUri: managed ? String(settings.patreonRedirectUri || '') : PATREON.redirectUri,
+  };
+}
+
 function configured() {
-  return Boolean(PATREON.clientId && PATREON.clientSecret);
+  const config = credentials();
+  return Boolean(config.clientId && config.clientSecret);
+}
+
+export function config() {
+  const current = credentials();
+  return { clientId: current.clientId, redirectUri: current.redirectUri, hasSecret: Boolean(current.clientSecret) };
+}
+
+export function saveConfig(input = {}) {
+  const current = credentials();
+  const patch = { patreonCredentialsManaged: true, patreonClientSecret: current.clientSecret };
+  if (typeof input.clientId === 'string') patch.patreonClientId = input.clientId.trim();
+  if (typeof input.clientSecret === 'string' && input.clientSecret.trim()) patch.patreonClientSecret = input.clientSecret.trim();
+  if (typeof input.redirectUri === 'string') patch.patreonRedirectUri = input.redirectUri.trim();
+  setSettings(patch);
+  return config();
+}
+
+export function clearConfig() {
+  setSettings({ patreonCredentialsManaged: true, patreonClientId: '', patreonClientSecret: '', patreonRedirectUri: '' });
+  clearPatreonAuth();
+  return config();
 }
 
 export function status() {
@@ -43,13 +75,14 @@ export function status() {
 }
 
 export function connectUrl() {
-  if (!configured()) throw new Error('Set PATREON_CLIENT_ID and PATREON_CLIENT_SECRET for the service, then restart it');
+  if (!configured()) throw new Error('Set the Patreon client ID and secret in Connected accounts first');
+  const creds = credentials();
   const state = crypto.randomBytes(16).toString('hex');
   setSettings({ patreonState: state });
   const params = new URLSearchParams({
     response_type: 'code',
-    client_id: PATREON.clientId,
-    redirect_uri: PATREON.redirectUri,
+    client_id: creds.clientId,
+    redirect_uri: creds.redirectUri,
     scope: 'identity identity.memberships campaigns campaigns.posts',
     state,
   });
@@ -75,12 +108,13 @@ export async function exchangeCode(code, state) {
   const expected = String(getSettings().patreonState || '');
   if (expected && state !== expected) throw new Error('OAuth state did not match');
 
+  const creds = credentials();
   const body = new URLSearchParams({
     code,
     grant_type: 'authorization_code',
-    client_id: PATREON.clientId,
-    client_secret: PATREON.clientSecret,
-    redirect_uri: PATREON.redirectUri,
+    client_id: creds.clientId,
+    client_secret: creds.clientSecret,
+    redirect_uri: creds.redirectUri,
   });
   const token = await request(TOKEN_URL, {
     method: 'POST',
@@ -103,11 +137,12 @@ async function accessToken() {
   if (auth.expires_at && Date.parse(auth.expires_at) > Date.now() + 60000) return auth.access_token;
   if (!auth.refresh_token) return auth.access_token;
 
+  const creds = credentials();
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: auth.refresh_token,
-    client_id: PATREON.clientId,
-    client_secret: PATREON.clientSecret,
+    client_id: creds.clientId,
+    client_secret: creds.clientSecret,
   });
   const token = await request(TOKEN_URL, {
     method: 'POST',

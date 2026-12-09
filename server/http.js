@@ -271,6 +271,19 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, foundryStore.disconnect());
   }
 
+  if (pathname === '/api/patreon/config' && method === 'GET') {
+    return sendJson(res, 200, patreon.config());
+  }
+
+  if (pathname === '/api/patreon/config' && method === 'POST') {
+    try { return sendJson(res, 200, patreon.saveConfig(await readBody(req))); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/patreon/config' && method === 'DELETE') {
+    return sendJson(res, 200, patreon.clearConfig());
+  }
+
   if (pathname === '/api/patreon/status' && method === 'GET') {
     return sendJson(res, 200, patreon.status());
   }

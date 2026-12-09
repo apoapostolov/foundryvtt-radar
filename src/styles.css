@@ -767,6 +767,10 @@ td.fresh { color: var(--signal); }
 .service-status.ok { background: rgba(126, 231, 135, .1); color: var(--signal); }
 .service-stats { margin-top: 0; color: var(--faint); font-size: 10px; white-space: nowrap; text-align: right; }
 .service-action-row { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.service-config { display: grid; gap: 10px; margin-top: 14px; }
+.service-config label { display: grid; gap: 4px; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.service-config input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: rgba(4, 8, 13, 0.55); color: var(--text); font-size: 11px; }
+.service-config-actions { display: flex; gap: 8px; }
 .service-actions { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
 .service-actions button { min-height: 31px; padding: 0 11px; font-size: 11px; }
 @media (max-width: 900px) { .services-grid { grid-template-columns: 1fr; } }

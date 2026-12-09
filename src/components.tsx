@@ -1248,8 +1248,8 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
   );
 }
 
-export function TopBar({ onSync, syncing, syncPhase, onSettings, onAi, onServices, onOperations, activeOperations }: {
-  onSync: () => void; syncing: boolean; syncPhase: string; onSettings: () => void; onAi: () => void; onServices: () => void; onOperations: () => void; activeOperations: number;
+export function TopBar({ onSync, syncing, syncPhase, onSettings, onAi, onServices }: {
+  onSync: () => void; syncing: boolean; syncPhase: string; onSettings: () => void; onAi: () => void; onServices: () => void;
 }) {
   return (
     <header className="topbar">
@@ -1258,7 +1258,6 @@ export function TopBar({ onSync, syncing, syncPhase, onSettings, onAi, onService
         <button className="ghost" onClick={onSettings}><Tag size={15} /> Settings</button>
         <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
         <button className="ghost" onClick={onServices}><Link2 size={15} /> Services</button>
-        <button className={`ghost ${activeOperations ? 'has-activity' : ''}`} onClick={onOperations}><List size={15} /> Operations{activeOperations ? ` ${activeOperations}` : ''}</button>
         <button className={`primary ${syncing ? 'syncing' : ''}`} onClick={onSync} disabled={syncing} aria-live="polite" aria-label={syncing ? `Syncing: ${syncPhase || 'working'}` : 'Sync now'}>
           <RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? 'Syncing' : 'Sync now'}
         </button>

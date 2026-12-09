@@ -13,7 +13,7 @@ import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFee
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PackageReview, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  Package, PackageReview, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function buildParams(view: ViewId, state: {
@@ -141,6 +141,7 @@ export default function App() {
   const [serviceBusy, setServiceBusy] = useState(false);
   const [serviceMessage, setServiceMessage] = useState<string | null>(null);
   const [patreonStatus, setPatreonStatus] = useState<PatreonStatus | null>(null);
+  const [patreonConfig, setPatreonConfig] = useState<PatreonConfig | null>(null);
   const [patreonBusy, setPatreonBusy] = useState(false);
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [patreonCreators, setPatreonCreators] = useState<PatreonCreator[]>([]);
@@ -208,9 +209,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonFeed, patreonCreatorsResult, savedViews, llm, cache] = await Promise.all([
+      const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonConfigResult, patreonFeed, patreonCreatorsResult, savedViews, llm, cache] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.storeProducts(storeSort), api.foundryStatus(), api.patreonStatus(), api.patreonPosts(), api.patreonCreators(), api.presets(), api.llmProviders(), api.cacheStats(),
+        api.storeProducts(storeSort), api.foundryStatus(), api.patreonStatus(), api.patreonConfig(), api.patreonPosts(), api.patreonCreators(), api.presets(), api.llmProviders(), api.cacheStats(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -224,6 +225,7 @@ export default function App() {
       setStoreFeed(store);
       setFoundryStatus(foundry);
       setPatreonStatus(patreon);
+      setPatreonConfig(patreonConfigResult);
       setPatreonPosts(patreonFeed.items);
       setPatreonCreators(patreonCreatorsResult.items);
       setPresets(savedViews.items);
@@ -596,8 +598,6 @@ export default function App() {
           onSettings={() => setSettingsOpen(true)}
           onAi={() => setView('ai')}
           onServices={() => setView('services')}
-          onOperations={() => setOperationOpen(true)}
-          activeOperations={operations.filter((operation) => operation.state === 'running').length}
         />
         <div className="content" ref={contentRef} tabIndex={0} onMouseMove={() => { if (!rail.visible) updateRail(); }}>
           <div className="hero">
@@ -676,7 +676,7 @@ export default function App() {
             />
           ) : view === 'services' ? (
             <ServicesPanel
-              patreon={patreonStatus} foundry={foundryStatus} busy={serviceBusy} message={serviceMessage}
+              patreon={patreonStatus} patreonConfig={patreonConfig} foundry={foundryStatus} busy={serviceBusy} message={serviceMessage}
               onPatreonConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setServiceMessage((err as Error).message))}
               onPatreonSync={async () => {
                 setServiceBusy(true); setServiceMessage(null);
@@ -687,6 +687,22 @@ export default function App() {
                 setServiceBusy(true);
                 try { setPatreonStatus(await api.patreonDisconnect()); setServiceMessage('Patreon disconnected.'); }
                 catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+              }}
+              onSavePatreonConfig={async (input) => {
+                setServiceBusy(true); setServiceMessage(null);
+                try {
+                  setPatreonConfig(await api.savePatreonConfig(input));
+                  setServiceMessage('Patreon credentials saved.');
+                  await refreshMeta();
+                } catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+              }}
+              onRemovePatreonConfig={async () => {
+                setServiceBusy(true); setServiceMessage(null);
+                try {
+                  setPatreonConfig(await api.removePatreonConfig());
+                  setPatreonStatus(await api.patreonStatus());
+                  setServiceMessage('Patreon credentials removed.');
+                } catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
               }}
               onFoundryLogin={() => {
                 api.foundryLogin()

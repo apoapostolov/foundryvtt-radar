@@ -204,6 +204,12 @@ export interface FoundryStoreStatus {
   errorCount: number;
 }
 
+export interface PatreonConfig {
+  clientId: string;
+  redirectUri: string;
+  hasSecret: boolean;
+}
+
 export interface PatreonStatus {
   configured: boolean;
   connected: boolean;

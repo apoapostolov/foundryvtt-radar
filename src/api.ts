@@ -1,6 +1,6 @@
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
-  PatreonCreator, PatreonCreatorDetail, PatreonPost, PatreonPostSyncStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonPost, PatreonPostSyncStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -49,6 +49,9 @@ export const api = {
   foundryLogin: () => request<{ opened: boolean }>('/api/foundry/login', { method: 'POST' }),
   foundryCapture: () => request<FoundryStoreStatus>('/api/foundry/capture', { method: 'POST' }),
   foundryDisconnect: () => request<FoundryStoreStatus>('/api/foundry/disconnect', { method: 'POST' }),
+  patreonConfig: () => request<PatreonConfig>('/api/patreon/config'),
+  savePatreonConfig: (input: { clientId: string; clientSecret?: string; redirectUri: string }) => request<PatreonConfig>('/api/patreon/config', { method: 'POST', body: JSON.stringify(input) }),
+  removePatreonConfig: () => request<PatreonConfig>('/api/patreon/config', { method: 'DELETE' }),
   patreonStatus: () => request<PatreonStatus>('/api/patreon/status'),
   patreonConnect: () => request<{ url: string }>('/api/patreon/connect'),
   patreonSync: () => request<PatreonStatus>('/api/patreon/sync', { method: 'POST' }),
