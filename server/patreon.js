@@ -729,9 +729,6 @@ async function syncPatreonPosts(campaignId = null) {
       await delay(900);
     });
 
-    try { postJob.artifacts = await scanPatreonArtifacts(100); }
-    catch (error) { postJob.errors.push(`artifacts: ${error.message}`); }
-
     if (getSettings().patreonAutoIdentify) {
       try { postJob.identified = await identifyPatreonPosts(getUnclassifiedPatreonPosts().length); }
       catch (error) { postJob.errors.push(`identify: ${error.message}`); }
@@ -743,6 +740,8 @@ async function syncPatreonPosts(campaignId = null) {
         postJob.discovered = productDiscoveryStatus();
       } catch (error) { postJob.errors.push(`discover: ${error.message}`); }
     }
+    try { postJob.artifacts = await scanPatreonArtifacts(100); }
+    catch (error) { postJob.errors.push(`artifacts: ${error.message}`); }
   } catch (error) {
     postJob.errors.push(error.message);
   } finally {
