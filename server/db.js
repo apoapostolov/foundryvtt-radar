@@ -68,7 +68,7 @@ export function openDb() {
       title TEXT,
       version TEXT,
       package_key TEXT,
-      favorite INTEGER NOT NULL DEFAULT 1,
+      favorite INTEGER NOT NULL DEFAULT 0,
       scanned_at TEXT NOT NULL
     );
 
@@ -839,7 +839,7 @@ export function saveLocalSystem(row) {
         title = excluded.title, version = excluded.version, package_key = excluded.package_key,
         scanned_at = excluded.scanned_at
     `)
-    .run(row.id, row.title, row.version, row.packageKey, row.favorite ?? 1, row.scannedAt);
+    .run(row.id, row.title, row.version, row.packageKey, row.favorite ?? 0, row.scannedAt);
 }
 
 export function setLocalSystemFavorite(id, favorite) {

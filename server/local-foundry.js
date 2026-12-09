@@ -114,13 +114,13 @@ function ingest(systems, modules, source, scannedAt) {
 
   for (const manifest of systems) {
     const key = matchKey(systemIndex, manifest);
-    if (key) { matchedSystems += 1; saveUserState(key, { installed: 1, favorite: 1 }); }
+    if (key) { matchedSystems += 1; saveUserState(key, { installed: 1 }); }
     saveLocalSystem({
       id: manifest.id || manifest.folderName,
       title: manifest.title || manifest.name || manifest.folderName,
       version: manifest.version || null,
       packageKey: key,
-      favorite: 1,
+      favorite: 0,
       scannedAt,
     });
   }

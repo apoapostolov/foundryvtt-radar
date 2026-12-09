@@ -17,3 +17,4 @@ First release of Foundry Sonar.
 - Ask an AI provider for short package summaries.
 - Run Sonar with Docker Compose and build the release image in CI.
 - Give agents 50 MCP tools covering Patreon health, post analysis, product discovery, cache stats, backups, settings, and AI summaries.
+- Preserve user-selected system favorites during local scans.
