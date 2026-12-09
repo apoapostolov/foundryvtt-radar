@@ -70,16 +70,39 @@ The UI opens at `http://127.0.0.1:5173` and the API listens at `http://127.0.0.1
 
 ## Run with Docker Compose
 
-Requires Docker with Compose. From the repository root:
+Requires Docker with Compose. Create a `docker-compose.yml` file with the published image:
+
+```yaml
+services:
+  sonar:
+    image: ghcr.io/apoapostolov/foundryvtt-sonar:14.0.0
+    container_name: foundryvtt-sonar
+    restart: unless-stopped
+    ports:
+      - "4173:4173"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4173
+      RADAR_DATA: /data
+      RADAR_FOUNDRY_DATA: /foundry-data
+    volumes:
+      - sonar-data:/data
+      - ${FOUNDRY_DATA_PATH:-./foundry-data}:/foundry-data:ro
+
+volumes:
+  sonar-data:
+```
+
+Start it with:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 The app opens at `http://127.0.0.1:4173`. Sonar data is stored in the `sonar-data` volume. To scan a local Foundry installation, set `FOUNDRY_DATA_PATH` before starting the stack:
 
 ```bash
-FOUNDRY_DATA_PATH=/path/to/FoundryData docker compose up -d --build
+FOUNDRY_DATA_PATH=/path/to/FoundryData docker compose up -d
 ```
 
 ## Connect Patreon
