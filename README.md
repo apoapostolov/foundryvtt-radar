@@ -127,6 +127,7 @@ There is no public JSON API for the Foundry package directory. The collector fet
 - [Updates and local installs](docs/updates-and-local-installs.md)
 - [MCP server setup](mcp-server/README.md)
 - [Sonar agent skill](skills/foundry-vtt-sonar/SKILL.md)
+- [MIT license](LICENSE)
 
 ## Assets
 
