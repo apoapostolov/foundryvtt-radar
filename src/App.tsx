@@ -39,6 +39,10 @@ function buildParams(view: ViewId, state: {
     params.set('type', 'system');
     if (!state.installed) params.set('installed', '1');
   }
+  if (view === 'installedModules') {
+    params.set('type', 'module');
+    params.set('installed', '1');
+  }
   if (view === 'ignored') params.set('ignoreUpdates', '1');
   return params;
 }
@@ -52,9 +56,10 @@ const TITLES: Record<ViewId, string> = {
   hidden: 'Muted packages',
   ignored: 'Ignored updates',
   favorites: 'Installed systems',
+  local: 'Installed systems',
+  installedModules: 'Installed modules',
   updates: 'Updates available',
   history: 'Update history',
-  local: 'Local installation',
   gallery: 'Product media',
   patreonCreators: 'Patreon creators',
   patreonPosts: 'Patreon posts',
@@ -92,9 +97,10 @@ const SUBTITLES: Record<ViewId, string> = {
   ignored: 'Packages hidden from the updates list until you clear their ignore flag.',
   activity: 'New arrivals and version updates from the cached snapshot history.',
   favorites: 'Systems detected in your configured Foundry installation.',
+  local: 'Systems detected in your configured Foundry installation.',
+  installedModules: 'Modules detected in your configured Foundry installation.',
   updates: 'Local modules with a newer version in the cached catalog.',
   history: 'Applied updates, version changes, backups and failures.',
-  local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
   patreonCreators: 'Creators you support, with cached hero images and post counts.',
   patreonPosts: 'Cached posts from the creators you support, with product news identification.',
@@ -303,7 +309,10 @@ export default function App() {
     return () => { active = false; window.clearInterval(timer); };
   }, [refreshMeta]);
 
-  useEffect(() => { setLimit(300); }, [view, type, q, generation, installed, compat, system, source]);
+  useEffect(() => {
+    setLimit(300);
+    if (view === 'installedModules') setType('module');
+  }, [view, type, q, generation, installed, compat, system, source]);
   useEffect(() => { localStorage.setItem('radar.mode', mode); }, [mode]);
   useEffect(() => {
     const timer = setTimeout(refreshPackages, q ? 250 : 0);
@@ -560,14 +569,14 @@ export default function App() {
   const showSystemModules = (id: string) => {
     setSystem(id);
     setType('module');
-    setView('radar');
+    setView('installedModules');
   };
 
   return (
     <div className="app">
       <Sidebar
         view={view} setView={setView} stats={stats}
-        localSystems={localSystems} updateCount={updates.length}
+        localSystems={localSystems} localModuleCount={localModules.length} updateCount={updates.length}
         galleryItems={galleryItems}
         patreonCreatorCount={patreonCreators.length}
         patreonPostCount={patreonPosts.length}

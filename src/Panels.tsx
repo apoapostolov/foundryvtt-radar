@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, LayoutGrid, Link2, List, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, LayoutGrid, Link2, List, Package, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
@@ -640,7 +640,7 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
     <div className="local-panel">
       <div className="panel">
         <div className="panel-head">
-          <h2>Local Foundry installation</h2>
+          <h2>Installed systems</h2>
           <span>{dataPath}</span>
           <button className="ghost" onClick={onScan} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Scanning' : 'Rescan'}</button>
         </div>
@@ -652,12 +652,17 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
         <div className="local-systems">
           {systems.map((system) => (
             <div className="local-system" key={system.id}>
+              <button
+                className="local-modules-glyph"
+                onClick={() => onSelect(system.id)}
+                aria-label={`View modules for ${system.title || system.id}`}
+                title={`View modules for ${system.title || system.id}`}
+              ><Package size={15} /></button>
               <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
                 <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
               </button>
               <span className="local-system-title">{system.title || system.id}<small>{system.id} · v{system.version || '?'}</small></span>
               <span className={`local-match ${system.package_key ? '' : 'missing'}`}>{system.package_key ? 'in catalog' : 'not listed'}</span>
-              <button className="ghost" onClick={() => onSelect(system.id)}>Show modules <ArrowRight size={13} /></button>
             </div>
           ))}
         </div>

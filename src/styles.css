@@ -482,6 +482,8 @@ td.fresh { color: var(--signal); }
 .local-summary { display: flex; gap: 22px; padding: 14px 18px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
 .local-summary strong { color: var(--text); }
 .local-system { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.local-modules-glyph { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--faint); cursor: pointer; }
+.local-modules-glyph:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
 .local-system-title { flex: 1; color: var(--text); font-size: 12px; }
 .local-system-title small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
 .local-match { color: var(--signal); font-size: 10px; }
