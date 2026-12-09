@@ -536,6 +536,7 @@ td.fresh { color: var(--signal); }
 .creator-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .creator-card-head .creator-open { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .creator-card-link { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--faint); text-decoration: none; }
+.patreon-creator-body a.creator-card-link { color: var(--faint); }
 .creator-card-link:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
 .creator-open { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .creator-open:hover { color: var(--signal); text-decoration: underline; }
