@@ -6,6 +6,7 @@ import {
   type ViewId,
 } from './components';
 import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
+import { HistoryPanel } from './HistoryPanel';
 import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFeed';
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
@@ -50,6 +51,7 @@ const TITLES: Record<ViewId, string> = {
   ignored: 'Ignored updates',
   favorites: 'Installed systems',
   updates: 'Updates available',
+  history: 'Update history',
   local: 'Local installation',
   gallery: 'Product media',
   patreon: 'Patreon posts',
@@ -89,6 +91,7 @@ const SUBTITLES: Record<ViewId, string> = {
   activity: 'New arrivals and version updates from the cached snapshot history.',
   favorites: 'Systems detected in your configured Foundry installation.',
   updates: 'Local modules with a newer version in the cached catalog.',
+  history: 'Applied updates, version changes, backups and failures.',
   local: 'Systems and modules detected from your configured Foundry install.',
   gallery: 'Images and video from the product page, arranged like a chat media group.',
   patreon: 'Posts from creators you support that carry a manifest URL or archive zip.',
@@ -392,6 +395,12 @@ export default function App() {
     } finally { setLocalBusy(false); }
   };
 
+  const rollbackUpdate = async (id: number) => {
+    setUpdateBusy(true);
+    try { await api.rollback(id); await refreshMeta(); } catch (err) { setError((err as Error).message); }
+    finally { setUpdateBusy(false); }
+  };
+
   const dismissToast = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
   const clearSyncToast = useCallback(() => setSyncCounts(undefined), []);
   const pushToast = useCallback((message: string, tone: Toast['tone'] = 'info') => {
@@ -555,7 +564,7 @@ export default function App() {
 
           {view === 'updates' ? (
             <UpdatesPanel
-              items={updates} history={updateHistory} selected={selectedUpdates}
+              items={updates} selected={selectedUpdates}
               setSelected={setSelectedUpdates} onApply={applyUpdate} busy={updateBusy}
               results={updateResults} onScan={rescanLocal}
               onIgnore={(key) => patchPackage(key, { ignoreUpdates: 1 }).then(() => refreshMeta())}
@@ -568,12 +577,9 @@ export default function App() {
                 if (!window.confirm(`Move ${keys.length} installed ${keys.length === 1 ? 'module' : 'modules'} into the Recycle Bin?`)) return;
                 void uninstallPackages(keys);
               }}
-              onRollback={async (id) => {
-                setUpdateBusy(true);
-                try { await api.rollback(id); await refreshMeta(); } catch (err) { setError((err as Error).message); }
-                finally { setUpdateBusy(false); }
-              }}
             />
+          ) : view === 'history' ? (
+            <HistoryPanel items={updateHistory} busy={updateBusy} onRollback={rollbackUpdate} />
           ) : view === 'gallery' ? (
             <GalleryPanel items={galleryItems} />
           ) : view === 'patreon' ? (

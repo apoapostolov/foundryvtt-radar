@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from './api';
 import { useCardTitleRows } from './useCardTitleRows';
 import {
-  Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch,
+  Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch, History,
   Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
   LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag, DollarSign, Database,
 } from 'lucide-react';
@@ -222,7 +222,7 @@ export function Logo() {
   );
 }
 
-export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'local' | 'gallery' | 'patreon' | 'store' | 'services' | 'ai' | 'about';
+export type ViewId = 'radar' | 'new' | 'updated' | 'watchlist' | 'activity' | 'hidden' | 'ignored' | 'favorites' | 'updates' | 'history' | 'local' | 'gallery' | 'patreon' | 'store' | 'services' | 'ai' | 'about';
 
 const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label: string; icon: typeof Radio }[] }[] = [
   { label: 'Discover', items: [
@@ -235,6 +235,7 @@ const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label:
     { id: 'watchlist', label: 'Watchlist', icon: Star },
     { id: 'favorites', label: 'Installed systems', icon: Bookmark },
     { id: 'updates', label: 'Updates available', icon: RefreshCw },
+    { id: 'history', label: 'Update history', icon: History },
     { id: 'local', label: 'Local installation', icon: Layers },
   ] },
   { label: 'Sources', items: [
@@ -875,6 +876,7 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
     ignored: 'No packages are ignored. Use Ignore in an updates row or the package drawer.',
     favorites: 'No installed systems were detected at the configured Foundry data path.',
     updates: 'No local module has a newer catalog version.',
+    history: 'No updates have been applied yet.',
     local: 'No local Foundry installation was detected at the configured data path.',
     gallery: 'No product media found in the repository assets folder or README.',
     patreon: 'Connect Patreon in settings, then sync posts.',

@@ -695,12 +695,24 @@ export function saveLocalModule(row) {
 }
 
 export function recordUpdate(row) {
-  const info = getDb()
-    .prepare(`
-      INSERT INTO update_history (package_key, from_version, to_version, manifest_url, download_url, backup_path, status, error, at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(row.packageKey, row.fromVersion, row.toVersion, row.manifestUrl, row.downloadUrl, row.backupPath, row.status, row.error || null, new Date().toISOString());
+  const db = getDb();
+  const at = new Date().toISOString();
+  if (row.status === 'done' || row.status === 'installed') {
+    const recent = db.prepare(`
+      SELECT id FROM update_history
+      WHERE package_key = ? AND from_version IS ? AND to_version IS ? AND status = ? AND at >= ?
+      ORDER BY id DESC LIMIT 1
+    `).get(row.packageKey, row.fromVersion || null, row.toVersion || null, row.status, new Date(Date.now() - 120000).toISOString());
+    if (recent) {
+      db.prepare('UPDATE update_history SET at = ?, backup_path = COALESCE(?, backup_path) WHERE id = ?')
+        .run(at, row.backupPath || null, recent.id);
+      return Number(recent.id);
+    }
+  }
+  const info = db.prepare(`
+    INSERT INTO update_history (package_key, from_version, to_version, manifest_url, download_url, backup_path, status, error, at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(row.packageKey, row.fromVersion, row.toVersion, row.manifestUrl, row.downloadUrl, row.backupPath, row.status, row.error || null, at);
   return Number(info.lastInsertRowid);
 }
 

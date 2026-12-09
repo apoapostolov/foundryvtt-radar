@@ -388,12 +388,25 @@ td.fresh { color: var(--signal); }
 .result-row em { color: var(--faint); font-style: normal; margin-left: auto; }
 .result-row.done { color: var(--signal); }
 .result-row.error { color: var(--amber); }
-.history-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
-.history-row strong { color: var(--text); font-weight: 500; }
-.history-row time { margin-left: auto; color: var(--faint); font-family: 'JetBrains Mono', monospace; }
+.history-page { display: flex; flex-direction: column; gap: 14px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.history-head h2 { margin: 0 0 4px; font-size: 15px; }
+.history-head span { color: var(--muted); font-size: 11px; }
+.history-stats { display: flex; gap: 18px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.history-stats strong { color: var(--text); }
+.history-table { overflow: hidden; }
+.history-columns, .history-row { display: grid; grid-template-columns: 100px minmax(150px, 1.3fr) 130px 96px minmax(110px, 1fr) minmax(140px, 1fr) 78px; gap: 12px; align-items: center; padding: 10px 16px; }
+.history-columns { color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid var(--line); }
+.history-row { border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.history-row:last-child { border-bottom: 0; }
+.history-row strong { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row time { color: var(--faint); font-family: 'JetBrains Mono', monospace; }
+.history-status { display: inline-flex; align-items: center; gap: 6px; text-transform: capitalize; }
+.history-arrow { color: var(--signal); }
+.history-backup, .history-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row button { border: 1px solid var(--line-bright); background: transparent; color: var(--signal); border-radius: 6px; padding: 4px 8px; display: inline-flex; gap: 5px; align-items: center; }
-.history-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); }
-.history-dot.failed { background: var(--amber); }
+.history-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: var(--signal); }
+.history-dot.error, .history-dot.failed { background: var(--amber); }
 .local-summary { display: flex; gap: 22px; padding: 14px 18px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
 .local-summary strong { color: var(--text); }
 .local-system { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }

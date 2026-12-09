@@ -1,19 +1,17 @@
 import React from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, KeyRound, Link2, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, KeyRound, Link2, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
   FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonPost, PatreonStatus,
-  UpdateHistory, UpdateItem, UpdateResult,
+  UpdateItem, UpdateResult,
 } from './types';
 
-export function UpdatesPanel({ items, history, selected, setSelected, onApply, onRollback, onScan, onIgnore, onUninstall, onUninstallMany, busy, results }: {
+export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, onIgnore, onUninstall, onUninstallMany, busy, results }: {
   items: UpdateItem[];
-  history: UpdateHistory[];
   selected: Set<string>;
   setSelected: (keys: Set<string>) => void;
   onApply: (keys: string[], dryRun: boolean) => void;
-  onRollback: (id: number) => void;
   onScan: () => void;
   onIgnore: (key: string) => void;
   onUninstall: (key: string) => void;
@@ -74,23 +72,6 @@ export function UpdatesPanel({ items, history, selected, setSelected, onApply, o
           </label>
         ))}
       </div>
-
-      {!!history.length && (
-        <div className="panel history-panel">
-          <div className="panel-head"><h2>Update history</h2><span>Backups are kept so an update can be rolled back</span></div>
-          {history.map((entry) => (
-            <div className="history-row" key={entry.id}>
-              <span className={`history-dot ${entry.status}`} />
-              <strong>{entry.package_key}</strong>
-              <span>{entry.from_version || '?'} → {entry.to_version || '?'}</span>
-              <span>{entry.status}</span>
-              <time>{relative(entry.at)}</time>
-              {entry.status === 'done' && entry.backup_path && <button onClick={() => onRollback(entry.id)}><RotateCcw size={13} /> Restore</button>}
-              {entry.error && <em title={entry.error}>{entry.error.slice(0, 60)}</em>}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
