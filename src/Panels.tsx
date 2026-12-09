@@ -391,7 +391,6 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
               <span>Cached</span>
               <span />
               <span />
-              <span />
             </div>
           )}
           {visiblePosts.map((post) => {
