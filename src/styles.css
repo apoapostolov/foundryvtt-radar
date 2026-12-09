@@ -676,13 +676,24 @@ td.fresh { color: var(--signal); }
 .service-head { display: flex; align-items: flex-start; gap: 12px; }
 .service-icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; }
 .service-icon.patreon { color: #ff7a85; background: rgba(255, 122, 133, .12); }
+.service-icon.patreon.offline { color: #ff7a85; background: rgba(255, 122, 133, .12); }
+.service-icon.patreon.ok { color: var(--signal); background: var(--signal-soft); }
+.service-icon.patreon.warning { color: var(--amber); background: var(--amber-soft); }
 .service-icon.foundry { color: var(--violet); background: rgba(179, 156, 255, .12); }
+.service-icon.foundry.offline { color: #ff7a85; background: rgba(255, 122, 133, .12); }
+.service-icon.foundry.ok { color: var(--signal); background: var(--signal-soft); }
+.service-icon.foundry.warning { color: var(--amber); background: var(--amber-soft); }
+.service-head-status { margin-left: auto; text-align: right; color: var(--muted); font-size: 11px; line-height: 1.4; max-width: 45%; }
+.service-head-status.ok { color: var(--signal); }
+.service-head-status.warning { color: var(--amber); }
+.service-head-status.offline { color: #ff7a85; }
 .service-head h3 { margin: 1px 0 4px; font-size: 14px; }
 .service-head span { color: var(--muted); font-size: 11px; line-height: 1.5; }
 .service-status { margin-top: 14px; display: inline-flex; padding: 4px 8px; border-radius: 6px; background: rgba(255, 122, 133, .1); color: #ff7a85; font-size: 11px; }
 .service-status.ok { background: rgba(126, 231, 135, .1); color: var(--signal); }
-.service-stats { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 11px; }
-.service-actions { margin-top: 16px; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
+.service-stats { margin-top: 0; color: var(--faint); font-size: 10px; white-space: nowrap; text-align: right; }
+.service-action-row { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.service-actions { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
 .service-actions button { min-height: 31px; padding: 0 11px; font-size: 11px; }
 @media (max-width: 900px) { .services-grid { grid-template-columns: 1fr; } }
 

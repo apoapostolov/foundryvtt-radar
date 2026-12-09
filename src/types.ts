@@ -197,6 +197,7 @@ export interface FoundryStoreStatus {
   capturedAt: string | null;
   account: { id: string; name: string } | null;
   responseCount: number;
+  errorCount: number;
 }
 
 export interface PatreonStatus {

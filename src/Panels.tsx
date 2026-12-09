@@ -191,6 +191,8 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
   onFoundryData: () => void;
   onFoundryDisconnect: () => void;
 }) {
+  const foundryState = !foundry?.connected ? 'offline' : foundry.errorCount ? 'warning' : 'ok';
+  const patreonState = patreon?.connected ? 'ok' : patreon?.configured ? 'warning' : 'offline';
   return (
     <div className="services-panel">
       <div className="panel services-head">
@@ -203,40 +205,44 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
       <div className="services-grid">
         <section className="panel service-card">
           <div className="service-head">
-            <span className="service-icon patreon"><Users size={18} /></span>
+            <span className={`service-icon patreon ${patreonState}`}><Users size={18} /></span>
             <div>
               <h3>Patreon</h3>
               <span>Read posts from creators you follow and find manifest or archive links in them.</span>
             </div>
+            <span className={`service-head-status ${patreonState}`}>
+              {patreon?.connected ? `Connected as ${patreon.account?.accountName || 'Patreon account'}` : (patreon?.configured ? 'Not connected' : 'Client credentials missing')}
+            </span>
           </div>
-          <div className={`service-status ${patreon?.connected ? 'ok' : ''}`}>
-            {patreon?.connected ? `Connected as ${patreon.account?.accountName || 'Patreon account'}` : (patreon?.configured ? 'Not connected' : 'Client credentials missing')}
-          </div>
-          {patreon?.connected && <div className="service-stats"><span>{patreon.campaigns} creators</span><span>{patreon.posts} posts</span><span>{patreon.withLinks} with package links</span></div>}
-          <div className="service-actions">
-            {!patreon?.connected && <button className="primary" onClick={onPatreonConnect} disabled={busy || !patreon?.configured}><Link2 size={14} /> Connect Patreon</button>}
-            {patreon?.connected && <button className="ghost" onClick={onPatreonSync} disabled={busy}><RefreshCw size={14} /> Sync posts</button>}
-            {patreon?.connected && <button className="ghost" onClick={onPatreonDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
+          <div className="service-action-row">
+            <div className="service-actions">
+              {!patreon?.connected && <button className="primary" onClick={onPatreonConnect} disabled={busy || !patreon?.configured}><Link2 size={14} /> Connect Patreon</button>}
+              {patreon?.connected && <button className="ghost" onClick={onPatreonSync} disabled={busy}><RefreshCw size={14} /> Sync posts</button>}
+              {patreon?.connected && <button className="ghost" onClick={onPatreonDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
+            </div>
+            {patreon?.connected && <span className="service-stats">{patreon.campaigns} creators · {patreon.posts} posts · {patreon.withLinks} links</span>}
           </div>
         </section>
         <section className="panel service-card">
           <div className="service-head">
-            <span className="service-icon foundry"><KeyRound size={18} /></span>
+            <span className={`service-icon foundry ${foundryState}`}><KeyRound size={18} /></span>
             <div>
               <h3>Foundry Store</h3>
               <span>Sign in through your browser, then capture the store JSON that Sonar can read locally.</span>
             </div>
+            <span className={`service-head-status ${foundryState}`}>
+              {foundry?.connected ? `Connected${foundry.account?.name ? ` as ${foundry.account.name}` : ''}` : 'Not connected'}
+            </span>
           </div>
-          <div className={`service-status ${foundry?.connected ? 'ok' : ''}`}>
-            {foundry?.connected ? `Connected${foundry.account?.name ? ` as ${foundry.account.name}` : ''}` : 'Not connected'}
+          <div className="service-action-row">
+            <div className="service-actions">
+              <button className="ghost" onClick={onFoundryLogin} title="Open Foundry login"><ExternalLink size={14} /> Login</button>
+              <button className="primary" onClick={onFoundryCapture} disabled={busy} title="Capture from browser"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Capture</button>
+              {foundry?.connected && <button className="ghost" onClick={onFoundryData} title="View captured data"><ExternalLink size={14} /> Data</button>}
+              {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
+            </div>
+            {foundry?.connected && <span className="service-stats">{foundry.responseCount} JSON · {foundry.capturedAt ? relative(foundry.capturedAt).replace(' ago', '') : 'never'}</span>}
           </div>
-          <div className="service-actions">
-            <button className="ghost" onClick={onFoundryLogin} title="Open Foundry login"><ExternalLink size={14} /> Login</button>
-            <button className="primary" onClick={onFoundryCapture} disabled={busy} title="Capture from browser"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Capture</button>
-            {foundry?.connected && <button className="ghost" onClick={onFoundryData} title="View captured data"><ExternalLink size={14} /> Data</button>}
-            {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
-          </div>
-          {foundry?.connected && <div className="service-stats"><span>{foundry.responseCount} JSON responses</span><span>{foundry.capturedAt ? `captured ${relative(foundry.capturedAt)}` : ''}</span></div>}
         </section>
       </div>
     </div>

@@ -26,13 +26,16 @@ function save(value) {
 
 export function status() {
   const data = stored();
-  if (!data?.connected) return { connected: false, loginUrl: LOGIN_URL, capturedAt: data?.capturedAt || null, account: null, responseCount: 0 };
+  const responses = Array.isArray(data?.responses) ? data.responses : [];
+  const errorCount = responses.filter((response) => response.error || Number(response.status) === 0 || Number(response.status) >= 400).length;
+  if (!data?.connected) return { connected: false, loginUrl: LOGIN_URL, capturedAt: data?.capturedAt || null, account: null, responseCount: 0, errorCount: 0 };
   return {
     connected: true,
     loginUrl: LOGIN_URL,
     capturedAt: data.capturedAt,
     account: data.account || null,
-    responseCount: Array.isArray(data.responses) ? data.responses.length : 0,
+    responseCount: responses.length,
+    errorCount,
   };
 }
 
