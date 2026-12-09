@@ -23,7 +23,7 @@ if ($existing) {
 & $nssm set $service AppDirectory $root
 & $nssm set $service DisplayName 'Foundry Radar (local dev server)'
 & $nssm set $service Description 'Runs the Radar API and Vite with hot reload. API on 4173, UI on 5173.'
-& $nssm set $service AppEnvironmentExtra 'RADAR_CDP_URL=http://127.0.0.1:9337'
+& $nssm set $service AppEnvironmentExtra "RADAR_CDP_URL=http://127.0.0.1:9337`nHOME=C:\Users\theap`nUSERPROFILE=C:\Users\theap`nHERMES_HOME=C:\Users\theap\AppData\Local\hermes"
 & $nssm set $service AppStdout (Join-Path $logs 'dev-stdout.log')
 & $nssm set $service AppStderr (Join-Path $logs 'dev-stderr.log')
 & $nssm set $service AppExit Default Restart
