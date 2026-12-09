@@ -984,7 +984,7 @@ button.store-thumb { border: 0; padding: 0; cursor: zoom-in; }
 .creator-hover-analysis > strong { display: block; color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; }
 .hover-analysis-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .creator-hover-analysis p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; white-space: normal; }
-.creator-hover-body .ghost { width: 100%; justify-content: center; }
+.creator-hover-body > .ghost { width: 100%; justify-content: center; margin-top: 10px; }
 .creator-table-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .creator-card-head .creator-age-chip { flex: 0 0 auto; }
 .creator-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
