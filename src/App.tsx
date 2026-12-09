@@ -179,6 +179,8 @@ export default function App() {
   const [patreonPostSync, setPatreonPostSync] = useState<PatreonPostSyncStatus | null>(null);
   const [patreonCreatorId, setPatreonCreatorId] = useState<string | null>(null);
   const lastPostSyncFinished = useRef<string | null>(null);
+  const lastPostSyncStarted = useRef<string | null>(null);
+  const lastPatreonPosts = useRef(0);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [providers, setProviders] = useState<LlmProvider[]>([]);
   const [providerPresets, setProviderPresets] = useState<LlmPreset[]>([]);
@@ -331,8 +333,18 @@ export default function App() {
         const status = await api.patreonPostSyncStatus();
         if (!active) return;
         setPatreonPostSync(status);
+        if (status.startedAt && status.startedAt !== lastPostSyncStarted.current) {
+          lastPostSyncStarted.current = status.startedAt;
+          lastPostSyncFinished.current = null;
+          lastPatreonPosts.current = 0;
+        }
+        if (status.postsSeen - lastPatreonPosts.current >= 20) {
+          lastPatreonPosts.current = status.postsSeen;
+          void refreshMeta();
+        }
         if (status.finishedAt && status.finishedAt !== lastPostSyncFinished.current) {
           lastPostSyncFinished.current = status.finishedAt;
+          lastPatreonPosts.current = status.postsSeen;
           void refreshMeta();
         }
       } catch { /* keep the last known state during transient API errors */ }
