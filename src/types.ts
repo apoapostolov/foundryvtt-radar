@@ -240,6 +240,7 @@ export interface PatreonCreator {
   description: string | null;
   image_url: string | null;
   image_file: string | null;
+  last_post_at: string | null;
   post_count: number;
   last_scanned_at: string | null;
 }

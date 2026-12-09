@@ -221,13 +221,26 @@ export function pageTiers(html) {
 }
 
 async function fetchCreatorTiers(campaign) {
-  if (!campaign.url) return [];
+  if (!campaign.url) return { tiers: [], lastPostAt: null };
   const response = await fetch(campaign.url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return pageTiers(await response.text());
+  const html = await response.text();
+  return { tiers: pageTiers(html), lastPostAt: pageLastPost(html) };
+}
+
+export function pageLastPost(html) {
+  const blob = nextFlightBlob(html);
+  let newest = null;
+  for (const match of blob.matchAll(/"type":"post"/g)) {
+    const section = blob.slice(match.index, match.index + 6000);
+    const published = section.match(/"publishedAt":"([^"]+)"/)?.[1];
+    if (published && (!newest || Date.parse(published) > Date.parse(newest))) newest = published;
+  }
+  if (!newest) newest = html.match(/<meta[^>]+property=["']article:published_time["'][^>]+content=["']([^"']+)/i)?.[1] || null;
+  return newest;
 }
 
 function pageDescription(html) {
@@ -263,12 +276,13 @@ function existingHero(id) {
 async function creatorHero(campaign) {
   const id = String(campaign.id);
   const name = campaign.attributes?.name || id;
-  const existing = getDb().prepare('SELECT image_url, description FROM patreon_campaigns WHERE id = ?').get(id);
+  const existing = getDb().prepare('SELECT image_url, description, last_post_at FROM patreon_campaigns WHERE id = ?').get(id);
   let sourceUrl = campaign.attributes?.image_url || existing?.image_url || null;
   let description = existing?.description || null;
+  let lastPostAt = existing?.last_post_at || null;
   let error = null;
 
-  if (campaign.attributes?.url && (!sourceUrl || !description)) {
+  if (campaign.attributes?.url && (!sourceUrl || !description || !lastPostAt)) {
     try {
       const response = await fetch(campaign.attributes.url, {
         headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
@@ -278,6 +292,7 @@ async function creatorHero(campaign) {
       const html = await response.text();
       if (!sourceUrl) sourceUrl = metaImage(html);
       description = pageDescription(html);
+      lastPostAt = pageLastPost(html) || lastPostAt;
       if (!sourceUrl) error = `${name}: no og:image or twitter:image on creator page`;
       if (!description) error = `${error ? `${error}; ` : ''}${name}: no profile description on creator page`;
     } catch (pageError) {
@@ -303,7 +318,7 @@ async function creatorHero(campaign) {
       error = `${name}: hero image ${imageError.message}`;
     }
   }
-  return { imageUrl: sourceUrl, imageFile, description, error };
+  return { imageUrl: sourceUrl, imageFile, description, lastPostAt, error };
 }
 
 function extractLinks(post) {
@@ -432,9 +447,14 @@ async function syncPatreonPosts() {
         if (!cursor) break;
       }
       try {
-        const tiers = await fetchCreatorTiers(campaign);
-        if (getSettings().cachePatreonMetadata !== false) savePatreonTiers(campaign.id, tiers, new Date().toISOString());
-        postJob.tiersSeen += tiers.length;
+        const page = await fetchCreatorTiers(campaign);
+        if (getSettings().cachePatreonMetadata !== false) {
+          savePatreonTiers(campaign.id, page.tiers, new Date().toISOString());
+          if (page.lastPostAt) savePatreonCampaign({
+            id: campaign.id, name: campaign.name, url: campaign.url, lastPostAt: page.lastPostAt, lastScannedAt: new Date().toISOString(),
+          });
+        }
+        postJob.tiersSeen += page.tiers.length;
       } catch (error) {
         postJob.errors.push(`${campaign.name || campaign.id}: tiers ${error.message}`);
       }
@@ -501,6 +521,7 @@ export async function syncPatreon() {
       description: hero.description,
       imageUrl: hero.imageUrl,
       imageFile: hero.imageFile,
+      lastPostAt: hero.lastPostAt,
       lastScannedAt: scannedAt,
     });
   }
@@ -525,8 +546,12 @@ export async function creatorDetail(id) {
   const fresh = tiers.length && tiers[0].updated_at && Date.now() - Date.parse(tiers[0].updated_at) < 24 * 3600000;
   if (!fresh && creator.url) {
     try {
-      tiers = await fetchCreatorTiers(creator);
-      if (getSettings().cachePatreonMetadata !== false) savePatreonTiers(creator.id, tiers, new Date().toISOString());
+      const page = await fetchCreatorTiers(creator);
+      tiers = page.tiers;
+      if (getSettings().cachePatreonMetadata !== false) {
+        savePatreonTiers(creator.id, tiers, new Date().toISOString());
+        if (page.lastPostAt) savePatreonCampaign({ id: creator.id, name: creator.name, url: creator.url, lastPostAt: page.lastPostAt, lastScannedAt: new Date().toISOString() });
+      }
     } catch (error) {
       tiersError = error.message;
     }

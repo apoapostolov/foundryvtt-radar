@@ -46,7 +46,7 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
   }, [onClose]);
 
   const hero = data?.image_file || data?.image_url || null;
-  const newestPost = data?.posts[0]?.publishedAt || null;
+  const newestPost = data?.last_post_at || data?.posts[0]?.publishedAt || null;
   const postAgeMs = newestPost ? Date.now() - Date.parse(newestPost) : null;
   const postAgeMonths = postAgeMs === null ? null : postAgeMs / (1000 * 60 * 60 * 24 * 30);
   const creatorAgeTag = postAgeMonths === null ? null : postAgeMonths >= 12 ? 'dead' : postAgeMonths >= 3 ? 'abandoned' : postAgeMonths >= 1 ? 'stale' : null;
