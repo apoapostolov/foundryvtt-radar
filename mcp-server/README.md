@@ -12,12 +12,12 @@ Optional environment:
 
 - `RADAR_API_URL` overrides the Sonar API base URL.
 
-The server exposes 50 tools grouped by purpose:
+The server exposes 52 tools grouped by purpose:
 
 - Discovery: `radar_status`, `radar_search`, `radar_get_package`, `radar_preview`, `radar_detail`, `radar_store`, `radar_updates`, `radar_local`, `radar_events`, `radar_gallery`, `radar_snapshots`
 - Foundry connection: `radar_local_test`, `radar_foundry_status`, `radar_foundry_data`
 - Sync: `radar_sync`, `radar_sync_status`, `radar_store_sync`, `radar_scan_local`
-- Patreon: `radar_patreon_health`, `radar_patreon_status`, `radar_patreon_creators`, `radar_patreon_posts`, `radar_patreon_creator`, `radar_patreon_sync`, `radar_patreon_post_sync`, `radar_patreon_post_sync_status`, `radar_patreon_identify`, `radar_patreon_identify_status`, `radar_patreon_product_discovery`, `radar_patreon_product_discovery_status`
+- Patreon: `radar_patreon_health`, `radar_patreon_status`, `radar_patreon_creators`, `radar_patreon_posts`, `radar_patreon_creator`, `radar_patreon_sync`, `radar_patreon_post_sync`, `radar_patreon_post_sync_status`, `radar_patreon_identify`, `radar_patreon_identify_status`, `radar_patreon_product_discovery`, `radar_patreon_product_discovery_status`, `radar_patreon_scan_artifacts`, `radar_patreon_artifact_scan_status`
 - Maintenance: `radar_cache_stats`, `radar_backup_list`, `radar_backup_create`, `radar_backup_import`, `radar_settings_get`, `radar_settings_update`
 - AI: `radar_llm_providers`, `radar_llm_presets`, `radar_llm_models`, `radar_package_summary`, `radar_summarize`, `radar_activity_review`, `radar_review_summarize`
 - Package changes: `radar_install`, `radar_uninstall`, `radar_update`, `radar_rollback`, `radar_local_favorite`, `radar_mark`, `radar_manifest_systems`

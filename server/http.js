@@ -35,6 +35,7 @@ import { fetchManifest } from './manifest.js';
 import { installPackage } from './installer.js';
 import { uninstallPackage } from './uninstall.js';
 import * as patreon from './patreon.js';
+import * as patreonArtifacts from './patreon-artifacts.js';
 import * as foundryStore from './foundry-store.js';
 import { products as storeProducts, syncStoreFeed } from './foundry-store-feed.js';
 import { feedsSyncStatus, syncAllFeeds } from './feeds-sync.js';
@@ -337,6 +338,15 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/patreon/posts' && method === 'GET') {
     return sendJson(res, 200, { items: patreon.posts(Math.min(500, Number(searchParams.get('limit')) || 200)) });
   }
+  if (pathname === '/api/patreon/artifacts/status' && method === 'GET') {
+    return sendJson(res, 200, patreonArtifacts.artifactScanStatus());
+  }
+  if (pathname === '/api/patreon/artifacts/scan' && method === 'POST') {
+    const body = await readBody(req);
+    const started = patreonArtifacts.startArtifactScan(Math.min(500, Number(body.limit) || 100));
+    return sendJson(res, 200, { started, ...patreonArtifacts.artifactScanStatus() });
+  }
+
   if (pathname === '/api/patreon/post-sync' && method === 'GET') {
     return sendJson(res, 200, patreon.postSyncStatus());
   }

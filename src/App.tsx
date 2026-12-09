@@ -13,7 +13,7 @@ import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFee
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PackageReview, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  Package, PackageReview, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function compactCount(value: number): string {
@@ -186,6 +186,7 @@ export default function App() {
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [patreonCreators, setPatreonCreators] = useState<PatreonCreator[]>([]);
   const [patreonPostSync, setPatreonPostSync] = useState<PatreonPostSyncStatus | null>(null);
+  const [patreonArtifactScan, setPatreonArtifactScan] = useState<PatreonArtifactScanStatus | null>(null);
   const [patreonIdentify, setPatreonIdentify] = useState<PatreonIdentifyStatus | null>(null);
   const [patreonProductDiscovery, setPatreonProductDiscovery] = useState<PatreonProductDiscoveryStatus | null>(null);
   const [patreonCreatorId, setPatreonCreatorId] = useState<string | null>(null);
@@ -343,9 +344,10 @@ export default function App() {
     let active = true;
     const poll = async () => {
       try {
-        const [status, identify, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonIdentifyStatus(), api.patreonProductDiscoveryStatus()]);
+        const [status, artifacts, identify, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonArtifactScanStatus(), api.patreonIdentifyStatus(), api.patreonProductDiscoveryStatus()]);
         if (!active) return;
         setPatreonPostSync(status);
+        setPatreonArtifactScan(artifacts);
         setPatreonIdentify(identify);
         setPatreonProductDiscovery(products);
         if (identify.finishedAt && identify.finishedAt !== lastIdentifyFinished.current) {
@@ -524,6 +526,19 @@ export default function App() {
     const id = ++operationCounter.current;
     setToasts((current) => [...current, { id, message, tone }].slice(-6));
   }, []);
+
+  const scanArtifacts = async () => {
+    try { setPatreonArtifactScan(await api.scanPatreonArtifacts()); }
+    catch (err) { setError((err as Error).message); }
+  };
+
+  const installArtifact = (key: string, label: string) => {
+    void runOperation('install', [{ id: key, label }], async (item) => {
+      const result = await api.install(item.id);
+      if (result.error) throw new Error(result.error);
+      return { detail: `${result.status}${result.version ? ` · ${result.version}` : ''}` };
+    });
+  };
 
   const identifyPatreon = async () => {
     try {
@@ -720,12 +735,14 @@ export default function App() {
           ) : view === 'patreonCreators' || view === 'patreonPosts' ? (
             <PatreonPanel
               section={view === 'patreonCreators' ? 'creators' : 'posts'}
-              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} identify={patreonIdentify} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
+              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} artifactScan={patreonArtifactScan} identify={patreonIdentify} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
               onOpenCreator={(id) => setPatreonCreatorId(id)}
               onConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setError((err as Error).message))}
               onSync={async () => { setPatreonBusy(true); try { setPatreonStatus(await api.patreonSync()); await refreshMeta(); } catch (err) { setError((err as Error).message); } finally { setPatreonBusy(false); } }}
+              onScanArtifacts={scanArtifacts}
               onIdentify={identifyPatreon}
               onDiscoverProducts={discoverProducts}
+              onInstallArtifact={installArtifact}
               onOpen={openPackage}
             />
           ) : view === 'local' ? (

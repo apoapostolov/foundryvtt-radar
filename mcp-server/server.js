@@ -93,6 +93,8 @@ const tools = [
   { name: 'radar_patreon_identify_status', description: 'Progress and errors for Patreon post identification', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_patreon_product_discovery', description: 'Discover products from cached Patreon posts', inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 500 } } } },
   { name: 'radar_patreon_product_discovery_status', description: 'Progress and errors for cached product discovery', inputSchema: { type: 'object', properties: {} } },
+  { name: 'radar_patreon_scan_artifacts', description: 'Inspect cached post attachment and body links for manifests and installable archives', inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 500 } } } },
+  { name: 'radar_patreon_artifact_scan_status', description: 'Progress and results for cached post artifact scanning', inputSchema: { type: 'object', properties: {} } },
 
   { name: 'radar_cache_stats', description: 'Cache size and file counts', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_backup_list', description: 'List stored database backups', inputSchema: { type: 'object', properties: {} } },
@@ -170,11 +172,11 @@ async function dispatch(name, args = {}) {
   }
 
   if (name === 'radar_patreon_health') {
-    const [status, postSync, identify, products, cache] = await Promise.all([
-      request('/api/patreon/status'), request('/api/patreon/post-sync'), request('/api/patreon/identify-status'),
+    const [status, postSync, artifacts, identify, products, cache] = await Promise.all([
+      request('/api/patreon/status'), request('/api/patreon/post-sync'), request('/api/patreon/artifacts/status'), request('/api/patreon/identify-status'),
       request('/api/patreon/product-discovery'), request('/api/cache/stats'),
     ]);
-    return { status, postSync, identify, products, cache };
+    return { status, postSync, artifacts, identify, products, cache };
   }
   if (name === 'radar_patreon_status') return request('/api/patreon/status');
   if (name === 'radar_patreon_creators') return request(withQuery('/api/patreon/creators', { limit: args.limit }));
@@ -187,6 +189,8 @@ async function dispatch(name, args = {}) {
   if (name === 'radar_patreon_identify_status') return request('/api/patreon/identify-status');
   if (name === 'radar_patreon_product_discovery') return post('/api/patreon/product-discovery', { limit: args.limit || 200 });
   if (name === 'radar_patreon_product_discovery_status') return request('/api/patreon/product-discovery');
+  if (name === 'radar_patreon_scan_artifacts') return post('/api/patreon/artifacts/scan', { limit: args.limit || 100 });
+  if (name === 'radar_patreon_artifact_scan_status') return request('/api/patreon/artifacts/status');
 
   if (name === 'radar_cache_stats') return request('/api/cache/stats');
   if (name === 'radar_backup_list') return request('/api/backup/list');

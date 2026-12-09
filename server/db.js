@@ -163,6 +163,21 @@ export function openDb() {
       discovered_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS patreon_post_artifacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id TEXT NOT NULL,
+      url TEXT NOT NULL,
+      name TEXT,
+      kind TEXT NOT NULL,
+      package_key TEXT,
+      package_name TEXT,
+      version TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      error TEXT,
+      discovered_at TEXT,
+      UNIQUE(post_id, url)
+    );
+
     CREATE TABLE IF NOT EXISTS patreon_products (
       id TEXT PRIMARY KEY,
       creator_id TEXT NOT NULL,
@@ -716,6 +731,53 @@ export function savePatreonPost(row) {
     .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.content || null, row.attachments ? JSON.stringify(row.attachments) : null, row.minCentsPledgedToView ?? null, row.discoveredAt);
 }
 
+export function savePatreonPostArtifacts(postId, artifacts = []) {
+  const db = getDb();
+  const insert = db.prepare(`
+    INSERT INTO patreon_post_artifacts (post_id, url, name, kind, status, discovered_at)
+    VALUES (?, ?, ?, ?, 'pending', ?)
+    ON CONFLICT(post_id, url) DO UPDATE SET name = COALESCE(excluded.name, patreon_post_artifacts.name)
+  `);
+  for (const artifact of artifacts) {
+    if (!artifact?.url) continue;
+    insert.run(postId, artifact.url, artifact.name || null, artifact.kind || 'link', new Date().toISOString());
+  }
+}
+
+export function getPatreonPostArtifacts(postIds = []) {
+  const ids = [...new Set(postIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = getDb().prepare(`SELECT * FROM patreon_post_artifacts WHERE post_id IN (${placeholders}) ORDER BY id`).all(...ids);
+  const byPost = new Map();
+  for (const row of rows) {
+    if (!byPost.has(row.post_id)) byPost.set(row.post_id, []);
+    byPost.get(row.post_id).push(row);
+  }
+  return byPost;
+}
+
+export function getPatreonPostsForArtifactBackfill(limit = 500) {
+  return getDb().prepare(`
+    SELECT p.* FROM patreon_posts p
+    WHERE NOT EXISTS (SELECT 1 FROM patreon_post_artifacts a WHERE a.post_id = p.id)
+      AND (p.content IS NOT NULL OR (p.attachments IS NOT NULL AND p.attachments != '[]'))
+    ORDER BY p.published_at DESC LIMIT ?
+  `).all(Math.max(1, Math.min(1000, Number(limit) || 500)));
+}
+
+export function getPendingPatreonArtifacts(limit = 50) {
+  return getDb().prepare(`SELECT * FROM patreon_post_artifacts WHERE status = 'pending' ORDER BY id LIMIT ?`).all(Math.max(1, Math.min(500, Number(limit) || 50)));
+}
+
+export function updatePatreonPostArtifact(id, patch) {
+  const allowed = ['name', 'kind', 'package_key', 'package_name', 'version', 'status', 'error', 'discovered_at'];
+  const entries = Object.entries(patch || {}).filter(([key]) => allowed.includes(key));
+  if (!entries.length) return;
+  const assignments = entries.map(([key]) => `${key} = ?`).join(', ');
+  getDb().prepare(`UPDATE patreon_post_artifacts SET ${assignments} WHERE id = ?`).run(...entries.map(([, value]) => value ?? null), id);
+}
+
 export function savePatreonPostClassification(id, payload) {
   getDb().prepare(`
     UPDATE patreon_posts SET
@@ -779,11 +841,18 @@ export function getPatreonPostIdsForCreator(campaignId) {
 }
 
 export function getPatreonPosts(limit = 100) {
-  return getDb().prepare(`
+  const rows = getDb().prepare(`
     SELECT p.*, c.name AS campaign_name, c.image_url AS campaign_image_url
     FROM patreon_posts p LEFT JOIN patreon_campaigns c ON c.id = p.campaign_id
     ORDER BY p.published_at DESC LIMIT ?
-  `).all(limit).map((row) => ({ ...row, classification: asJson(row.classification, null), attachments: asJson(row.attachments, []) }));
+  `).all(limit);
+  const artifacts = getPatreonPostArtifacts(rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...row,
+    classification: asJson(row.classification, null),
+    attachments: asJson(row.attachments, []),
+    artifacts: artifacts.get(row.id) || [],
+  }));
 }
 
 export function getUnclassifiedPatreonPosts(limit = 50) {
@@ -795,6 +864,7 @@ export function getPatreonSummary() {
     campaigns: getDb().prepare('SELECT count(*) c FROM patreon_campaigns').get().c,
     posts: getDb().prepare('SELECT count(*) c FROM patreon_posts').get().c,
     withLinks: getDb().prepare('SELECT count(*) c FROM patreon_posts WHERE manifest_url IS NOT NULL OR archive_url IS NOT NULL').get().c,
+    artifacts: getDb().prepare('SELECT count(*) c FROM patreon_post_artifacts').get().c,
   };
 }
 

@@ -42,8 +42,8 @@ Foundry Sonar 14.0.0 is the first public release. It brings package discovery, u
 | Updates | Store feed |
 
 - Patreon creators. Follow the creators you support, their tiers, post times, age tags and access state in one list.
-- Patreon posts. Read cached posts with attachment names and download links for files you can access.
-- Product discovery. Find module and system manifests or archives in posts and open the linked packages.
+- Patreon posts. Read cached posts with attachment names, discovered manifests and archives, and download links for files you can access.
+- Product discovery. Find module and system manifests in posts or ZIP files and install matched packages from the post hover card.
 
 | ![Patreon creators view](docs/screenshots/05-patreon-creators.png) | ![Patreon posts view](docs/screenshots/06-patreon-posts.png) |
 | --- | --- |
@@ -51,7 +51,7 @@ Foundry Sonar 14.0.0 is the first public release. It brings package discovery, u
 
 - AI summaries. Configure providers, choose a description language, generate grounded summaries and turn on post automations.
 - Local installs. Scan a Foundry data folder or server, mark installed systems and modules, and read compatibility from manifests.
-- Data controls. Tune cache settings, create or import SQLite backups, set auto backup days, and connect agents through the 50-tool MCP server.
+- Data controls. Tune cache settings, create or import SQLite backups, set auto backup days, and connect agents through the 52-tool MCP server.
 
 | ![AI settings view](docs/screenshots/07-ai-settings.png) | ![Local installs view](docs/screenshots/08-local-installs.png) |
 | --- | --- |
@@ -146,7 +146,7 @@ Add this server to an MCP client that starts local processes. Replace the path w
 }
 ```
 
-The server exposes 50 tools. Discovery tools cover catalog search, package facts, preview media, source links, store products, updates, local installs, events, gallery media and snapshots. Patreon tools cover account health, creators, posts, post sync, identification, and product discovery. Maintenance tools cover cache stats, settings, and database backups. AI tools manage providers and cached summaries. Change tools install, update, uninstall, roll back, rescan, and mark packages. Agents should call `radar_install` or `radar_update` with `dryRun: true` before applying a change.
+The server exposes 52 tools. Discovery tools cover catalog search, package facts, preview media, source links, store products, updates, local installs, events, gallery media and snapshots. Patreon tools cover account health, creators, posts, post sync, attachment and manifest discovery, identification, and product discovery. Maintenance tools cover cache stats, settings, and database backups. AI tools manage providers and cached summaries. Change tools install, update, uninstall, roll back, rescan, and mark packages. Agents should call `radar_install` or `radar_update` with `dryRun: true` before applying a change.
 
 An agent can install the app from a shell. Skip `git clone` when the checkout already exists.
 

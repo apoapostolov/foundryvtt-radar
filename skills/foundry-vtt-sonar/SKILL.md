@@ -64,7 +64,7 @@ Remote Foundry access is read-only. Install, update, uninstall, rollback, and sc
 
 ## Patreon and cached content
 
-Call `radar_patreon_health` first for account state, post sync, identify, product discovery, and cache health. Use `radar_patreon_creators`, `radar_patreon_posts`, and `radar_patreon_creator` to read cached data. Use `radar_patreon_post_sync` for post indexing, `radar_patreon_identify` for post classification, and `radar_patreon_product_discovery` for product extraction. Read their matching `_status` tools until `running` is false.
+Call `radar_patreon_health` first for account state, post sync, identify, product discovery, and cache health. Use `radar_patreon_creators`, `radar_patreon_posts`, and `radar_patreon_creator` to read cached data. Use `radar_patreon_post_sync` for post indexing, `radar_patreon_scan_artifacts` for manifest and archive discovery in cached posts, `radar_patreon_identify` for post classification, and `radar_patreon_product_discovery` for product extraction. Read their matching `_status` tools until `running` is false.
 
 Use `radar_cache_stats` for cache size and `radar_settings_get` with `radar_settings_update` for non-secret settings. Use `radar_backup_create`, `radar_backup_list`, and `radar_backup_import` for database maintenance. Backup import replaces the local database after validation, so use it only on explicit request.
 

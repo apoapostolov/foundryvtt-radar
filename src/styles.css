@@ -561,6 +561,10 @@ td.fresh { color: var(--signal); }
 .attachment-list { display: grid; gap: 5px; }
 .attachment-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255, 255, 255, 0.02); font-size: 10px; }
 .attachment-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-list { display: grid; gap: 5px; }
+.artifact-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid rgba(126, 231, 135, 0.25); border-radius: 7px; background: rgba(126, 231, 135, 0.05); font-size: 10px; }
+.artifact-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.artifact-item .ghost { padding: 3px 7px; font-size: 10px; }
 .attachment-download, .attachment-locked { flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; text-decoration: none; }
 .attachment-download { border: 1px solid rgba(126, 231, 135, 0.38); color: var(--signal); }
 .attachment-download:hover { border-color: var(--signal); background: var(--signal-soft); }

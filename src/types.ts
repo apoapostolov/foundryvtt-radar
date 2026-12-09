@@ -238,6 +238,32 @@ export interface PatreonPostSyncStatus {
   errors: string[];
   identified: { processed: number; relevant: number; errors: string[] } | null;
   discovered: PatreonProductDiscoveryStatus | null;
+  artifacts: PatreonArtifactScanStatus | null;
+}
+
+export interface PatreonArtifactScanStatus {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  processed: number;
+  total: number;
+  installable: number;
+  errors: number;
+  backfilled?: number;
+}
+
+export interface PatreonPostArtifact {
+  id: number;
+  post_id: string;
+  url: string;
+  name: string | null;
+  kind: string;
+  package_key: string | null;
+  package_name: string | null;
+  version: string | null;
+  status: string;
+  error: string | null;
+  discovered_at: string | null;
 }
 
 export interface PatreonCreator {
@@ -324,6 +350,7 @@ export interface PatreonPost {
   package_key: string | null;
   content: string | null;
   attachments: PatreonAttachment[];
+  artifacts: PatreonPostArtifact[];
   min_cents_pledged_to_view: number | null;
   classification: {
     relevant: boolean;

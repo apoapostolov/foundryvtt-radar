@@ -18,11 +18,13 @@ import {
   savePatreonAuth,
   savePatreonCampaign,
   savePatreonPost,
+  savePatreonPostArtifacts,
   savePatreonPostClassification,
   savePatreonProducts,
   savePatreonTiers,
   setSettings,
 } from './db.js';
+import { collectArtifactCandidates, scanPatreonArtifacts } from './patreon-artifacts.js';
 import { discoverPatreonProducts, identifyPatreonPosts } from './llm.js';
 import { emit } from './sync.js';
 
@@ -617,6 +619,7 @@ async function syncPatreonPosts(campaignId = null) {
     errors: [],
     identified: null,
     discovered: null,
+    artifacts: null,
   });
   emit({ phase: 'patreon-posts-start' });
   try {
@@ -676,6 +679,7 @@ async function syncPatreonPosts(campaignId = null) {
               packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
               discoveredAt: scannedAt,
             });
+            savePatreonPostArtifacts(post.id, collectArtifactCandidates(post, posts.included || []));
             postJob.postsSeen += 1;
           }
         }
@@ -705,6 +709,7 @@ async function syncPatreonPosts(campaignId = null) {
               packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
               discoveredAt: scanned,
             });
+            savePatreonPostArtifacts(post.id, collectArtifactCandidates({ attributes: { content: post.content } }));
             postJob.postsSeen += 1;
           }
           const cachedLastPostAt = getPatreonLastPostAt(campaign.id);
@@ -724,13 +729,19 @@ async function syncPatreonPosts(campaignId = null) {
       await delay(900);
     });
 
+    try { postJob.artifacts = await scanPatreonArtifacts(100); }
+    catch (error) { postJob.errors.push(`artifacts: ${error.message}`); }
+
     if (getSettings().patreonAutoIdentify) {
       try { postJob.identified = await identifyPatreonPosts(getUnclassifiedPatreonPosts().length); }
       catch (error) { postJob.errors.push(`identify: ${error.message}`); }
     }
     if (getSettings().patreonAutoDiscover) {
-      const started = startProductDiscovery(500);
-      postJob.discovered = { started, ...productDiscoveryStatus() };
+      try {
+        if (!productJob.running) startProductDiscovery(500);
+        while (productJob.running) await delay(500);
+        postJob.discovered = productDiscoveryStatus();
+      } catch (error) { postJob.errors.push(`discover: ${error.message}`); }
     }
   } catch (error) {
     postJob.errors.push(error.message);
