@@ -122,6 +122,8 @@ export function openDb() {
       id TEXT PRIMARY KEY,
       name TEXT,
       url TEXT,
+      description TEXT,
+      image_url TEXT,
       last_scanned_at TEXT
     );
 
@@ -135,6 +137,12 @@ export function openDb() {
       archive_url TEXT,
       package_key TEXT,
       content TEXT,
+      classification TEXT,
+      classified_at TEXT,
+      content_type TEXT,
+      content_name TEXT,
+      version TEXT,
+      is_announcement INTEGER,
       discovered_at TEXT NOT NULL
     );
 
@@ -279,9 +287,21 @@ export function openDb() {
   if (!llmColumns.some((column) => column.name === 'expires_at')) {
     db.exec("ALTER TABLE llm_providers ADD COLUMN expires_at TEXT");
   }
+  const patreonCampaignColumns = db.prepare('PRAGMA table_info(patreon_campaigns)').all();
+  for (const [name, type] of Object.entries({ description: 'TEXT', image_url: 'TEXT' })) {
+    if (!patreonCampaignColumns.some((column) => column.name === name)) {
+      db.exec(`ALTER TABLE patreon_campaigns ADD COLUMN ${name} ${type}`);
+    }
+  }
   const patreonPostColumns = db.prepare('PRAGMA table_info(patreon_posts)').all();
-  if (!patreonPostColumns.some((column) => column.name === 'content')) {
-    db.exec('ALTER TABLE patreon_posts ADD COLUMN content TEXT');
+  const patreonPostMigrations = {
+    content: 'TEXT', classification: 'TEXT', classified_at: 'TEXT',
+    content_type: 'TEXT', content_name: 'TEXT', version: 'TEXT', is_announcement: 'INTEGER',
+  };
+  for (const [name, type] of Object.entries(patreonPostMigrations)) {
+    if (!patreonPostColumns.some((column) => column.name === name)) {
+      db.exec(`ALTER TABLE patreon_posts ADD COLUMN ${name} ${type}`);
+    }
   }
   const storeColumns = db.prepare('PRAGMA table_info(store_products)').all();
   const storeMigrations = {
@@ -617,8 +637,16 @@ export function clearPatreonAuth() {
 
 export function savePatreonCampaign(row) {
   getDb()
-    .prepare('INSERT INTO patreon_campaigns (id, name, url, last_scanned_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, url = excluded.url, last_scanned_at = excluded.last_scanned_at')
-    .run(row.id, row.name, row.url, row.lastScannedAt);
+    .prepare(`
+      INSERT INTO patreon_campaigns (id, name, url, description, image_url, last_scanned_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name, url = excluded.url,
+        description = COALESCE(excluded.description, patreon_campaigns.description),
+        image_url = COALESCE(excluded.image_url, patreon_campaigns.image_url),
+        last_scanned_at = excluded.last_scanned_at
+    `)
+    .run(row.id, row.name, row.url, row.description || null, row.imageUrl || null, row.lastScannedAt);
 }
 
 export function savePatreonPost(row) {
@@ -628,14 +656,44 @@ export function savePatreonPost(row) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title, url = excluded.url, published_at = excluded.published_at,
-        manifest_url = excluded.manifest_url, archive_url = excluded.archive_url,
-        package_key = excluded.package_key, content = excluded.content
+        manifest_url = COALESCE(excluded.manifest_url, patreon_posts.manifest_url),
+        archive_url = COALESCE(excluded.archive_url, patreon_posts.archive_url),
+        package_key = COALESCE(excluded.package_key, patreon_posts.package_key),
+        content = COALESCE(excluded.content, patreon_posts.content)
     `)
     .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.content || null, row.discoveredAt);
 }
 
+export function savePatreonPostClassification(id, payload) {
+  getDb().prepare(`
+    UPDATE patreon_posts SET
+      classification = ?, classified_at = ?, content_type = ?, content_name = ?, version = ?, is_announcement = ?
+    WHERE id = ?
+  `).run(
+    JSON.stringify(payload), new Date().toISOString(),
+    payload.contentType || null, payload.contentName || null, payload.version || null,
+    payload.relevant ? 1 : 0, id,
+  );
+}
+
+export function getPatreonCreators() {
+  return getDb().prepare(`
+    SELECT c.*, (SELECT count(*) FROM patreon_posts p WHERE p.campaign_id = c.id) AS post_count
+    FROM patreon_campaigns c
+    ORDER BY post_count DESC, c.name COLLATE NOCASE
+  `).all();
+}
+
 export function getPatreonPosts(limit = 100) {
-  return getDb().prepare('SELECT * FROM patreon_posts ORDER BY published_at DESC LIMIT ?').all(limit);
+  return getDb().prepare(`
+    SELECT p.*, c.name AS campaign_name, c.image_url AS campaign_image_url
+    FROM patreon_posts p LEFT JOIN patreon_campaigns c ON c.id = p.campaign_id
+    ORDER BY p.published_at DESC LIMIT ?
+  `).all(limit).map((row) => ({ ...row, classification: asJson(row.classification, null) }));
+}
+
+export function getUnclassifiedPatreonPosts(limit = 50) {
+  return getDb().prepare('SELECT * FROM patreon_posts WHERE classification IS NULL ORDER BY published_at DESC LIMIT ?').all(limit);
 }
 
 export function getPatreonSummary() {

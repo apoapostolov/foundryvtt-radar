@@ -1,9 +1,9 @@
 import React from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, Link2, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, LayoutGrid, Link2, List, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonPost, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonCreator, PatreonPost, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -127,53 +127,118 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
   );
 }
 
-export function PatreonPanel({ status, posts, onConnect, onSync, onOpen }: {
+type PatreonTab = 'creators' | 'posts';
+
+export function PatreonPanel({ status, creators, posts, busy, onConnect, onSync, onIdentify, onOpen }: {
   status: PatreonStatus | null;
+  creators: PatreonCreator[];
   posts: PatreonPost[];
+  busy: boolean;
   onConnect: () => void;
   onSync: () => void;
+  onIdentify: () => void;
   onOpen: (key: string) => void;
 }) {
+  const [tab, setTab] = React.useState<PatreonTab>('creators');
+  const [view, setView] = React.useState<'cards' | 'table'>('cards');
+  const identified = posts.filter((post) => post.classification).length;
+  const relevant = posts.filter((post) => post.classification?.relevant).length;
+
   return (
     <div className="patreon-panel">
       <div className="panel patreon-head">
         <div>
-          <h2>{status?.connected ? `Connected as ${status.account?.accountName || 'Patreon account'}` : 'Connect Patreon'}</h2>
+          <h2>{status?.connected ? (status.account?.accountName || 'Patreon') : 'Connect Patreon'}</h2>
           <span>{status?.configured
-            ? 'Posts from the creators you support are read on demand. Manifests and zip links become catalog entries with post timestamps.'
+            ? `${creators.length} creators · ${posts.length} cached posts · ${relevant} product announcements`
             : 'Set PATREON_CLIENT_ID and PATREON_CLIENT_SECRET for the local service, then restart it.'}</span>
         </div>
         <div className="update-actions">
-          {!status?.connected && <button className="primary" onClick={onConnect} disabled={!status?.configured}>Connect</button>}
-          {status?.connected && <button className="ghost" onClick={onSync}><RefreshCw size={15} /> Sync posts</button>}
+          {!status?.connected && <button className="primary" onClick={onConnect} disabled={busy || !status?.configured}>Connect</button>}
+          {status?.connected && <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync posts</button>}
+          {status?.connected && <button className="ghost" onClick={onIdentify} disabled={busy}><Sparkles size={15} /> Identify posts</button>}
         </div>
       </div>
-      {!!status?.connected && (
-        <div className="panel local-summary">
-          <span><strong>{status.campaigns}</strong> creators</span>
-          <span><strong>{status.posts}</strong> posts</span>
-          <span><strong>{status.withLinks}</strong> with manifest or archive links</span>
+
+      <div className="patreon-tabs" role="tablist" aria-label="Patreon views">
+        <button className={tab === 'creators' ? 'active' : ''} role="tab" aria-selected={tab === 'creators'} onClick={() => setTab('creators')}>Creators <span>{creators.length}</span></button>
+        <button className={tab === 'posts' ? 'active' : ''} role="tab" aria-selected={tab === 'posts'} onClick={() => setTab('posts')}>Posts <span>{posts.length}</span></button>
+        {tab === 'creators' && (
+          <span className="patreon-view-switch">
+            <button className={view === 'cards' ? 'active' : ''} onClick={() => setView('cards')} aria-label="Creator cards"><LayoutGrid size={14} /></button>
+            <button className={view === 'table' ? 'active' : ''} onClick={() => setView('table')} aria-label="Creator table"><List size={14} /></button>
+          </span>
+        )}
+      </div>
+
+      {tab === 'creators' ? (
+        <div className="panel patreon-creators">
+          {!creators.length && <div className="updates-empty">No creators discovered yet. Connect Patreon and sync posts.</div>}
+          {!!creators.length && view === 'cards' && (
+            <div className="patreon-creator-grid">
+              {creators.map((creator) => (
+                <article className="patreon-creator-card" key={creator.id}>
+                  <div className="patreon-creator-hero">
+                    {creator.image_url
+                      ? <img src={creator.image_url} alt="" loading="lazy" />
+                      : <span>{creator.name?.slice(0, 1).toUpperCase() || '?'}</span>}
+                  </div>
+                  <div className="patreon-creator-body">
+                    <strong>{creator.name || creator.id}</strong>
+                    <span>{creator.post_count} cached posts</span>
+                    <p>{creator.description || 'No creator description was provided by Patreon.'}</p>
+                    {creator.url && <a href={creator.url} target="_blank" rel="noreferrer">Open creator <ExternalLink size={12} /></a>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          {!!creators.length && view === 'table' && (
+            <table className="patreon-creator-table">
+              <thead><tr><th>Creator</th><th>Posts</th><th>Description</th><th>Page</th></tr></thead>
+              <tbody>
+                {creators.map((creator) => (
+                  <tr key={creator.id}>
+                    <td>{creator.name || creator.id}</td>
+                    <td className="mono">{creator.post_count}</td>
+                    <td>{creator.description || '-'}</td>
+                    <td>{creator.url && <a href={creator.url} target="_blank" rel="noreferrer">Open <ExternalLink size={11} /></a>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : (
+        <div className="panel patreon-posts">
+          <div className="panel-head"><h2>Cached posts</h2><span>{identified} identified · {relevant} product announcements</span></div>
+          {!posts.length && <div className="updates-empty">No posts cached yet. Connect Patreon and sync posts.</div>}
+          {posts.map((post) => (
+            <div className="patreon-row" key={post.id}>
+              <span className="feed-dot"><Users size={14} /></span>
+              <span className="feed-body">
+                <strong>{post.title || 'Untitled post'}</strong>
+                <span>{post.campaign_name || 'Creator'} · {relative(post.published_at)} · cached</span>
+                {post.classification && (
+                  <span className="patreon-classification">
+                    <span className={`mini-tag ${post.classification.relevant ? 'mine' : ''}`}>{post.classification.relevant ? 'Announcement' : 'Not product news'}</span>
+                    {post.classification.contentType && <span className="mini-tag">{post.classification.contentType}</span>}
+                    {post.classification.contentName && <span className="mini-tag">{post.classification.contentName}</span>}
+                    {post.classification.version && <span className="mini-tag">{post.classification.version}</span>}
+                  </span>
+                )}
+                {post.classification?.summary && <span className="muted small">{post.classification.summary}</span>}
+                <span className="patreon-links">
+                  {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
+                  {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}
+                  {post.url && <a href={post.url} target="_blank" rel="noreferrer">post</a>}
+                </span>
+              </span>
+              {post.package_key && <button className="ghost" onClick={() => onOpen(post.package_key!)}>Open in catalog</button>}
+            </div>
+          ))}
         </div>
       )}
-      <div className="panel">
-        <div className="panel-head"><h2>Posts with package links</h2><span>Ordered by publication time</span></div>
-        {!posts.length && <div className="updates-empty">No posts discovered yet. Connect Patreon and sync posts.</div>}
-        {posts.map((post) => (
-          <div className="patreon-row" key={post.id}>
-            <span className="feed-dot"><Users size={14} /></span>
-            <span className="feed-body">
-              <strong>{post.title || 'Untitled post'}</strong>
-              <span>{relative(post.published_at)}{!post.manifest_url && !post.archive_url ? ' · no direct package link' : ''}</span>
-              <span className="patreon-links">
-                {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
-                {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}
-                {post.url && <a href={post.url} target="_blank" rel="noreferrer">post</a>}
-              </span>
-            </span>
-            {post.package_key && <button className="ghost" onClick={() => onOpen(post.package_key!)}>Open in catalog</button>}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -211,7 +276,7 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
               <span>Read posts from creators you follow and find manifest or archive links in them.</span>
             </div>
             <span className={`service-head-status ${patreonState}`}>
-              {patreon?.connected ? `Connected as ${patreon.account?.accountName || 'Patreon account'}` : (patreon?.configured ? 'Not connected' : 'Client credentials missing')}
+              {patreon?.connected ? (patreon.account?.accountName || 'Connected') : (patreon?.configured ? 'Not connected' : 'Client credentials missing')}
             </span>
           </div>
           <div className="service-action-row">
@@ -231,7 +296,7 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
               <span>Sign in through your browser, then capture the store JSON that Sonar can read locally.</span>
             </div>
             <span className={`service-head-status ${foundryState}`}>
-              {foundry?.connected ? `Connected${foundry.account?.name ? ` as ${foundry.account.name}` : ''}` : 'Not connected'}
+              {foundry?.connected ? (foundry.account?.name || 'Connected') : 'Not connected'}
             </span>
           </div>
           <div className="service-action-row">

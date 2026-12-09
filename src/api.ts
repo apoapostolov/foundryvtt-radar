@@ -1,6 +1,6 @@
 import type {
-  CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
-  PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
+  PatreonCreator, PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -16,7 +16,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  bootstrap: () => request<{ settings: Record<string, string | number>; stats: Stats }>('/api/bootstrap'),
+  bootstrap: () => request<{ settings: Record<string, string | number | boolean>; stats: Stats }>('/api/bootstrap'),
+  cacheStats: () => request<CacheStats>('/api/cache/stats'),
   packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
   events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
   activityReview: (eventId: number) => request<ReviewData>(`/api/activity/review?event=${eventId}`),
@@ -51,7 +52,11 @@ export const api = {
   patreonStatus: () => request<PatreonStatus>('/api/patreon/status'),
   patreonConnect: () => request<{ url: string }>('/api/patreon/connect'),
   patreonSync: () => request<PatreonStatus>('/api/patreon/sync', { method: 'POST' }),
-  patreonPosts: () => request<{ items: PatreonPost[] }>('/api/patreon/posts'),
+  patreonCreators: (limit = 200) => request<{ items: PatreonCreator[] }>(`/api/patreon/creators?limit=${limit}`),
+  patreonPosts: (limit = 200) => request<{ items: PatreonPost[] }>(`/api/patreon/posts?limit=${limit}`),
+  identifyPatreonPosts: (limit = 50) => request<{ processed: number; relevant: number; errors: string[] }>('/api/patreon/identify', {
+    method: 'POST', body: JSON.stringify({ limit }),
+  }),
   patreonDisconnect: () => request<PatreonStatus>('/api/patreon/disconnect', { method: 'POST' }),
   preview: (key: string) => request<Preview>(`/api/preview/${encodeURIComponent(key)}`),
   local: () => request<{ dataPath: string; systems: LocalSystem[]; modules: LocalModule[] }>('/api/local'),
@@ -78,7 +83,7 @@ export const api = {
   manifestSystems: (key: string) => request<{ systems: string[] }>('/api/manifest/systems', {
     method: 'POST', body: JSON.stringify({ key }),
   }),
-  settings: (patch: Record<string, string | number>) => request<Record<string, string | number>>('/api/settings', {
+  settings: (patch: Record<string, string | number | boolean>) => request<Record<string, string | number | boolean>>('/api/settings', {
     method: 'PUT', body: JSON.stringify(patch),
   }),
   llmProviders: () => request<{ items: LlmProvider[]; presets: LlmPreset[] }>('/api/llm/providers'),

@@ -209,15 +209,43 @@ export interface PatreonStatus {
   withLinks: number;
 }
 
+export interface CacheStats {
+  metadataBytes: number;
+  imageBytes: number;
+  imageFiles: number;
+  totalBytes: number;
+}
+
+export interface PatreonCreator {
+  id: string;
+  name: string | null;
+  url: string | null;
+  description: string | null;
+  image_url: string | null;
+  post_count: number;
+  last_scanned_at: string | null;
+}
+
 export interface PatreonPost {
   id: string;
   campaign_id: string;
+  campaign_name: string | null;
+  campaign_image_url: string | null;
   title: string | null;
   url: string | null;
   published_at: string;
   manifest_url: string | null;
   archive_url: string | null;
   package_key: string | null;
+  content: string | null;
+  classification: {
+    relevant: boolean;
+    contentType: string | null;
+    contentName: string | null;
+    version: string | null;
+    summary: string | null;
+  } | null;
+  classified_at: string | null;
 }
 
 export interface GalleryItem {

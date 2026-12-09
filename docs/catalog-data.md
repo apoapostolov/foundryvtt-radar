@@ -22,7 +22,9 @@ The detail panel prefers manifest data when it has been fetched: Foundry version
 
 ## Patreon posts
 
-With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Sonar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time and body text, so linked packages can be sorted by post time and the Patreon Post tab can show the creator's words. Tokens stay in the local SQLite file and are never returned by the API.
+With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Sonar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time and body text, so linked packages can be sorted by post time and the Patreon Post tab can show the creator's words. Old posts are paged through and cached permanently. Re-syncing adds new posts and preserves the stored body and classification of older ones. Tokens stay in the local SQLite file and are never returned by the API.
+
+The Patreon page has two tabs. Creators shows creator cards or a table with hero images, post counts, and links. Posts shows the cached post history with announcement classification, content type, content name, and version when the default AI provider can identify them. The Identify posts button classifies posts one time. Settings can turn on automatic identification after sync. Cache settings control mod metadata and images, Patreon metadata and images, and the cache period.
 
 ## Store feed
 

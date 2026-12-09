@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, USER_AGENT } from './config.js';
-import { getDb } from './db.js';
+import { getDb, getSettings } from './db.js';
 import { textOf } from './parse.js';
 
 const IMAGE_DIR = path.join(DATA_DIR, 'images');
@@ -188,6 +188,7 @@ async function buildThumbnail(key) {
   if (cached?.status === 'ok' && cached.file && fs.existsSync(cached.file)) {
     return { file: cached.file, contentType: cached.content_type };
   }
+  if (getSettings().cacheModsImages === false) return null;
   if (cached && Date.now() - Date.parse(cached.fetched_at) < 24 * 3600000) return null;
 
   let urls;

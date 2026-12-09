@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { DB_PATH, HOST, PORT, ROOT } from './config.js';
+import { DATA_DIR, DB_PATH, HOST, PORT, ROOT } from './config.js';
 import {
   addPreset,
   allPackages,
@@ -39,6 +39,34 @@ import * as review from './review.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
 const DIST = path.join(ROOT, 'dist');
+
+function directorySize(folder) {
+  if (!fs.existsSync(folder)) return { bytes: 0, files: 0 };
+  let bytes = 0;
+  let files = 0;
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) {
+      const nested = directorySize(full);
+      bytes += nested.bytes;
+      files += nested.files;
+    } else if (entry.isFile()) {
+      bytes += fs.statSync(full).size;
+      files += 1;
+    }
+  }
+  return { bytes, files };
+}
+
+function cacheStats() {
+  const dbFiles = ['radar.sqlite', 'radar.sqlite-wal', 'radar.sqlite-shm'];
+  const metadataBytes = dbFiles.reduce((total, name) => {
+    const file = path.join(DATA_DIR, name);
+    return total + (fs.existsSync(file) ? fs.statSync(file).size : 0);
+  }, 0);
+  const images = directorySize(path.join(DATA_DIR, 'images'));
+  return { metadataBytes, imageBytes: images.bytes, imageFiles: images.files, totalBytes: metadataBytes + images.bytes };
+}
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -273,8 +301,18 @@ async function handleApi(req, res, url) {
     catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
+  if (pathname === '/api/patreon/creators' && method === 'GET') {
+    return sendJson(res, 200, { items: patreon.creators(Math.min(500, Number(searchParams.get('limit')) || 200)) });
+  }
+
   if (pathname === '/api/patreon/posts' && method === 'GET') {
-    return sendJson(res, 200, { items: patreon.posts(Math.min(200, Number(searchParams.get('limit')) || 100)) });
+    return sendJson(res, 200, { items: patreon.posts(Math.min(500, Number(searchParams.get('limit')) || 200)) });
+  }
+
+  if (pathname === '/api/patreon/identify' && method === 'POST') {
+    const body = await readBody(req);
+    try { return sendJson(res, 200, await patreon.identify(Math.min(500, Number(body.limit) || 50))); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/patreon/disconnect' && method === 'POST') {
@@ -360,6 +398,10 @@ async function handleApi(req, res, url) {
     const mode = body.mode === 'commits' ? 'commits' : 'notes';
     try { return sendJson(res, 200, await review.summarizeActivity(Number(body.eventId), mode, Boolean(body.force))); }
     catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/cache/stats' && method === 'GET') {
+    return sendJson(res, 200, cacheStats());
   }
 
   if (pathname === '/api/health' && method === 'GET') {

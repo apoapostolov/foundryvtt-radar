@@ -32,4 +32,11 @@ export const DEFAULT_SETTINGS = {
   sourceMode: 'folder',
   remoteUrl: '',
   remoteProbeLimit: 8000,
+  patreonAutoIdentify: false,
+  patreonPostPages: 20,
+  cacheModsMetadata: true,
+  cacheModsImages: true,
+  cachePatreonMetadata: true,
+  cachePatreonImages: true,
+  cachePeriodDays: 30,
 };

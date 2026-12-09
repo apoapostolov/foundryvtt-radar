@@ -152,6 +152,6 @@ export async function fetchDetail(key, force = false) {
   if (!pkg) return null;
   const html = await fetchText(`https://foundryvtt.com/packages/${pkg.slug}`);
   const detail = parseDetail(html);
-  saveDetail(key, detail);
+  if (getSettings().cacheModsMetadata !== false) saveDetail(key, detail);
   return { ...normalize(detail), fetchedAt: new Date().toISOString(), cached: false };
 }

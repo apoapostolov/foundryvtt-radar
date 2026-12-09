@@ -8,7 +8,7 @@ import {
   LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag, DollarSign, Database,
 } from 'lucide-react';
 import type {
-  CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, PackageReview, Preset, Preview, Stats,
+  CacheStats, CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, PackageReview, Preset, Preview, Stats,
 } from './types';
 
 export function relative(iso: string | null): string {
@@ -241,7 +241,7 @@ const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label:
   { label: 'Sources', items: [
     { id: 'services', label: 'Services', icon: Link2 },
     { id: 'store', label: 'Store feed', icon: ShoppingBag },
-    { id: 'patreon', label: 'Patreon posts', icon: Users },
+    { id: 'patreon', label: 'Patreon', icon: Users },
     { id: 'hidden', label: 'Muted', icon: EyeOff },
     { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
@@ -1036,9 +1036,17 @@ export function SyncToast({ syncing, counts, onDone }: { syncing: boolean; count
   );
 }
 
-export function SettingsPanel({ settings, onSave, onClose }: {
-  settings: Record<string, string | number>;
-  onSave: (patch: Record<string, string | number>) => void;
+function formatBytes(bytes: number): string {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / (1024 ** index)).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+}
+
+export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
+  settings: Record<string, string | number | boolean>;
+  cacheStats: CacheStats | null;
+  onSave: (patch: Record<string, string | number | boolean>) => void;
   onClose: () => void;
 }) {
   const [mode, setMode] = React.useState(String(settings.sourceMode || 'folder'));
@@ -1097,17 +1105,67 @@ export function SettingsPanel({ settings, onSave, onClose }: {
             </section>
           )}
 
+          <section>
+            <h4>Patreon post identification</h4>
+            <label className="settings-check">
+              <input type="checkbox" checked={Boolean(settings.patreonAutoIdentify)} onChange={(e) => onSave({ patreonAutoIdentify: e.target.checked })} />
+              Identify new posts automatically after sync
+            </label>
+            <p className="muted small">Uses the default AI provider to mark product announcements. Off by default.</p>
+          </section>
+
+          <section>
+            <h4>Cache</h4>
+            <div className="settings-grid">
+              <label className="settings-check">
+                <input type="checkbox" checked={settings.cacheModsMetadata !== false} onChange={(e) => onSave({ cacheModsMetadata: e.target.checked })} />
+                Cache mod metadata
+              </label>
+              <label className="settings-check">
+                <input type="checkbox" checked={settings.cacheModsImages !== false} onChange={(e) => onSave({ cacheModsImages: e.target.checked })} />
+                Cache mod images
+              </label>
+              <label className="settings-check">
+                <input type="checkbox" checked={settings.cachePatreonMetadata !== false} onChange={(e) => onSave({ cachePatreonMetadata: e.target.checked })} />
+                Cache Patreon metadata
+              </label>
+              <label className="settings-check">
+                <input type="checkbox" checked={settings.cachePatreonImages !== false} onChange={(e) => onSave({ cachePatreonImages: e.target.checked })} />
+                Cache Patreon images
+              </label>
+              <div className="settings-cache-period">
+                <h5>Caching period</h5>
+                <select value={String(settings.cachePeriodDays ?? 30)} onChange={(e) => onSave({ cachePeriodDays: Number(e.target.value) })}>
+                  <option value="14">14 days</option>
+                  <option value="30">30 days</option>
+                  <option value="60">60 days</option>
+                  <option value="90">90 days</option>
+                  <option value="365">1 year</option>
+                  <option value="0">Indefinitely</option>
+                </select>
+              </div>
+            </div>
+            <p className="muted small">
+              {cacheStats
+                ? `${formatBytes(cacheStats.totalBytes)} cached · ${formatBytes(cacheStats.metadataBytes)} metadata · ${formatBytes(cacheStats.imageBytes)} images in ${cacheStats.imageFiles} files`
+                : 'Reading cache size'}
+            </p>
+          </section>
+
+          <div className="settings-grid">
           {[
             { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 5, max: 1440 },
             { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
             { key: 'changedWindowHours', label: 'Version update window (hours)', min: 1, max: 720 },
             { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
+            { key: 'patreonPostPages', label: 'Patreon pages per creator', min: 1, max: 500 },
           ].map((field) => (
             <section key={field.key}>
               <h4>{field.label}</h4>
               <input type="number" min={field.min} max={field.max} defaultValue={String(settings[field.key] ?? '')} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
             </section>
           ))}
+          </div>
         </div>
       </aside>
     </div>

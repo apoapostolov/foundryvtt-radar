@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb, getDetail, getModuleSystems, getPackage } from './db.js';
+import { getDb, getDetail, getModuleSystems, getPackage, getUnclassifiedPatreonPosts, savePatreonPostClassification } from './db.js';
 import { capabilityFromCatalog } from './parse.js';
 import { getPreviewFor } from './preview.js';
 
@@ -576,4 +576,56 @@ export function reviewSummaryFor(reviewKey) {
     FROM llm_reviews r JOIN llm_providers p ON p.id = r.provider_id
     WHERE r.review_key = ?`).get(reviewKey);
   return row || null;
+}
+
+const PATREON_CLASSIFY_PROMPT = `Decide whether a Patreon post announces a Foundry VTT system, module, map, token pack, adventure, audio pack, or other RPG content.
+Return JSON only with these fields: relevant (true or false), contentType, contentName, version, summary.
+Use short plain values. contentType should be a phrase like module, system, map pack, token pack, adventure, audio, or update. contentName should be the product name when stated. version should be the version string when stated. summary should be one plain sentence about the announcement. Set every unknown field to null. Ignore personal updates, art posts, and posts with no product announcement.`;
+
+function parsePatreonClassification(text) {
+  const raw = String(text || '').replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('Classification returned no JSON object');
+  const value = JSON.parse(raw.slice(start, end + 1));
+  const textField = (field) => {
+    const entry = value[field];
+    if (entry === null || entry === undefined || entry === '') return null;
+    return String(entry).slice(0, 200);
+  };
+  return {
+    relevant: value.relevant === true,
+    contentType: textField('contentType'),
+    contentName: textField('contentName'),
+    version: textField('version'),
+    summary: textField('summary') ? String(value.summary).slice(0, 800) : null,
+  };
+}
+
+export async function identifyPatreonPosts(limit = 50) {
+  const rows = getUnclassifiedPatreonPosts(Math.max(1, Math.min(500, Number(limit) || 50)));
+  if (!rows.length) return { processed: 0, relevant: 0, errors: [] };
+  const provider = activeProvider();
+  let relevant = 0;
+  const errors = [];
+  for (const row of rows) {
+    try {
+      const evidence = {
+        title: row.title || null,
+        url: row.url || null,
+        publishedAt: row.published_at,
+        content: String(row.content || '').slice(0, 4000),
+      };
+      const reply = await chat(provider, [
+        { role: 'system', content: PATREON_CLASSIFY_PROMPT },
+        { role: 'user', content: JSON.stringify(evidence) },
+      ], 350);
+      const classification = parsePatreonClassification(reply);
+      savePatreonPostClassification(row.id, classification);
+      if (classification.relevant) relevant += 1;
+    } catch (error) {
+      errors.push(`${row.id}: ${error.message}`);
+    }
+  }
+  return { processed: rows.length - errors.length, relevant, errors };
 }

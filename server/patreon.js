@@ -4,14 +4,18 @@ import {
   clearPatreonAuth,
   getDb,
   getPatreonAuth,
+  getPatreonCreators,
   getPatreonPosts,
   getPatreonSummary,
   getSettings,
+  getUnclassifiedPatreonPosts,
   savePatreonAuth,
   savePatreonCampaign,
   savePatreonPost,
+  savePatreonPostClassification,
   setSettings,
 } from './db.js';
+import { identifyPatreonPosts } from './llm.js';
 
 const API = 'https://www.patreon.com/api/oauth2/v2';
 const TOKEN_URL = 'https://www.patreon.com/api/oauth2/token';
@@ -147,7 +151,7 @@ export async function syncPatreon() {
   const identityParams = new URLSearchParams({
     include: 'memberships.campaign',
     'fields[user]': 'full_name',
-    'fields[campaign]': 'name,url',
+    'fields[campaign]': 'name,url,image_url,vanity',
   });
   const identity = await api(`/identity?${identityParams}`, token);
   const campaigns = (identity.included || []).filter((entry) => entry.type === 'campaign');
@@ -171,40 +175,67 @@ export async function syncPatreon() {
     savePatreonCampaign({
       id: campaign.id,
       name: campaign.attributes?.name || campaign.id,
-      url: campaign.attributes?.url || null,
+      url: campaign.attributes?.url || (campaign.attributes?.vanity ? `https://www.patreon.com/${campaign.attributes.vanity}` : null),
+      description: null,
+      imageUrl: campaign.attributes?.image_url || null,
       lastScannedAt: scannedAt,
     });
-    const postParams = new URLSearchParams({
-      'fields[post]': 'title,content,published_at,url',
-      'sort': '-published_at',
-      'page[count]': '50',
-    });
-    let posts;
-    try { posts = await api(`/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`, token); }
-    catch (error) { errors.push(`${campaign.attributes?.name || campaign.id}: ${error.message}`); continue; }
-    for (const post of posts.data || []) {
-      const links = extractLinks({ ...post, included: posts.included || [] });
-      if (links.manifestUrl || links.archiveUrl) linksSeen += 1;
-      savePatreonPost({
-        id: post.id,
-        campaignId: campaign.id,
-        title: post.attributes?.title || null,
-        url: post.attributes?.url || null,
-        content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
-        publishedAt: post.attributes?.published_at || scannedAt,
-        manifestUrl: links.manifestUrl,
-        archiveUrl: links.archiveUrl,
-        packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
-        discoveredAt: scannedAt,
+    const maxPages = Math.max(1, Math.min(500, Number(getSettings().patreonPostPages) || 20));
+    let cursor = '';
+    for (let page = 0; page < maxPages; page += 1) {
+      const postParams = new URLSearchParams({
+        'fields[post]': 'title,content,published_at,url',
+        'sort': '-published_at',
+        'page[count]': '50',
       });
-      postsSeen += 1;
+      if (cursor) postParams.set('page[cursor]', cursor);
+      let posts;
+      try { posts = await api(`/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`, token); }
+      catch (error) { errors.push(`${campaign.attributes?.name || campaign.id} page ${page + 1}: ${error.message}`); break; }
+      for (const post of posts.data || []) {
+        const links = extractLinks({ ...post, included: posts.included || [] });
+        if (links.manifestUrl || links.archiveUrl) linksSeen += 1;
+        if (getSettings().cachePatreonMetadata !== false) {
+          savePatreonPost({
+            id: post.id,
+            campaignId: campaign.id,
+            title: post.attributes?.title || null,
+            url: post.attributes?.url || null,
+            content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
+            publishedAt: post.attributes?.published_at || scannedAt,
+            manifestUrl: links.manifestUrl,
+            archiveUrl: links.archiveUrl,
+            packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
+            discoveredAt: scannedAt,
+          });
+          postsSeen += 1;
+        }
+      }
+      cursor = posts.meta?.pagination?.cursors?.next || '';
+      if (!cursor) break;
     }
   }
-  return { ...status(), campaignsSeen: campaigns.length, postsSeen, linksSeen, errors };
+  const result = { ...status(), campaignsSeen: campaigns.length, postsSeen, linksSeen, errors };
+  if (getSettings().patreonAutoIdentify) {
+    try {
+      result.identified = await identifyPatreonPosts(getUnclassifiedPatreonPosts().length);
+    } catch (error) {
+      result.errors.push(`identify: ${error.message}`);
+    }
+  }
+  return result;
 }
 
 export function posts(limit = 100) {
   return getPatreonPosts(limit);
+}
+
+export function creators(limit = 200) {
+  return getPatreonCreators().slice(0, Math.max(1, Math.min(500, Number(limit) || 200)));
+}
+
+export async function identify(limit = 50) {
+  return identifyPatreonPosts(limit);
 }
 
 export function disconnect() {
