@@ -653,7 +653,8 @@ function serveStatic(res, pathname) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     return res.end('Build the frontend with npm run build, or run npm run dev.');
   }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  const cacheControl = file.endsWith('index.html') ? 'no-cache' : pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': cacheControl });
   fs.createReadStream(file).pipe(res);
 }
 
