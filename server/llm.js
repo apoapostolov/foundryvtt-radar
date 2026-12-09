@@ -580,7 +580,8 @@ export function reviewSummaryFor(reviewKey) {
 
 const PATREON_CLASSIFY_PROMPT = `Decide whether a Patreon post announces a Foundry VTT system, module, map, token pack, adventure, audio pack, or other RPG content.
 Return JSON only with these fields: relevant (true or false), contentType, contentName, version, summary.
-Use short plain values. contentType should be a phrase like module, system, map pack, token pack, adventure, audio, or update. contentName should be the product name when stated. version should be the version string when stated. summary should be one plain sentence about the announcement. Set every unknown field to null. Ignore personal updates, art posts, and posts with no product announcement.`;
+Use short plain values. contentType should be a phrase like module, system, map pack, token pack, adventure, audio, or update. contentName should be the product name when stated. version should be the version string when stated. summary should be one plain sentence about the announcement. Set every unknown field to null.
+The evidence includes an access field. public and unlocked posts include body text and may be judged from the body and title. locked posts include only the title because the body is protected. For locked posts, still try to discover a product from the title alone when it clearly names a product, product type, or version. Do not invent a product from a vague or personal title. Ignore personal updates, art posts, and posts with no product announcement.`;
 
 function parsePatreonClassification(text) {
   const raw = String(text || '').replace(/^```json\s*/i, '').replace(/```$/, '').trim();
@@ -610,11 +611,15 @@ export async function identifyPatreonPosts(limit = 50) {
   const errors = [];
   for (const row of rows) {
     try {
+      const access = row.min_cents_pledged_to_view === 0 || row.manifest_url || row.archive_url
+        ? (row.min_cents_pledged_to_view === 0 ? 'public' : 'unlocked')
+        : 'locked';
       const evidence = {
+        access,
         title: row.title || null,
         url: row.url || null,
         publishedAt: row.published_at,
-        content: String(row.content || '').slice(0, 4000),
+        ...(access === 'locked' ? {} : { content: String(row.content || '').slice(0, 4000) }),
       };
       const reply = await chat(provider, [
         { role: 'system', content: PATREON_CLASSIFY_PROMPT },
