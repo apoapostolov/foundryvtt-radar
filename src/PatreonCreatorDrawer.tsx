@@ -1,7 +1,7 @@
 import React from 'react';
 import { ExternalLink, RefreshCw, Users, X } from 'lucide-react';
 import { api } from './api';
-import { relative } from './components';
+import { relative, SimpleMarkdown } from './components';
 import type { PatreonCreatorDetail } from './types';
 
 type Tier = PatreonCreatorDetail['tiers'][number];
@@ -90,7 +90,7 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
               </section>
               <section className="creator-section">
                 <h4>Description</h4>
-                <div className="review-text">{data.description || 'No description was provided by Patreon.'}</div>
+                <SimpleMarkdown content={data.description || 'No description was provided by Patreon.'} />
               </section>
               <section className="creator-section">
                 <h4>Latest posts</h4>

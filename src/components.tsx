@@ -680,7 +680,7 @@ function markdownInline(value: string): React.ReactNode[] {
   });
 }
 
-function SimpleMarkdown({ content }: { content: string }) {
+export function SimpleMarkdown({ content }: { content: string }) {
   const lines = content.split(/\r?\n/);
   return (
     <div className="simple-markdown">
