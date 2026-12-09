@@ -261,8 +261,33 @@ export interface PatreonTier {
   benefits: string;
 }
 
+export interface PatreonProduct {
+  id: string;
+  creator_id: string;
+  name: string;
+  product_type: string | null;
+  version: string | null;
+  last_post_id: string | null;
+  last_post_at: string | null;
+  master_post_id: string | null;
+  master_post_url: string | null;
+  payload: { reason?: string | null } | null;
+  discovered_at: string;
+}
+
+export interface PatreonProductDiscoveryStatus {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  processed: number;
+  total: number;
+  productsSeen: number;
+  errors: string[];
+}
+
 export interface PatreonCreatorDetail extends PatreonCreator {
   tiers: PatreonTier[];
+  products: PatreonProduct[];
   posts: { id: string; title: string | null; url: string | null; publishedAt: string | null }[];
   tiersError: string | null;
 }

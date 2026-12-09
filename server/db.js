@@ -161,6 +161,20 @@ export function openDb() {
       discovered_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS patreon_products (
+      id TEXT PRIMARY KEY,
+      creator_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      product_type TEXT,
+      version TEXT,
+      last_post_id TEXT,
+      last_post_at TEXT,
+      master_post_id TEXT,
+      master_post_url TEXT,
+      payload TEXT,
+      discovered_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS preview_cache (
       package_key TEXT PRIMARY KEY,
       payload TEXT NOT NULL,
@@ -728,6 +742,32 @@ export function getPatreonCreators() {
 
 export function getPatreonLastPostAt(campaignId) {
   return getDb().prepare('SELECT max(published_at) AS last_post_at FROM patreon_posts WHERE campaign_id = ?').get(campaignId).last_post_at || null;
+}
+
+const productId = (creatorId, product, index) => `${creatorId}:${String(product.name || 'product').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `product-${index}`}`;
+
+export function savePatreonProducts(creatorId, products, discoveredAt = new Date().toISOString()) {
+  const db = getDb();
+  db.prepare('DELETE FROM patreon_products WHERE creator_id = ?').run(creatorId);
+  const insert = db.prepare(`
+    INSERT INTO patreon_products (id, creator_id, name, product_type, version, last_post_id, last_post_at, master_post_id, master_post_url, payload, discovered_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const [index, product] of products.entries()) {
+    insert.run(
+      productId(creatorId, product, index), creatorId, product.name,
+      product.type || null, product.version || null,
+      product.lastPostId || null, product.lastPostAt || null,
+      product.masterPostId || null, product.masterPostUrl || null,
+      JSON.stringify(product), discoveredAt,
+    );
+  }
+  return getPatreonProductsForCreator(creatorId);
+}
+
+export function getPatreonProductsForCreator(creatorId) {
+  return getDb().prepare('SELECT * FROM patreon_products WHERE creator_id = ? ORDER BY name COLLATE NOCASE').all(creatorId)
+    .map((row) => ({ ...row, payload: asJson(row.payload, null) }));
 }
 
 export function getPatreonPosts(limit = 100) {

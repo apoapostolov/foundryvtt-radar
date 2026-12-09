@@ -603,6 +603,48 @@ function parsePatreonClassification(text) {
   };
 }
 
+const PRODUCT_DISCOVERY_PROMPT = `Read cached Patreon posts from one creator and discover distinct Foundry VTT or RPG products announced or repeatedly mentioned.
+Return JSON only with this shape: {"products":[{"name":"...","type":"...","version":"...","lastMentionedPostId":"...","masterPostId":"...","reason":"..."}]}.
+Use only the supplied post ids. lastMentionedPostId must be the newest supplied post that mentions the product. masterPostId must be the supplied post that best explains the product, preferring a clear announcement or authoritative update over a short teaser. If no post clearly describes the product, use the newest mention.
+Keep name, type, version, and reason short and plain. type should be module, system, app, map pack, token pack, adventure, audio, or another short product phrase. version must be a version string from the posts, otherwise null. Never invent product names, versions, or links. Return an empty products array when the posts do not identify a product.`;
+
+function parsePatreonProductReply(text, validPostIds) {
+  const raw = String(text || '').replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('Product discovery returned no JSON object');
+  const value = JSON.parse(raw.slice(start, end + 1));
+  const valid = new Set(validPostIds);
+  const products = [];
+  const seen = new Set();
+  for (const item of Array.isArray(value.products) ? value.products : []) {
+    const name = String(item?.name || '').trim().slice(0, 200);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    const lastMentionedPostId = valid.has(item.lastMentionedPostId) ? item.lastMentionedPostId : validPostIds[0];
+    const masterPostId = valid.has(item.masterPostId) ? item.masterPostId : lastMentionedPostId;
+    const field = (entry, limit = 200) => entry === null || entry === undefined || entry === '' ? null : String(entry).slice(0, limit);
+    products.push({
+      name,
+      type: field(item.type),
+      version: field(item.version),
+      lastMentionedPostId,
+      masterPostId,
+      reason: field(item.reason, 500),
+    });
+  }
+  return products;
+}
+
+export async function discoverPatreonProducts(evidence, validPostIds) {
+  const provider = activeProvider();
+  const reply = await chat(provider, [
+    { role: 'system', content: PRODUCT_DISCOVERY_PROMPT },
+    { role: 'user', content: JSON.stringify(evidence) },
+  ], 900);
+  return parsePatreonProductReply(reply, validPostIds);
+}
+
 export async function identifyPatreonPosts(limit = 50) {
   const rows = getUnclassifiedPatreonPosts(Math.max(1, Math.min(500, Number(limit) || 50)));
   if (!rows.length) return { processed: 0, relevant: 0, errors: [] };

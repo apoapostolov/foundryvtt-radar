@@ -1,6 +1,6 @@
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
-  PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonPost, PatreonPostSyncStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -59,6 +59,8 @@ export const api = {
   patreonCreator: (id: string) => request<PatreonCreatorDetail>(`/api/patreon/creator?id=${encodeURIComponent(id)}`),
   patreonPosts: (limit = 200) => request<{ items: PatreonPost[] }>(`/api/patreon/posts?limit=${limit}`),
   patreonPostSyncStatus: () => request<PatreonPostSyncStatus>('/api/patreon/post-sync'),
+  patreonProductDiscoveryStatus: () => request<PatreonProductDiscoveryStatus>('/api/patreon/product-discovery'),
+  startPatreonProductDiscovery: (limit = 200) => request<{ started: boolean } & PatreonProductDiscoveryStatus>('/api/patreon/product-discovery', { method: 'POST', body: JSON.stringify({ limit }) }),
   identifyPatreonPosts: (limit = 50) => request<{ processed: number; relevant: number; errors: string[] }>('/api/patreon/identify', {
     method: 'POST', body: JSON.stringify({ limit }),
   }),

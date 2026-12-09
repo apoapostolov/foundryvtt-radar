@@ -1,10 +1,10 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, Copy, ExternalLink, EyeOff, Globe2, KeyRound, LayoutGrid, Link2, List, Lock, LockOpen, Package, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, EyeOff, Globe2, KeyRound, LayoutGrid, Link2, List, Lock, LockOpen, Package, RefreshCw, Search, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -152,8 +152,9 @@ function postAccess(post: PatreonPost): 'public' | 'unlocked' | 'locked' {
   return 'locked';
 }
 
-function PatreonCreatorHoverCard({ creator, position, onClose, onEnter, onOpen }: {
+function PatreonPostHoverCard({ creator, post, position, onClose, onEnter, onOpen }: {
   creator: PatreonCreator;
+  post: PatreonPost;
   position: { left: number; top: number };
   onClose: () => void;
   onEnter: () => void;
@@ -176,7 +177,15 @@ function PatreonCreatorHoverCard({ creator, position, onClose, onEnter, onOpen }
           <div><small>Last post</small><strong>{creator.last_post_at ? relative(creator.last_post_at) : 'No cached posts'}</strong></div>
           <div><small>Cached posts</small><strong>{creator.post_count}</strong></div>
         </div>
-        <p>{creator.description || 'No creator description was provided by Patreon.'}</p>
+        <div className="creator-hover-analysis">
+          <strong>Post analysis</strong>
+          <div className="hover-analysis-tags">
+            <span className={`mini-tag ${post.classification?.relevant ? 'mine' : ''}`}>{post.classification?.relevant ? 'Announcement' : 'Not product news'}</span>
+            {post.classification?.contentName && <span className="mini-tag">{post.classification.contentName}</span>}
+            {post.classification?.version && <span className="mini-tag">{post.classification.version}</span>}
+          </div>
+          <p>{post.classification?.summary || 'This post has not been analysed yet.'}</p>
+        </div>
         <button className="ghost" onClick={onOpen}>Open creator details</button>
       </div>
     </div>,
@@ -191,30 +200,48 @@ function creatorAgeTitle(tag: string | null): string {
   return '';
 }
 
-export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen, onOpenCreator }: {
+export function PatreonPanel({ section, status, creators, posts, postSync, productDiscovery, busy, onConnect, onSync, onIdentify, onDiscoverProducts, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
   creators: PatreonCreator[];
   posts: PatreonPost[];
   postSync: PatreonPostSyncStatus | null;
+  productDiscovery: PatreonProductDiscoveryStatus | null;
   busy: boolean;
   onConnect: () => void;
   onSync: () => void;
   onIdentify: () => void;
+  onDiscoverProducts: () => void;
   onOpen: (key: string) => void;
   onOpenCreator: (id: string) => void;
 }) {
   const [view, setView] = React.useState<'cards' | 'table'>('cards');
-  const [creatorHover, setCreatorHover] = React.useState<{ creator: PatreonCreator; left: number; top: number } | null>(null);
+  const [creatorQuery, setCreatorQuery] = React.useState('');
+  const [postQuery, setPostQuery] = React.useState('');
+  const [shownPosts, setShownPosts] = React.useState(50);
+  const [creatorHover, setCreatorHover] = React.useState<{ creator: PatreonCreator; post: PatreonPost; left: number; top: number } | null>(null);
   const hoverTimer = React.useRef<number | null>(null);
   const hoverLast = React.useRef({ x: 0, y: 0 });
-  const identified = posts.filter((post) => post.classification).length;
-  const showCreatorHover = (creator: PatreonCreator, event: React.MouseEvent) => {
-    if (creatorHover?.creator.id === creator.id && Math.abs(event.clientX - hoverLast.current.x) < 12 && Math.abs(event.clientY - hoverLast.current.y) < 12) return;
+  const matches = (value: unknown, query: string) => String(value || '').toLowerCase().includes(query);
+  const creatorSearch = creatorQuery.trim().toLowerCase();
+  const postSearch = postQuery.trim().toLowerCase();
+  const filteredCreators = creatorSearch
+    ? creators.filter((creator) => matches(creator.name, creatorSearch) || matches(creator.description, creatorSearch) || matches(creator.id, creatorSearch))
+    : creators;
+  const filteredPosts = postSearch
+    ? posts.filter((post) => [
+      post.title, post.campaign_name, post.classification?.contentType, post.classification?.contentName,
+      post.classification?.version, post.classification?.relevant ? 'Announcement' : 'Not product news', post.classification?.summary,
+    ].some((value) => matches(value, postSearch)))
+    : posts;
+  const identified = filteredPosts.filter((post) => post.classification).length;
+  const showCreatorHover = (creator: PatreonCreator, post: PatreonPost, event: React.MouseEvent) => {
+    if (creatorHover?.post.id === post.id && Math.abs(event.clientX - hoverLast.current.x) < 12 && Math.abs(event.clientY - hoverLast.current.y) < 12) return;
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
     hoverLast.current = { x: event.clientX, y: event.clientY };
     setCreatorHover({
       creator,
+      post,
       left: Math.max(12, Math.min(event.clientX + 16, window.innerWidth - 340)),
       top: Math.max(12, Math.min(event.clientY + 16, window.innerHeight - 360)),
     });
@@ -224,7 +251,9 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
     hoverTimer.current = window.setTimeout(() => setCreatorHover(null), 200);
   };
   const keepCreatorHover = () => { if (hoverTimer.current) window.clearTimeout(hoverTimer.current); };
-  const relevant = posts.filter((post) => post.classification?.relevant).length;
+  const relevant = filteredPosts.filter((post) => post.classification?.relevant).length;
+  React.useEffect(() => { setShownPosts(50); }, [postQuery]);
+  const visiblePosts = filteredPosts.slice(0, shownPosts);
 
   return (
     <div className="patreon-panel">
@@ -233,14 +262,24 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
           <h2>{section === 'creators' ? 'Patreon creators' : 'Patreon posts'}</h2>
           <span>{status?.configured
             ? section === 'creators'
-              ? `${status.account?.accountName || 'Patreon'} · ${creators.length} followed creators`
-              : `${posts.length} cached posts · ${relevant} product announcements`
+              ? `${status.account?.accountName || 'Patreon'} · ${filteredCreators.length} of ${creators.length} creators`
+              : `${filteredPosts.length} of ${posts.length} cached posts · ${relevant} product announcements`
             : 'Set PATREON_CLIENT_ID and PATREON_CLIENT_SECRET for the local service, then restart it.'}</span>
         </div>
+        <label className="patreon-search">
+          <Search size={14} />
+          <input
+            value={section === 'creators' ? creatorQuery : postQuery}
+            onChange={(event) => section === 'creators' ? setCreatorQuery(event.target.value) : setPostQuery(event.target.value)}
+            placeholder={section === 'creators' ? 'Search creators' : 'Search posts, creators, types'}
+            aria-label={section === 'creators' ? 'Search creators' : 'Search posts'}
+          />
+        </label>
         <div className="update-actions">
           {!status?.connected && <button className="primary" onClick={onConnect} disabled={busy || !status?.configured}>Connect</button>}
           {status?.connected && <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync posts</button>}
           {status?.connected && section === 'posts' && <button className="ghost" onClick={onIdentify} disabled={busy}><Sparkles size={15} /> Identify posts</button>}
+          <button className="ghost" onClick={onDiscoverProducts} disabled={busy || productDiscovery?.running}><Package size={15} /> Discover products</button>
           {section === 'creators' && (
             <span className="patreon-view-switch">
               <button className={view === 'cards' ? 'active' : ''} onClick={() => setView('cards')} aria-label="Creator cards"><LayoutGrid size={14} /></button>
@@ -250,12 +289,30 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
         </div>
       </div>
 
+      {(postSync?.running || productDiscovery?.running) && (
+        <div className="patreon-async-strip">
+          {postSync?.running && (
+            <div className="patreon-async">
+              <div><RefreshCw size={14} className="spin" /><strong>Syncing posts in the background</strong></div>
+              <div className="patreon-async-track"><i style={{ width: `${postSync.total ? Math.round((postSync.processed / postSync.total) * 100) : 0}%` }} /></div>
+              <span>{postSync.processed}/{postSync.total || 0} creators · {postSync.postsSeen} posts · {postSync.tiersSeen} tier sets cached</span>
+            </div>
+          )}
+          {productDiscovery?.running && (
+            <div className="patreon-async product-discovery">
+              <div><Package size={14} className="spin" /><strong>Discovering products from cached posts</strong></div>
+              <div className="patreon-async-track"><i style={{ width: `${productDiscovery.total ? Math.round((productDiscovery.processed / productDiscovery.total) * 100) : 0}%` }} /></div>
+              <span>{productDiscovery.processed}/{productDiscovery.total || 0} creators · {productDiscovery.productsSeen} products discovered</span>
+            </div>
+          )}
+        </div>
+      )}
       {section === 'creators' ? (
         <div className="panel patreon-creators">
           {!creators.length && <div className="updates-empty">No creators discovered yet. Connect Patreon and sync posts.</div>}
           {!!creators.length && view === 'cards' && (
             <div className="patreon-creator-grid">
-              {creators.map((creator) => (
+              {filteredCreators.map((creator) => (
                 <article
                   className="patreon-creator-card"
                   key={creator.id}
@@ -298,7 +355,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
             <table className="patreon-creator-table">
               <thead><tr><th>Creator</th><th>Posts</th><th>Description</th><th>Page</th></tr></thead>
               <tbody>
-                {creators.map((creator) => (
+                {filteredCreators.map((creator) => (
                   <tr key={creator.id}>
                     <td>
                       <span className="creator-table-name">
@@ -320,28 +377,24 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
       ) : (
         <div className="panel patreon-posts">
           <div className="panel-head"><h2>Cached posts</h2><span>{identified} identified · {relevant} product announcements</span></div>
-          {postSync?.running && (
-            <div className="patreon-async">
-              <div><RefreshCw size={14} className="spin" /><strong>Syncing posts in the background</strong></div>
-              <div className="patreon-async-track"><i style={{ width: `${postSync.total ? Math.round((postSync.processed / postSync.total) * 100) : 0}%` }} /></div>
-              <span>{postSync.processed}/{postSync.total || 0} creators · {postSync.postsSeen} posts · {postSync.tiersSeen} tier sets cached</span>
-            </div>
-          )}
           {!postSync?.running && !!postSync?.finishedAt && postSync.errors.length > 0 && (
             <div className="patreon-async-note">{postSync.errors.length} creator pages need a retry after throttling.</div>
           )}
           {!posts.length && <div className="updates-empty">No posts cached yet. Connect Patreon and sync posts.</div>}
-          {!!posts.length && (
+          {!!posts.length && !filteredPosts.length && <div className="updates-empty">No posts match this search.</div>}
+          {!!filteredPosts.length && (
             <div className="patreon-post-columns">
               <span />
               <span>Post</span>
+              <span>Type</span>
               <span>Posted</span>
               <span>Cached</span>
               <span />
               <span />
+              <span />
             </div>
           )}
-          {posts.map((post) => {
+          {visiblePosts.map((post) => {
             const access = postAccess(post);
             const AccessIcon = access === 'public' ? Globe2 : access === 'unlocked' ? LockOpen : Lock;
             const creator = creators.find((item) => item.id === post.campaign_id);
@@ -349,40 +402,47 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
               <span className="feed-dot"><Users size={14} /></span>
               <span className="feed-body">
                 <strong
-                  onMouseEnter={(event) => { if (creator) showCreatorHover(creator, event); }}
+                  onMouseEnter={(event) => { if (creator) showCreatorHover(creator, post, event); }}
                   onMouseLeave={hideCreatorHover}
                 >{post.title || 'Untitled post'}</strong>
                 <span>{post.campaign_name || 'Creator'}</span>
-                {post.classification && (
-                  <span className="patreon-classification">
-                    <span className={`mini-tag ${post.classification.relevant ? 'mine' : ''}`}>{post.classification.relevant ? 'Announcement' : 'Not product news'}</span>
-                    {post.classification.contentType && <span className="mini-tag">{post.classification.contentType}</span>}
-                    {post.classification.contentName && <span className="mini-tag">{post.classification.contentName}</span>}
-                    {post.classification.version && <span className="mini-tag">{post.classification.version}</span>}
-                  </span>
-                )}
-                {post.classification?.summary && <span className="muted small">{post.classification.summary}</span>}
                 <span className="patreon-links">
                   {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
                   {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}
                 </span>
+              </span>
+              <span className="patreon-post-type">
+                {post.classification?.contentType && <span className="mini-tag">{post.classification.contentType}</span>}
               </span>
               <span className="patreon-posted">{relative(post.published_at)}</span>
               <span className="patreon-cached">
                 {Boolean(post.content) && <input type="checkbox" checked readOnly disabled aria-label="Post body cached" title="Post body cached" />}
               </span>
               <span className="patreon-row-actions">
-                <span className={`post-access ${access}`} title={`${access[0].toUpperCase()}${access.slice(1)} post`} aria-label={`${access} post`}><AccessIcon size={13} /></span>
+                {post.url && access !== 'locked'
+                  ? <a className={`post-access ${access}`} href={post.url} target="_blank" rel="noreferrer" title={`Open ${access} post in a new tab`} aria-label={`Open ${access} post in a new tab`}><AccessIcon size={13} /></a>
+                  : <span className={`post-access ${access}`} title={`${access[0].toUpperCase()}${access.slice(1)} post`} aria-label={`${access} post`}><AccessIcon size={13} /></span>}
                 {post.url && <a className="post-open" href={post.url} target="_blank" rel="noreferrer" title="Open post in a new tab" aria-label="Open post in a new tab"><ExternalLink size={13} /></a>}
               </span>
               {post.package_key && <button className="ghost" onClick={() => onOpen(post.package_key!)}>Open in catalog</button>}
             </div>;
           })}
+          {!!filteredPosts.length && (
+            <div className="patreon-post-paging">
+              <span>Showing {visiblePosts.length} of {filteredPosts.length}</span>
+              {filteredPosts.length > visiblePosts.length && (
+                <button className="ghost" onClick={() => setShownPosts((count) => count + 50)}>
+                  Load next {Math.min(50, filteredPosts.length - visiblePosts.length)} posts
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
       {section === 'posts' && creatorHover && (
-        <PatreonCreatorHoverCard
+        <PatreonPostHoverCard
           creator={creatorHover.creator}
+          post={creatorHover.post}
           position={{ left: creatorHover.left, top: creatorHover.top }}
           onClose={() => setCreatorHover(null)}
           onEnter={keepCreatorHover}

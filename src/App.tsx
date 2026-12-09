@@ -13,7 +13,7 @@ import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFee
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PackageReview, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  Package, PackageReview, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function buildParams(view: ViewId, state: {
@@ -177,7 +177,9 @@ export default function App() {
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [patreonCreators, setPatreonCreators] = useState<PatreonCreator[]>([]);
   const [patreonPostSync, setPatreonPostSync] = useState<PatreonPostSyncStatus | null>(null);
+  const [patreonProductDiscovery, setPatreonProductDiscovery] = useState<PatreonProductDiscoveryStatus | null>(null);
   const [patreonCreatorId, setPatreonCreatorId] = useState<string | null>(null);
+  const lastProductDiscoveryFinished = useRef<string | null>(null);
   const lastPostSyncFinished = useRef<string | null>(null);
   const lastPostSyncStarted = useRef<string | null>(null);
   const lastPatreonPosts = useRef(0);
@@ -330,9 +332,14 @@ export default function App() {
     let active = true;
     const poll = async () => {
       try {
-        const status = await api.patreonPostSyncStatus();
+        const [status, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonProductDiscoveryStatus()]);
         if (!active) return;
         setPatreonPostSync(status);
+        setPatreonProductDiscovery(products);
+        if (products.finishedAt && products.finishedAt !== lastProductDiscoveryFinished.current) {
+          lastProductDiscoveryFinished.current = products.finishedAt;
+          void refreshMeta();
+        }
         if (status.startedAt && status.startedAt !== lastPostSyncStarted.current) {
           lastPostSyncStarted.current = status.startedAt;
           lastPostSyncFinished.current = null;
@@ -506,6 +513,16 @@ export default function App() {
       pushToast(`Identified ${result.processed} Patreon posts · ${result.relevant} product announcements`, 'success');
       if (result.errors.length) setError(result.errors[0]);
       await refreshMeta();
+    } catch (err) { setError((err as Error).message); }
+    finally { setPatreonBusy(false); }
+  };
+
+  const discoverProducts = async () => {
+    setPatreonBusy(true);
+    try {
+      const status = await api.startPatreonProductDiscovery(200);
+      setPatreonProductDiscovery(status);
+      if (status.errors.length) setError(status.errors[0]);
     } catch (err) { setError((err as Error).message); }
     finally { setPatreonBusy(false); }
   };
@@ -686,11 +703,12 @@ export default function App() {
           ) : view === 'patreonCreators' || view === 'patreonPosts' ? (
             <PatreonPanel
               section={view === 'patreonCreators' ? 'creators' : 'posts'}
-              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} busy={patreonBusy}
+              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
               onOpenCreator={(id) => setPatreonCreatorId(id)}
               onConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setError((err as Error).message))}
               onSync={async () => { setPatreonBusy(true); try { setPatreonStatus(await api.patreonSync()); await refreshMeta(); } catch (err) { setError((err as Error).message); } finally { setPatreonBusy(false); } }}
               onIdentify={identifyPatreon}
+              onDiscoverProducts={discoverProducts}
               onOpen={openPackage}
             />
           ) : view === 'local' ? (
@@ -871,7 +889,7 @@ export default function App() {
         />
       )}
       {reviewEventId !== null && <ReviewDrawer eventId={reviewEventId} onClose={() => setReviewEventId(null)} />}
-      {patreonCreatorId !== null && <PatreonCreatorDrawer creatorId={patreonCreatorId} onClose={() => setPatreonCreatorId(null)} />}
+      {patreonCreatorId !== null && <PatreonCreatorDrawer creatorId={patreonCreatorId} refreshKey={patreonProductDiscovery?.finishedAt || null} onClose={() => setPatreonCreatorId(null)} />}
       {storeZoom && <ImageLightbox imageUrl={storeZoom.url} sourceUrl={storeZoom.source} caption={storeZoom.caption} hue={265} onClose={() => setStoreZoom(null)} />}
       {settingsOpen && (
         <SettingsPanel

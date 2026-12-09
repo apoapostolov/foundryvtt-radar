@@ -337,6 +337,18 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (pathname === '/api/patreon/product-discovery' && method === 'GET') {
+    return sendJson(res, 200, patreon.productDiscoveryStatus());
+  }
+
+  if (pathname === '/api/patreon/product-discovery' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const started = patreon.startProductDiscovery(Math.min(500, Number(body.limit) || 200));
+      return sendJson(res, 200, { started, ...patreon.productDiscoveryStatus() });
+    } catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
   if (pathname === '/api/patreon/identify' && method === 'POST') {
     const body = await readBody(req);
     try { return sendJson(res, 200, await patreon.identify(Math.min(500, Number(body.limit) || 50))); }

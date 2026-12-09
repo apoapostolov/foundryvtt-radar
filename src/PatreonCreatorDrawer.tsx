@@ -22,21 +22,22 @@ function tierGrade(tier: Tier): string {
   return 'mythic';
 }
 
-export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string; onClose: () => void }) {
+export function PatreonCreatorDrawer({ creatorId, refreshKey, onClose }: { creatorId: string; refreshKey: string | null; onClose: () => void }) {
   const [data, setData] = React.useState<PatreonCreatorDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const loaded = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (loaded.current === creatorId) return;
-    loaded.current = creatorId;
+    const key = `${creatorId}:${refreshKey || ''}`;
+    if (loaded.current === key) return;
+    loaded.current = key;
     setData(null);
     setError(null);
     api.patreonCreator(creatorId)
       .then(setData)
       .catch((err) => setError((err as Error).message));
-  }, [creatorId]);
+  }, [creatorId, refreshKey]);
 
   React.useEffect(() => {
     closeRef.current?.focus();
@@ -101,6 +102,29 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
               <section className="creator-section">
                 <h4>Description</h4>
                 <SimpleMarkdown content={data.description || 'No description was provided by Patreon.'} />
+              </section>
+              <section className="creator-section">
+                <h4>Products</h4>
+                {data.products.length ? (
+                  <div className="creator-products">
+                    {data.products.map((product) => {
+                      const body = (
+                        <>
+                          <span className="creator-product-main">
+                            <strong>{product.name}</strong>
+                            {product.product_type && <em>{product.product_type}</em>}
+                            {product.version && <span className="mini-tag">{product.version}</span>}
+                          </span>
+                          <span className="creator-product-meta">Last mentioned {product.last_post_at ? relative(product.last_post_at) : 'unknown'}</span>
+                          {product.master_post_url && <ExternalLink size={12} />}
+                        </>
+                      );
+                      return product.master_post_url
+                        ? <a className="creator-product" href={product.master_post_url} target="_blank" rel="noreferrer" key={product.id} title="Open the best post for this product">{body}</a>
+                        : <div className="creator-product" key={product.id}>{body}</div>;
+                    })}
+                  </div>
+                ) : <p className="review-note">No products were discovered from cached posts yet.</p>}
               </section>
               <section className="creator-section">
                 <h4>Latest posts</h4>

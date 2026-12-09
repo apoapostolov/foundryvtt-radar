@@ -9,6 +9,7 @@ import {
   getPatreonCreators,
   getPatreonLastPostAt,
   getPatreonPosts,
+  getPatreonProductsForCreator,
   getPatreonTiers,
   getPatreonSummary,
   getSettings,
@@ -17,10 +18,11 @@ import {
   savePatreonCampaign,
   savePatreonPost,
   savePatreonPostClassification,
+  savePatreonProducts,
   savePatreonTiers,
   setSettings,
 } from './db.js';
-import { identifyPatreonPosts } from './llm.js';
+import { discoverPatreonProducts, identifyPatreonPosts } from './llm.js';
 import { emit } from './sync.js';
 
 const API = 'https://www.patreon.com/api/oauth2/v2';
@@ -425,6 +427,89 @@ export function postSyncStatus() {
   return { ...postJob, errors: [...postJob.errors] };
 }
 
+const productJob = {
+  running: false,
+  startedAt: null,
+  finishedAt: null,
+  processed: 0,
+  total: 0,
+  productsSeen: 0,
+  errors: [],
+};
+
+export function productDiscoveryStatus() {
+  return { ...productJob, errors: [...productJob.errors] };
+}
+
+export function startProductDiscovery(limit = 200) {
+  if (productJob.running) return false;
+  Object.assign(productJob, {
+    running: true,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    processed: 0,
+    total: 0,
+    productsSeen: 0,
+    errors: [],
+  });
+  void runProductDiscovery(Math.max(1, Math.min(500, Number(limit) || 200)));
+  return true;
+}
+
+async function runProductDiscovery(limit) {
+  const creators = getPatreonCreators().filter((creator) => creator.post_count > 0).slice(0, limit);
+  productJob.total = creators.length;
+  for (const creator of creators) {
+    try {
+      const posts = getPatreonPosts(500)
+        .filter((post) => post.campaign_id === creator.id)
+        .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+        .slice(0, 30);
+      const validPostIds = posts.map((post) => post.id);
+      const evidence = {
+        creator: { id: creator.id, name: creator.name || null },
+        posts: posts.map((post) => {
+          const access = post.min_cents_pledged_to_view === 0 || post.manifest_url || post.archive_url
+            ? (post.min_cents_pledged_to_view === 0 ? 'public' : 'unlocked')
+            : 'locked';
+          return {
+            id: post.id,
+            title: post.title || null,
+            url: post.url || null,
+            publishedAt: post.published_at,
+            access,
+            classification: post.classification,
+            content: access === 'locked' ? null : String(post.content || '').slice(0, 1600),
+          };
+        }),
+      };
+      const discovered = await discoverPatreonProducts(evidence, validPostIds);
+      const byId = new Map(posts.map((post) => [post.id, post]));
+      const products = discovered.map((product) => {
+        const lastPost = byId.get(product.lastMentionedPostId) || posts[0];
+        const masterPost = byId.get(product.masterPostId) || lastPost;
+        return {
+          name: product.name,
+          type: product.type,
+          version: product.version,
+          reason: product.reason,
+          lastPostId: lastPost?.id || null,
+          lastPostAt: lastPost?.published_at || null,
+          masterPostId: masterPost?.id || null,
+          masterPostUrl: masterPost?.url || lastPost?.url || null,
+        };
+      });
+      savePatreonProducts(creator.id, products);
+      productJob.productsSeen += products.length;
+    } catch (error) {
+      productJob.errors.push(`${creator.name || creator.id}: ${error.message}`);
+    }
+    productJob.processed += 1;
+  }
+  productJob.running = false;
+  productJob.finishedAt = new Date().toISOString();
+}
+
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function pacedApi(path, token) {
@@ -657,6 +742,7 @@ export async function creatorDetail(id) {
   return {
     ...creator,
     last_post_at: lastPostAt,
+    products: getPatreonProductsForCreator(creator.id),
     tiers: tiers.map((tier) => ({
       id: tier.id,
       name: tier.name,
