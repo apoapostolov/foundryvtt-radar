@@ -733,6 +733,9 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
   const [drawerTab, setDrawerTab] = React.useState<DrawerTab>('description');
   React.useEffect(() => setDrawerTab('description'), [pkg.key]);
   const descriptionText = preview?.description || detail?.description || null;
+  const descriptionBody = descriptionText
+    ? descriptionText.replace(/\r\n/g, '\n').replace(/\n/g, '\n').replace(/<\s*br\s*\/?\s*>/gi, '\n')
+    : null;
   const hasDescription = Boolean(summary || descriptionText);
   const gitSource = review?.source === 'github' || review?.source === 'gitlab';
   const tabs: { id: DrawerTab; label: string }[] = [];
@@ -881,7 +884,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
                         <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
                         <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
                       </>
-                    ) : <p>{descriptionText}</p>}
+                    ) : <p className="description-source">{descriptionBody}</p>}
                   </div>
                 )}
                 {activeTab === 'release' && (
