@@ -529,6 +529,12 @@ td.fresh { color: var(--signal); }
 .patreon-row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
 .patreon-links { display: flex; gap: 10px; margin-top: 4px; }
 .patreon-links a { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; }
+.patreon-row-actions { margin-left: auto; display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.post-access, .post-open { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; text-decoration: none; }
+.post-access.public, .post-access.unlocked { color: var(--signal); background: var(--signal-soft); }
+.post-access.locked { color: #ff7a85; background: rgba(255, 122, 133, 0.1); }
+.post-open { color: var(--faint); }
+.post-open:hover { color: var(--signal); background: var(--signal-soft); }
 .patreon-view-switch { display: flex; gap: 2px; margin-left: auto; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: rgba(4, 8, 13, 0.55); }
 .patreon-view-switch button { width: 30px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--faint); cursor: pointer; transition: color 120ms ease, background 120ms ease; }
 .patreon-view-switch button:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }

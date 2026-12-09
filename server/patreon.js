@@ -285,6 +285,7 @@ export function pagePosts(html) {
       title: post.title || null,
       url: url ? new URL(url, 'https://www.patreon.com').toString() : null,
       publishedAt: post.publishedAt || null,
+      minCentsPledgedToView: Number.isFinite(post.minCentsPledgedToView) ? post.minCentsPledgedToView : null,
       content: String(content || ''),
     });
   }
@@ -495,6 +496,7 @@ async function syncPatreonPosts() {
               url: post.attributes?.url || null,
               content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
               publishedAt: post.attributes?.published_at || scannedAt,
+              minCentsPledgedToView: post.attributes?.min_cents_pledged_to_view ?? post.minCentsPledgedToView ?? null,
               manifestUrl: links.manifestUrl,
               archiveUrl: links.archiveUrl,
               packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),
@@ -523,6 +525,7 @@ async function syncPatreonPosts() {
               url: post.url,
               content: post.content || null,
               publishedAt: post.publishedAt || scanned,
+              minCentsPledgedToView: post.minCentsPledgedToView,
               manifestUrl: links.manifestUrl,
               archiveUrl: links.archiveUrl,
               packageKey: matchPackage([links.manifestUrl, links.archiveUrl].filter(Boolean)),

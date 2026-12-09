@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, LayoutGrid, Link2, List, Package, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, EyeOff, Globe2, KeyRound, LayoutGrid, Link2, List, Lock, LockOpen, Package, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
@@ -145,6 +145,12 @@ function creatorAgeTag(lastPostAt: string | null | undefined): string | null {
   return null;
 }
 
+function postAccess(post: PatreonPost): 'public' | 'unlocked' | 'locked' {
+  if (post.min_cents_pledged_to_view === 0) return 'public';
+  if (post.manifest_url || post.archive_url) return 'unlocked';
+  return 'locked';
+}
+
 export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
@@ -267,8 +273,10 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
             <div className="patreon-async-note">{postSync.errors.length} creator pages need a retry after throttling.</div>
           )}
           {!posts.length && <div className="updates-empty">No posts cached yet. Connect Patreon and sync posts.</div>}
-          {posts.map((post) => (
-            <div className="patreon-row" key={post.id}>
+          {posts.map((post) => {
+            const access = postAccess(post);
+            const AccessIcon = access === 'public' ? Globe2 : access === 'unlocked' ? LockOpen : Lock;
+            return <div className="patreon-row" key={post.id}>
               <span className="feed-dot"><Users size={14} /></span>
               <span className="feed-body">
                 <strong>{post.title || 'Untitled post'}</strong>
@@ -285,12 +293,15 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                 <span className="patreon-links">
                   {post.manifest_url && <a href={post.manifest_url} target="_blank" rel="noreferrer"><Link2 size={12} /> manifest</a>}
                   {post.archive_url && <a href={post.archive_url} target="_blank" rel="noreferrer"><ExternalLink size={12} /> archive</a>}
-                  {post.url && <a href={post.url} target="_blank" rel="noreferrer">post</a>}
                 </span>
               </span>
+              <span className="patreon-row-actions">
+                <span className={`post-access ${access}`} title={`${access[0].toUpperCase()}${access.slice(1)} post`} aria-label={`${access} post`}><AccessIcon size={13} /></span>
+                {post.url && <a className="post-open" href={post.url} target="_blank" rel="noreferrer" title="Open post in a new tab" aria-label="Open post in a new tab"><ExternalLink size={13} /></a>}
+              </span>
               {post.package_key && <button className="ghost" onClick={() => onOpen(post.package_key!)}>Open in catalog</button>}
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
       )}
     </div>

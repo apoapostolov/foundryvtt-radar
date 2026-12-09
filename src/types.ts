@@ -279,6 +279,7 @@ export interface PatreonPost {
   archive_url: string | null;
   package_key: string | null;
   content: string | null;
+  min_cents_pledged_to_view: number | null;
   classification: {
     relevant: boolean;
     contentType: string | null;
