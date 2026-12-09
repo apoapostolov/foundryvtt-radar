@@ -38,15 +38,31 @@ function dedupeLocalModules(rows) {
   return [...byKey.values()];
 }
 
+function normalizeTitle(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
 export function availableUpdates() {
   const db = getDb();
   const updates = [];
+  const storeRows = db.prepare('SELECT slug, title, url FROM store_products').all();
+  const storeByTitle = new Map(storeRows.map((row) => [normalizeTitle(row.title), row.url]).filter(([key]) => key));
   for (const local of dedupeLocalModules(getLocalModules())) {
-    const pkg = db.prepare('SELECT name, version, updated_at, source_url FROM packages WHERE key = ?').get(local.package_key);
+    const pkg = db.prepare('SELECT name, slug, version, updated_at, source_url FROM packages WHERE key = ?').get(local.package_key);
     const ignored = db.prepare('SELECT ignore_updates FROM user_state WHERE package_key = ?').get(local.package_key);
     if (!pkg || !local.version || !pkg.version || ignored?.ignore_updates) continue;
     const detail = getDetail(local.package_key);
     if (compareVersions(local.version, pkg.version) >= 0) continue;
+    const post = db.prepare('SELECT url FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(local.package_key);
+    const store = db.prepare('SELECT url FROM store_products WHERE key = ? OR slug = ? LIMIT 1').get(`store:${pkg.slug}`, pkg.slug)
+      || storeByTitle.get(normalizeTitle(pkg.name));
+    const purchaseUrl = detail?.purchaseUrl || null;
+    let protectedSource = null;
+    let sourceUrl = pkg.source_url;
+    if (post?.url) { protectedSource = 'patreon'; sourceUrl = post.url; }
+    else if (store?.url) { protectedSource = 'store'; sourceUrl = store.url; }
+    else if (/patreon\.com/i.test(purchaseUrl || '')) { protectedSource = 'patreon'; sourceUrl = purchaseUrl; }
+    else if (/foundryvtt\.store/i.test(purchaseUrl || '')) { protectedSource = 'store'; sourceUrl = purchaseUrl; }
     updates.push({
       key: local.package_key,
       name: pkg.name || local.title,
@@ -54,9 +70,10 @@ export function availableUpdates() {
       installedVersion: local.version,
       catalogVersion: pkg.version,
       catalogUpdatedAt: pkg.updated_at,
-      sourceUrl: pkg.source_url,
+      sourceUrl,
       remote: local.source === 'remote',
       protected: detail?.capability?.protection === 'protected',
+      protectedSource,
     });
   }
   return updates.sort((a, b) => Date.parse(b.catalogUpdatedAt || 0) - Date.parse(a.catalogUpdatedAt || 0));

@@ -224,6 +224,15 @@ export function openDb() {
       FOREIGN KEY (provider_id) REFERENCES llm_providers(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS llm_reviews (
+      review_key TEXT PRIMARY KEY,
+      provider_id INTEGER NOT NULL,
+      source_hash TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      generated_at TEXT NOT NULL,
+      FOREIGN KEY (provider_id) REFERENCES llm_providers(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_packages_updated ON packages(updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_packages_seen ON packages(first_seen_at DESC);
     CREATE INDEX IF NOT EXISTS idx_packages_type ON packages(type);
@@ -242,6 +251,10 @@ export function openDb() {
   const stateColumns2 = db.prepare('PRAGMA table_info(user_state)').all();
   if (!stateColumns2.some((column) => column.name === 'ignore_updates')) {
     db.exec('ALTER TABLE user_state ADD COLUMN ignore_updates INTEGER NOT NULL DEFAULT 0');
+  }
+  const reviewColumns = db.prepare('PRAGMA table_info(llm_reviews)').all();
+  if (reviewColumns.length && !reviewColumns.some((column) => column.name === 'source_hash')) {
+    db.exec("ALTER TABLE llm_reviews ADD COLUMN source_hash TEXT NOT NULL DEFAULT ''");
   }
   const llmColumns = db.prepare('PRAGMA table_info(llm_providers)').all();
   if (!llmColumns.some((column) => column.name === 'auth_mode')) {
@@ -472,21 +485,39 @@ export function filterPackages(filters = {}) {
   return getDb().prepare(sql).all(...params).map(hydrate);
 }
 
+function hydrateEvent(row) {
+  const payload = asJson(row.payload, {});
+  const reviewable = `${payload.source || ''} ${row.source_url || ''}`;
+  return {
+    ...row,
+    payload,
+    hasReview: /github\.com/i.test(reviewable) || Boolean(row.has_post),
+  };
+}
+
 export function getEvents({ limit = 60, since = null, key = null } = {}) {
   const where = [];
   const params = [];
   if (since) { where.push('e.at > ?'); params.push(since); }
   if (key) { where.push('e.package_key = ?'); params.push(key); }
   const sql = `
-    SELECT e.*, p.name, p.type, p.slug
+    SELECT e.*, p.name, p.type, p.slug, p.source_url,
+      EXISTS(SELECT 1 FROM patreon_posts pp WHERE pp.package_key = e.package_key) AS has_post
     FROM events e LEFT JOIN packages p ON p.key = e.package_key
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY e.at DESC, e.id DESC LIMIT ?
   `;
-  return getDb().prepare(sql).all(...params, limit).map((row) => ({
-    ...row,
-    payload: asJson(row.payload, {}),
-  }));
+  return getDb().prepare(sql).all(...params, limit).map(hydrateEvent);
+}
+
+export function getEventById(id) {
+  const row = getDb().prepare(`
+    SELECT e.*, p.name, p.type, p.slug, p.source_url,
+      EXISTS(SELECT 1 FROM patreon_posts pp WHERE pp.package_key = e.package_key) AS has_post
+    FROM events e LEFT JOIN packages p ON p.key = e.package_key
+    WHERE e.id = ?
+  `).get(id);
+  return row ? hydrateEvent(row) : null;
 }
 
 function syncLocalSystemFavorite(key, favorite) {

@@ -525,3 +525,55 @@ export function summaryFor(key) {
   const row = rows.find((item) => isCurrentSummaryFormat(item.summary));
   return row ? { summary: row.summary, generatedAt: row.generated_at, model: row.model, providerName: row.provider_name } : null;
 }
+
+export function aiAvailable() {
+  return getDb().prepare('SELECT count(*) AS count FROM llm_providers WHERE enabled = 1').get().count > 0;
+}
+
+const REVIEW_PROMPT = `You write a plain-language \"what's new\" note for a Foundry VTT package update.
+Use only the supplied release notes, changelog and commit messages. Describe what a game master or player can now do, fix, or set up. Group related points in short paragraphs. Do not list commit hashes, version numbers, file names, pull request numbers, or internal code terms. Do not invent features. If the material has no user-visible changes, reply with exactly NO USER-VISIBLE CHANGES.`;
+
+function cleanReview(text) {
+  return String(text || '').replace(/\*\*/g, '').trim().slice(0, 6000);
+}
+
+function inconclusiveReview(text) {
+  const value = cleanReview(text);
+  return !value || /^NO USER-VISIBLE CHANGES$/i.test(value)
+    || /not enough information|no usable|no meaningful/i.test(value) || value.length < 30;
+}
+
+export async function summarizeReview(reviewKey, evidence, options = {}) {
+  const provider = activeProvider(options.providerId);
+  const sourceHash = crypto.createHash('sha256').update(JSON.stringify({ REVIEW_PROMPT, evidence })).digest('hex');
+  const db = getDb();
+  const cached = db.prepare('SELECT source_hash, summary, generated_at FROM llm_reviews WHERE review_key = ?').get(reviewKey);
+  if (!options.force && cached?.summary && cached.source_hash === sourceHash
+    && Date.now() - Date.parse(cached.generated_at) < SUMMARY_TTL_MS) {
+    return { summary: cached.summary, inconclusive: false, cached: true, provider: redact(provider) };
+  }
+  const text = await chat(provider, [
+    { role: 'system', content: REVIEW_PROMPT },
+    { role: 'user', content: JSON.stringify(evidence) },
+  ], 1200);
+  const summary = cleanReview(text);
+  const inconclusive = inconclusiveReview(summary);
+  if (inconclusive) {
+    db.prepare('DELETE FROM llm_reviews WHERE review_key = ?').run(reviewKey);
+    return { summary: null, inconclusive: true, cached: false, provider: redact(provider) };
+  }
+  const generatedAt = new Date().toISOString();
+  db.prepare(`INSERT INTO llm_reviews (review_key, provider_id, source_hash, summary, generated_at)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(review_key) DO UPDATE SET provider_id = excluded.provider_id, source_hash = excluded.source_hash,
+      summary = excluded.summary, generated_at = excluded.generated_at`)
+    .run(reviewKey, provider.id, sourceHash, summary, generatedAt);
+  return { summary, inconclusive: false, cached: false, provider: redact(provider) };
+}
+
+export function reviewSummaryFor(reviewKey) {
+  const row = getDb().prepare(`SELECT r.summary, r.generated_at, r.source_hash, p.name AS provider_name
+    FROM llm_reviews r JOIN llm_providers p ON p.id = r.provider_id
+    WHERE r.review_key = ?`).get(reviewKey);
+  return row || null;
+}

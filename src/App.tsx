@@ -7,6 +7,7 @@ import {
 } from './components';
 import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
 import { HistoryPanel } from './HistoryPanel';
+import { ReviewDrawer } from './ReviewDrawer';
 import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFeed';
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
@@ -61,7 +62,6 @@ const TITLES: Record<ViewId, string> = {
   about: 'About Radar',
 };
 
-const FEED_LABEL: Record<string, string> = { public: 'Catalog', store: 'Store', patreon: 'Patreon' };
 
 const UPDATE_ERROR_LABEL: Record<string, string> = {
   protected: 'Protected content',
@@ -151,6 +151,7 @@ export default function App() {
   const [syncPhase, setSyncPhase] = useState('');
   const [syncCounts, setSyncCounts] = useState<Record<string, number | string> | undefined>();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [reviewEventId, setReviewEventId] = useState<number | null>(null);
   const [storeZoom, setStoreZoom] = useState<{ url: string; caption: string; source: string } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -285,9 +286,13 @@ export default function App() {
       let payload: { type?: string; phase?: string; feed?: string; state?: string; counts?: Record<string, number | string> };
       try { payload = JSON.parse(message.data); } catch { return; }
       if (payload.type !== 'sync') return;
-      if (payload.phase === 'feeds-start') { setSyncing(true); setSyncPhase('Starting'); }
+      if (payload.phase === 'feeds-start') {
+        setSyncing(true);
+        setSyncPhase('Starting');
+        setSyncCounts(payload.counts || { public: 'queued', store: 'queued', patreon: 'queued' });
+      }
       if (payload.phase === 'feed-progress' && payload.feed) {
-        setSyncPhase(`${FEED_LABEL[payload.feed] || payload.feed} ${payload.state || ''}`.trim());
+        setSyncCounts((current) => ({ ...current, [payload.feed!]: payload.state || 'running' }));
       }
       if (payload.phase === 'feeds-done' || payload.phase === 'feeds-error') {
         setSyncing(false);
@@ -329,7 +334,7 @@ export default function App() {
         event.preventDefault();
         if (searchRef.current?.isConnected) searchRef.current.focus();
       }
-      if (event.key === 'Escape') { setSelectedKey(null); setSettingsOpen(false); }
+      if (event.key === 'Escape') { setSelectedKey(null); setSettingsOpen(false); setReviewEventId(null); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -656,7 +661,7 @@ export default function App() {
           ) : view === 'activity' ? (
             <div className="panel activity-panel">
               <div className="panel-head"><h2>Catalog activity</h2><span>New arrivals and version updates as our snapshots see them</span></div>
-              <ActivityFeed events={events} onOpen={openPackage} />
+              <ActivityFeed events={events} onOpen={openPackage} onReview={(eventId) => { setSelectedKey(null); setReviewEventId(eventId); }} />
             </div>
           ) : (
             <>
@@ -750,6 +755,7 @@ export default function App() {
           }}
         />
       )}
+      {reviewEventId !== null && <ReviewDrawer eventId={reviewEventId} onClose={() => setReviewEventId(null)} />}
       {storeZoom && <ImageLightbox imageUrl={storeZoom.url} sourceUrl={storeZoom.source} caption={storeZoom.caption} hue={265} onClose={() => setStoreZoom(null)} />}
       {settingsOpen && (
         <SettingsPanel

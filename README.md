@@ -68,7 +68,7 @@ See [MCP server setup](mcp-server/README.md) and the [Radar agent skill](skills/
 
 **Browse and filter the catalog.** The table view is the default, with one-line rows and ellipsis normalization so names and descriptions stay readable. Hovering a row opens a preview with the normalized description and media found on the Foundry catalog page, GitHub or Patreon. The grid view uses locally cached hero images from the same sources, with a designed fallback when no image is available. Search, type and version filters, saved views, and a filter for packages that support your systems are available in the toolbar.
 
-**Track what matters.** The activity feed records new arrivals and version updates. Watch or star a package, add labels and notes, and mark packages as installed or muted. Detected systems stay in the sidebar for quick access.
+**Track what matters.** The activity feed records new arrivals and version updates. Watch or star a package, add labels and notes, and mark packages as installed or muted. Detected systems stay in the sidebar for quick access. Entries with a GitHub release or a Patreon post also offer **Review Changes**, which opens release notes, a changelog, and a plain-language update note when an AI provider is connected.
 
 **Match the catalog to your install.** Settings accept a local Foundry data folder, a running Foundry server over HTTP, or both. Radar reads `system.json` and `module.json` from either source, marks installed packages and records the systems each module declares. The default data folder is `C:/FoundryData.14/Data`; set `RADAR_FOUNDRY_DATA` or change `localDataPath` in settings.
 

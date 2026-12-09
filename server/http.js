@@ -35,6 +35,7 @@ import * as foundryStore from './foundry-store.js';
 import { products as storeProducts, syncStoreFeed } from './foundry-store-feed.js';
 import { feedsSyncStatus, syncAllFeeds } from './feeds-sync.js';
 import * as llm from './llm.js';
+import * as review from './review.js';
 import { applyUpdates, availableUpdates, listUpdateHistory, rollbackUpdate } from './updates.js';
 
 const DIST = path.join(ROOT, 'dist');
@@ -330,6 +331,21 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     if (!body.key) return sendJson(res, 400, { error: 'key is required' });
     try { return sendJson(res, 200, await llm.summarize(body.key, { force: Boolean(body.force), providerId: body.providerId })); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/activity/review' && method === 'GET') {
+    const eventId = Number(searchParams.get('event'));
+    if (!eventId) return sendJson(res, 400, { error: 'event is required' });
+    try { return sendJson(res, 200, await review.reviewData(eventId)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/activity/review/summarize' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.eventId) return sendJson(res, 400, { error: 'eventId is required' });
+    const mode = body.mode === 'commits' ? 'commits' : 'notes';
+    try { return sendJson(res, 200, await review.summarizeActivity(Number(body.eventId), mode, Boolean(body.force))); }
     catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 

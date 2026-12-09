@@ -99,23 +99,23 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
   const Icon = typeIcon(pkg.type);
   const hue = hash(pkg.slug) % 360;
   const image = pkg.source === 'store' && pkg.image_url ? pkg.image_url : `/api/thumbnail/${encodeURIComponent(pkg.key)}`;
-  const zoomImage = loaded && !failed ? image : null;
+  const canZoom = Boolean(onZoom) && loaded && !failed;
   return (
     <div
-      className={`thumb ${size}`}
+      className={`thumb ${size} ${canZoom ? 'zoomable' : ''}`}
       style={{ '--hue': hue } as React.CSSProperties}
-      role={onZoom ? 'button' : undefined}
-      tabIndex={onZoom ? 0 : undefined}
-      aria-label={onZoom ? `Zoom ${displayName(pkg)} image` : undefined}
-      onClickCapture={onZoom ? (event) => {
+      role={canZoom ? 'button' : undefined}
+      tabIndex={canZoom ? 0 : undefined}
+      aria-label={canZoom ? `Zoom ${displayName(pkg)} image` : undefined}
+      onClickCapture={canZoom ? (event) => {
         event.stopPropagation();
-        onZoom(zoomImage);
+        onZoom?.(image);
       } : undefined}
-      onKeyDown={onZoom ? (event) => {
+      onKeyDown={canZoom ? (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();
-          onZoom(zoomImage);
+          onZoom?.(image);
         }
       } : undefined}
     >
@@ -131,7 +131,7 @@ export function Thumb({ pkg, size = 'card', onZoom }: { pkg: Package; size?: 'ca
           className={loaded ? 'shown' : ''}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
-          title={onZoom ? 'Zoom image' : undefined}
+          title={canZoom ? 'Open darkroom view' : undefined}
         />
       )}
     </div>
@@ -582,11 +582,23 @@ export function PackageTable({ items, onOpen, onWatch, onFavorite }: {
   );
 }
 
-export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: (key: string) => void }) {
+export function ActivityFeed({ events, onOpen, onReview }: { events: FeedEvent[]; onOpen: (key: string) => void; onReview: (eventId: number) => void }) {
   return (
     <div className="feed">
       {events.map((event) => (
-        <button className="feed-row" key={event.id} onClick={() => onOpen(event.package_key)}>
+        <div
+          className="feed-row"
+          key={event.id}
+          role="button"
+          tabIndex={0}
+          onClick={() => onOpen(event.package_key)}
+          onKeyDown={(keyEvent) => {
+            if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+              keyEvent.preventDefault();
+              onOpen(event.package_key);
+            }
+          }}
+        >
           <span className={`feed-dot ${event.kind}`}>
             {event.kind === 'new' ? <Sparkles size={14} /> : <GitBranch size={14} />}
           </span>
@@ -596,8 +608,15 @@ export function ActivityFeed({ events, onOpen }: { events: FeedEvent[]; onOpen: 
               ? `first appeared in the catalog at ${event.payload.version || 'unknown version'}`
               : `version ${event.payload.from || '?'} → ${event.payload.to || '?'}`}</span>
           </span>
-          <time>{relative(event.at)}</time>
-        </button>
+          <span className="feed-actions">
+            {event.hasReview && (
+              <button className="ghost feed-review" onClick={(buttonEvent) => { buttonEvent.stopPropagation(); onReview(event.id); }}>
+                <FileText size={13} /> Review Changes
+              </button>
+            )}
+            <time>{relative(event.at)}</time>
+          </span>
+        </div>
       ))}
     </div>
   );
@@ -891,6 +910,20 @@ export function EmptyState({ view, onSync }: { view: ViewId; onSync: () => void 
   );
 }
 
+const SYNC_STAGES = [
+  { key: 'public', label: 'Catalog' },
+  { key: 'store', label: 'Store' },
+  { key: 'patreon', label: 'Patreon' },
+];
+
+function syncProgress(state: unknown): { width: number; label: string } {
+  if (state === 'done' || state === 'skipped') return { width: 100, label: state };
+  if (state === 'error') return { width: 100, label: 'error' };
+  if (state === 'running') return { width: 62, label: 'running' };
+  if (state === 'queued') return { width: 12, label: 'queued' };
+  return { width: 0, label: 'idle' };
+}
+
 export function SyncToast({ syncing, counts, onDone }: { syncing: boolean; counts?: Record<string, number | string>; onDone: () => void }) {
   const [leaving, setLeaving] = React.useState(false);
   React.useEffect(() => {
@@ -900,13 +933,24 @@ export function SyncToast({ syncing, counts, onDone }: { syncing: boolean; count
     return () => { window.clearTimeout(fade); window.clearTimeout(done); };
   }, [syncing, counts, onDone]);
   if (!syncing && !counts) return null;
-  const feedSummary = counts
-    ? Object.entries(counts).filter(([key]) => ['public', 'store', 'patreon'].includes(key)).map(([key, value]) => `${key} ${value}`).join(' · ')
-    : '';
   return (
     <div className={`sync-toast ${syncing ? 'busy' : ''} ${leaving ? 'leaving' : ''}`}>
-      <RefreshCw size={15} className={syncing ? 'spin' : ''} />
-      <span>{syncing ? `Syncing feeds${feedSummary ? `: ${feedSummary}` : ''}` : `Feeds refreshed${feedSummary ? `: ${feedSummary}` : ''}`}</span>
+      <div className="sync-toast-head">
+        <RefreshCw size={15} className={syncing ? 'spin' : ''} />
+        <strong>{syncing ? 'Syncing feeds' : 'Feeds refreshed'}</strong>
+      </div>
+      <div className="sync-stages">
+        {SYNC_STAGES.map((stage) => {
+          const progress = syncProgress(counts?.[stage.key]);
+          return (
+            <div className={`sync-stage ${progress.label}`} key={stage.key}>
+              <span>{stage.label}</span>
+              <div className="sync-track"><i style={{ width: `${progress.width}%` }} /></div>
+              <em>{progress.label}</em>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -1000,8 +1044,8 @@ export function TopBar({ onSync, syncing, syncPhase, onSettings, onAi, onService
         <button className="ghost" onClick={onAi}><Sparkles size={15} /> AI</button>
         <button className="ghost" onClick={onServices}><Link2 size={15} /> Services</button>
         <button className={`ghost ${activeOperations ? 'has-activity' : ''}`} onClick={onOperations}><List size={15} /> Operations{activeOperations ? ` ${activeOperations}` : ''}</button>
-        <button className={`primary ${syncing ? 'syncing' : ''}`} onClick={onSync} disabled={syncing} aria-live="polite">
-          <RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? (syncPhase || 'Syncing') : 'Sync now'}
+        <button className={`primary ${syncing ? 'syncing' : ''}`} onClick={onSync} disabled={syncing} aria-live="polite" aria-label={syncing ? `Syncing: ${syncPhase || 'working'}` : 'Sync now'}>
+          <RefreshCw size={15} className={syncing ? 'spin' : ''} /> {syncing ? 'Syncing' : 'Sync now'}
         </button>
       </div>
     </header>

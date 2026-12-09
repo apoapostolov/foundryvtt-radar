@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Local discovery console for Foundry VTT systems, modules and worlds",
   "scripts": {
-    "dev": "concurrently -k -n api,web -c cyan,magenta \"node server/index.js\" \"vite\"",
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"node --watch server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node server/index.js",
     "sync": "node server/sync-cli.js"

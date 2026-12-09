@@ -66,6 +66,29 @@ export interface FeedEvent {
   name: string;
   type: PackageType;
   slug: string;
+  hasReview?: boolean;
+}
+
+export interface ReviewData {
+  eventId: number;
+  key: string;
+  name: string;
+  slug: string;
+  type: PackageType;
+  version: string | null;
+  from: string | null;
+  to: string | null;
+  source: 'github' | 'patreon';
+  heroUrl: string | null;
+  releaseUrl: string | null;
+  changelogUrl: string | null;
+  postUrl: string | null;
+  releaseNotes: string | null;
+  changelog: string | null;
+  summary: string | null;
+  summaryStatus: 'pending' | 'cached' | 'generated' | 'unavailable' | 'inconclusive';
+  canCompare: boolean;
+  message?: string | null;
 }
 
 export interface Capability {
@@ -214,6 +237,7 @@ export interface UpdateItem {
   sourceUrl: string | null;
   remote: boolean;
   protected?: boolean;
+  protectedSource?: 'patreon' | 'store' | null;
 }
 
 export interface UpdateHistory {

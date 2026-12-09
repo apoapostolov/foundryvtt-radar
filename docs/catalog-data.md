@@ -40,6 +40,12 @@ The OpenCode Go preset reads `OPENCODE_GO_API_KEY` and `OPENCODE_GO_BASE_URL` fr
 
 Generating a summary sends only the facts already stored for that package: catalog fields, description, capability data, declared systems, source description and a linked Patreon post title. The model writes a short grounded description, which Radar caches by a hash of those facts. When a cached summary exists it replaces the raw source description in the hover card and detail drawer. Refreshing asks the model again.
 
+## Activity feed review
+
+Activity entries with a GitHub release or a Patreon post show **Review Changes**. The drawer shows the project hero, the version range, and links to the release, changelog, or creator post. Its tabs cover What's new, Release notes, and Changelog.
+
+With an AI provider connected, Radar asks the provider to turn the release notes and changelog into a plain-language note about what changed for players and game masters. When those sources give little detail, the drawer offers **Compare commits between versions**. That sends the commit titles between the two versions to the provider and builds a short description. Without a provider, the release notes and changelog tabs stay available.
+
 ## Images and media
 
 Grid view uses hero images cached on disk. Per-package media comes from the Foundry catalog article, GitHub README files and Patreon pages; it appears in the table preview and the detail panel. The Product media view is separate and shows the artwork shipped in this repository. When no image is available, a card uses a designed fallback. Catalog images are cached on first use, so browsing later snapshots does not refetch them.

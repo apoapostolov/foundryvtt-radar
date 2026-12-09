@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, KeyRound, Link2, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, EyeOff, KeyRound, Link2, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
 import type {
@@ -25,6 +25,38 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
     setSelected(next);
   };
   const keys = (all: boolean) => all ? items.filter((item) => !item.remote).map((item) => item.key) : [...selected];
+  const [pendingAction, setPendingAction] = React.useState<{ key: string; action: 'ignore' | 'uninstall' } | null>(null);
+
+  React.useEffect(() => {
+    const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape') setPendingAction(null); };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, []);
+
+  const runAction = (item: UpdateItem, action: 'ignore' | 'uninstall') => {
+    const pending = pendingAction?.key === item.key && pendingAction.action === action;
+    if (!pending) { setPendingAction({ key: item.key, action }); return; }
+    setPendingAction(null);
+    if (action === 'ignore') onIgnore(item.key);
+    else onUninstall(item.key);
+  };
+
+  const chip = (item: UpdateItem, action: 'ignore' | 'uninstall') => {
+    const pending = pendingAction?.key === item.key && pendingAction.action === action;
+    const verb = action === 'ignore' ? 'Ignore' : 'Uninstall';
+    return (
+      <button
+        className={`action-chip ${pending ? 'confirm' : ''}`}
+        title={pending ? `Click again to ${verb.toLowerCase()} ${item.name}` : `${verb} ${item.name}. Click twice to confirm.`}
+        aria-label={pending ? `Confirm ${verb.toLowerCase()} for ${item.name}` : `${verb} ${item.name}`}
+        disabled={busy}
+        onBlur={() => setPendingAction((current) => (current?.key === item.key && current.action === action ? null : current))}
+        onClick={() => runAction(item, action)}
+      >
+        {action === 'ignore' ? <EyeOff size={13} /> : <Trash2 size={13} />}
+      </button>
+    );
+  };
 
   return (
     <div className="updates-panel">
@@ -59,17 +91,36 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
         <div className="updates-columns"><span /><span>Module</span><span>Installed</span><span>Catalog</span><span>Catalog update</span><span>Actions</span></div>
         {items.length === 0 && <div className="updates-empty">No updates found. Run a local install scan, then check again after a catalog sync.</div>}
         {items.map((item) => (
-          <label className="updates-row" key={item.key}>
+          <div className="updates-row" key={item.key}>
             <input type="checkbox" checked={selected.has(item.key)} disabled={item.remote} onChange={() => toggle(item.key)} />
-            <span className="update-name">{item.name} {item.protected && <span className="mini-tag">PROTECTED</span>}<small>{item.localId}{item.remote ? ' · remote install' : ''}</small></span>
+            <span className="update-name">
+              {item.name}
+              {item.protected && (
+                <span className="protected-chips">
+                  <span className="mini-tag">PROTECTED</span>
+                  {item.protectedSource && item.sourceUrl && (
+                    <a
+                      className={`mini-tag source-chip ${item.protectedSource}`}
+                      href={item.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Open the ${item.protectedSource === 'patreon' ? 'Patreon creator page' : 'Foundry Store product page'}`}
+                    >
+                      {item.protectedSource === 'patreon' ? 'Patreon' : 'Foundry Store'} <ExternalLink size={10} />
+                    </a>
+                  )}
+                </span>
+              )}
+              <small>{item.localId}{item.remote ? ' · remote install' : ''}</small>
+            </span>
             <span className="mono old">{item.installedVersion}</span>
             <span className="mono new">{item.catalogVersion}</span>
             <span className="update-time">{relative(item.catalogUpdatedAt)}</span>
             <span className="update-row-actions">
-              <button onClick={() => onIgnore(item.key)}>Ignore</button>
-              {!item.remote && <button className="danger" onClick={() => onUninstall(item.key)}>Uninstall</button>}
+              {chip(item, 'ignore')}
+              {!item.remote && chip(item, 'uninstall')}
             </span>
-          </label>
+          </div>
         ))}
       </div>
     </div>
