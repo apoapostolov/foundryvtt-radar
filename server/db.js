@@ -134,6 +134,7 @@ export function openDb() {
       manifest_url TEXT,
       archive_url TEXT,
       package_key TEXT,
+      content TEXT,
       discovered_at TEXT NOT NULL
     );
 
@@ -277,6 +278,10 @@ export function openDb() {
   }
   if (!llmColumns.some((column) => column.name === 'expires_at')) {
     db.exec("ALTER TABLE llm_providers ADD COLUMN expires_at TEXT");
+  }
+  const patreonPostColumns = db.prepare('PRAGMA table_info(patreon_posts)').all();
+  if (!patreonPostColumns.some((column) => column.name === 'content')) {
+    db.exec('ALTER TABLE patreon_posts ADD COLUMN content TEXT');
   }
   const storeColumns = db.prepare('PRAGMA table_info(store_products)').all();
   const storeMigrations = {
@@ -618,14 +623,14 @@ export function savePatreonCampaign(row) {
 export function savePatreonPost(row) {
   getDb()
     .prepare(`
-      INSERT INTO patreon_posts (id, campaign_id, title, url, published_at, manifest_url, archive_url, package_key, discovered_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO patreon_posts (id, campaign_id, title, url, published_at, manifest_url, archive_url, package_key, content, discovered_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title, url = excluded.url, published_at = excluded.published_at,
         manifest_url = excluded.manifest_url, archive_url = excluded.archive_url,
-        package_key = excluded.package_key
+        package_key = excluded.package_key, content = excluded.content
     `)
-    .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.discoveredAt);
+    .run(row.id, row.campaignId, row.title, row.url, row.publishedAt, row.manifestUrl, row.archiveUrl, row.packageKey, row.content || null, row.discoveredAt);
 }
 
 export function getPatreonPosts(limit = 100) {

@@ -8,7 +8,7 @@ import {
   LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag, DollarSign, Database,
 } from 'lucide-react';
 import type {
-  CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, Preset, Preview, Stats,
+  CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, PackageReview, Preset, Preview, Stats,
 } from './types';
 
 export function relative(iso: string | null): string {
@@ -608,24 +608,53 @@ export function ActivityFeed({ events, onOpen, onReview }: { events: FeedEvent[]
               ? `first appeared in the catalog at ${event.payload.version || 'unknown version'}`
               : `version ${event.payload.from || '?'} → ${event.payload.to || '?'}`}</span>
           </span>
-          <span className="feed-actions">
+          <span className="feed-review-cell">
             {event.hasReview && (
               <button className="ghost feed-review" onClick={(buttonEvent) => { buttonEvent.stopPropagation(); onReview(event.id); }}>
                 <FileText size={13} /> What's New
               </button>
             )}
-            <time>{relative(event.at)}</time>
           </span>
+          <time>{relative(event.at)}</time>
         </div>
       ))}
     </div>
   );
 }
 
-export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUninstall, notice }: {
+function markdownInline(value: string): React.ReactNode[] {
+  return value.split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*)/g).map((part, index) => {
+    const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (link) return <a key={index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    return <React.Fragment key={index}>{part}</React.Fragment>;
+  });
+}
+
+function SimpleMarkdown({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+  return (
+    <div className="simple-markdown">
+      {lines.map((line, index) => {
+        const text = line.trim();
+        if (!text) return <div className="md-space" key={index} />;
+        const heading = text.match(/^#{1,6}\s+(.*)$/);
+        if (heading) return <h5 key={index}>{markdownInline(heading[1])}</h5>;
+        const bullet = text.match(/^[-*]\s+(.*)$/);
+        if (bullet) return <p className="md-bullet" key={index}>• {markdownInline(bullet[1])}</p>;
+        return <p key={index}>{markdownInline(text)}</p>;
+      })}
+    </div>
+  );
+}
+
+type DrawerTab = 'description' | 'release' | 'changelog' | 'product' | 'patreon';
+
+export function DetailDrawer({ pkg, detail, preview, summary, review, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUninstall, notice }: {
   pkg: Package;
   detail: Detail | null;
   preview: Preview | null;
+  review: PackageReview | null;
   summary: LlmSummary | CachedSummary | null;
   onSummarize: (force: boolean) => void;
   summaryBusy: boolean;
@@ -652,6 +681,17 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
   const [draftLabel, setDraftLabel] = React.useState('');
   const [draftNote, setDraftNote] = React.useState(pkg.note || '');
   const [zoom, setZoom] = React.useState<{ url: string | null; source: string; caption: string; hue: number } | null>(null);
+  const [drawerTab, setDrawerTab] = React.useState<DrawerTab>('description');
+  React.useEffect(() => setDrawerTab('description'), [pkg.key]);
+  const descriptionText = preview?.description || detail?.description || null;
+  const hasDescription = Boolean(summary || descriptionText);
+  const gitSource = review?.source === 'github' || review?.source === 'gitlab';
+  const tabs: { id: DrawerTab; label: string }[] = [];
+  if (hasDescription) tabs.push({ id: 'description', label: 'Description' });
+  if (gitSource) tabs.push({ id: 'release', label: 'Release Notes' }, { id: 'changelog', label: 'Changelog' });
+  if (review?.source === 'store') tabs.push({ id: 'product', label: 'Product Update' });
+  if (review?.source === 'patreon') tabs.push({ id: 'patreon', label: 'Patreon Post' });
+  const activeTab = tabs.some((tab) => tab.id === drawerTab) ? drawerTab : tabs[0]?.id;
   const links = React.useMemo(() => {
     const found: { label: string; url: string }[] = [];
     const add = (label: string, url: string | null | undefined) => {
@@ -765,16 +805,57 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             <div><small>Author</small><strong>{pkg.author || '-'}</strong></div>
           </div>
 
-          {(summary || preview?.description || detail?.description) && (
-            <section className="ai-summary">
-              <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
-              {summary ? (
-                <>
-                  <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
-                  <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
-                  <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
-                </>
-              ) : <p>{preview?.description || detail?.description}</p>}
+          {!!tabs.length && (
+            <section className="drawer-tabs-section">
+              <div className="review-tabs" role="tablist" aria-label="Package information">
+                {tabs.map((tab) => (
+                  <button key={tab.id} className={activeTab === tab.id ? 'active' : ''} role="tab" aria-selected={activeTab === tab.id} onClick={() => setDrawerTab(tab.id)}>{tab.label}</button>
+                ))}
+              </div>
+              <div className="drawer-tab-body">
+                {activeTab === 'description' && (
+                  <div className="ai-summary">
+                    <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
+                    {summary ? (
+                      <>
+                        <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
+                        <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
+                        <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
+                      </>
+                    ) : <p>{descriptionText}</p>}
+                  </div>
+                )}
+                {activeTab === 'release' && (
+                  <div className="source-tab">
+                    {review?.releaseUrl && <div className="link-row"><a href={review.releaseUrl} target="_blank" rel="noreferrer">Open release <ExternalLink size={13} /></a></div>}
+                    <div className="review-text">{review?.releaseNotes || 'No release notes were found for this version.'}</div>
+                  </div>
+                )}
+                {activeTab === 'changelog' && (
+                  <div className="source-tab">
+                    {review?.changelogUrl && <div className="link-row"><a href={review.changelogUrl} target="_blank" rel="noreferrer">Open changelog <ExternalLink size={13} /></a></div>}
+                    <div className="review-text">{review?.changelog || 'No changelog was found in the project repository.'}</div>
+                  </div>
+                )}
+                {activeTab === 'product' && (
+                  <div className="source-tab">
+                    {review?.productUpdateAt && <small className="muted">Updated {relative(review.productUpdateAt)}</small>}
+                    <div className="review-text">{review?.productUpdate || 'No product update description was found.'}</div>
+                  </div>
+                )}
+                {activeTab === 'patreon' && review?.patreonPost && (
+                  <div className="source-tab">
+                    <div className="section-head">
+                      <h4>{review.patreonPost.title}</h4>
+                      {review.patreonPost.url && <a href={review.patreonPost.url} target="_blank" rel="noreferrer">Open post <ExternalLink size={13} /></a>}
+                    </div>
+                    <small className="muted">{relative(review.patreonPost.publishedAt)}</small>
+                    {review.patreonPost.content
+                      ? <SimpleMarkdown content={review.patreonPost.content} />
+                      : <p className="muted">No post text was captured for this product.</p>}
+                  </div>
+                )}
+              </div>
             </section>
           )}
 

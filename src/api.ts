@@ -1,5 +1,5 @@
 import type {
-  CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, ReviewData,
+  CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
   PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -23,6 +23,7 @@ export const api = {
   summarizeActivityReview: (eventId: number, mode: 'notes' | 'commits', force = false) => request<ReviewData>('/api/activity/review/summarize', {
     method: 'POST', body: JSON.stringify({ eventId, mode, force }),
   }),
+  packageReview: (key: string) => request<PackageReview>(`/api/package/review?key=${encodeURIComponent(key)}`),
   detail: async (key: string) => {
     const response = await request<{ detail: Detail; systems: { system_id: string; source: string }[]; post: Detail['post']; capability: Detail['capability'] }>(
       `/api/package/${encodeURIComponent(key)}`,

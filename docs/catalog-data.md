@@ -22,7 +22,7 @@ The detail panel prefers manifest data when it has been fetched: Foundry version
 
 ## Patreon posts
 
-With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Radar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time, so linked packages can be sorted by post time. Tokens stay in the local SQLite file and are never returned by the API.
+With `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the service environment, the Connect button starts OAuth. Radar then reads posts from the creator campaigns available to the connected account and extracts manifest URLs and archive zips from post text and attachments. Posts keep their publication time and body text, so linked packages can be sorted by post time and the Patreon Post tab can show the creator's words. Tokens stay in the local SQLite file and are never returned by the API.
 
 ## Store feed
 
@@ -45,6 +45,8 @@ Generating a summary sends only the facts already stored for that package: catal
 Activity entries with a GitHub release or a Patreon post show **Review Changes**. The drawer shows the project hero, the version range, and links to the release, changelog, or creator post. Its tabs cover What's new, Release notes, and Changelog.
 
 With an AI provider connected, Radar asks the provider to turn the release notes and changelog into a plain-language note about what changed for players and game masters. When those sources give little detail, the drawer offers **Compare commits between versions**. That sends the commit titles between the two versions to the provider and builds a short description. Without a provider, the release notes and changelog tabs stay available.
+
+The package drawer uses the same tab style. Description is the first tab when the package has an AI summary or source description. GitHub and GitLab projects add Release Notes and Changelog tabs, which Radar reads from the project release API and changelog file. Foundry Store products add Product Update from their most recent stored product description. Patreon-linked products add Patreon Post from the body text of the post that provides the product.
 
 ## Images and media
 

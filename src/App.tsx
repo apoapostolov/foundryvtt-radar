@@ -12,7 +12,7 @@ import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFee
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  Package, PackageReview, PatreonPost, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function buildParams(view: ViewId, state: {
@@ -155,6 +155,7 @@ export default function App() {
   const [storeZoom, setStoreZoom] = useState<{ url: string; caption: string; source: string } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [packageReview, setPackageReview] = useState<PackageReview | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -351,9 +352,11 @@ export default function App() {
     if (typeof pkgOrKey !== 'string' && pkgOrKey.source === 'store') return;
     setDetail(null);
     setPreview(null);
+    setPackageReview(null);
     setSummary(null);
     try { setDetail(await api.detail(key)); } catch { setDetail({}); }
     try { setPreview(await api.preview(key)); } catch { setPreview(null); }
+    api.packageReview(key).then(setPackageReview).catch(() => setPackageReview(null));
     const hasProvider = providers.some((provider) => provider.enabled);
     try {
       const cached = (await api.llmSummary(key)).summary;
@@ -734,7 +737,7 @@ export default function App() {
         />
       ) : selected && (
         <DetailDrawer
-          pkg={selected} detail={detail} preview={preview}
+          pkg={selected} detail={detail} preview={preview} review={packageReview}
           summary={summary} onSummarize={summarizePackage} summaryBusy={summaryBusy}
           onClose={() => { setNotice(null); setSelectedKey(null); }}
           onPatch={(patch) => patchPackage(selected.key, patch)}

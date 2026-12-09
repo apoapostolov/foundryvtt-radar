@@ -4,12 +4,21 @@ import { aiAvailable, reviewSummaryFor, summarizeReview } from './llm.js';
 const USER_AGENT = 'FoundryRadar/0.1';
 const REVIEW_TTL_MS = 30 * 24 * 3600000;
 
-function githubRepo(value) {
-  const match = String(value || '').match(/github\.com[/:]([^/]+)\/([^/#?]+)/i);
-  if (!match) return null;
-  const owner = match[1];
-  const repo = match[2].replace(/\.git$/i, '');
-  return { owner, repo, url: `https://github.com/${owner}/${repo}` };
+function sourceRepo(value) {
+  const github = String(value || '').match(/github\.com[/:]([^/]+)\/([^/#?]+)/i);
+  if (github) {
+    const owner = github[1];
+    const repo = github[2].replace(/\.git$/i, '');
+    return { host: 'github', owner, repo, url: `https://github.com/${owner}/${repo}` };
+  }
+  const gitlab = String(value || '').match(/gitlab\.com\/([^?#\s]+)/i);
+  if (gitlab) {
+    const path = gitlab[1].replace(/\.git$/i, '').split('/-/')[0].replace(/\/$/, '');
+    const parts = path.split('/');
+    if (parts.length < 2) return null;
+    return { host: 'gitlab', owner: parts[0], repo: parts[parts.length - 1], path, url: `https://gitlab.com/${path}` };
+  }
+  return null;
 }
 
 async function fetchText(url, accept) {
@@ -38,6 +47,30 @@ function versionTags(value) {
 
 async function loadRelease(repo, to) {
   const tags = versionTags(to);
+  if (repo.host === 'gitlab') {
+    const project = encodeURIComponent(repo.path);
+    for (const tag of tags) {
+      try {
+        const release = await fetchJson(`https://gitlab.com/api/v4/projects/${project}/releases/${encodeURIComponent(tag)}`);
+        return {
+          notes: release.description || release.notes || null,
+          url: release._links?.self || `${repo.url}/-/releases/${tag}`,
+          tag: release.tag_name || tag,
+        };
+      } catch { /* try the next tag spelling */ }
+    }
+    try {
+      const rows = await fetchJson(`https://gitlab.com/api/v4/projects/${project}/releases?per_page=1`);
+      const release = rows[0] || {};
+      return {
+        notes: release.description || release.notes || null,
+        url: `${repo.url}/-/releases/${release.tag_name || ''}`,
+        tag: release.tag_name || null,
+      };
+    } catch {
+      return { notes: null, url: `${repo.url}/-/releases`, tag: null };
+    }
+  }
   for (const tag of tags) {
     try {
       const release = await fetchJson(`https://api.github.com/repos/${repo.owner}/${repo.repo}/releases/tags/${encodeURIComponent(tag)}`);
@@ -56,15 +89,20 @@ async function loadChangelog(repo) {
   const paths = ['CHANGELOG.md', 'docs/CHANGELOG.md', 'CHANGELOG.txt', 'changelog.md'];
   for (const branch of ['main', 'master']) {
     for (const entry of paths) {
-      const raw = `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/${branch}/${entry}`;
+      const raw = repo.host === 'gitlab'
+        ? `https://gitlab.com/${repo.path}/-/raw/${branch}/${entry}`
+        : `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/${branch}/${entry}`;
+      const view = repo.host === 'gitlab'
+        ? `https://gitlab.com/${repo.path}/-/blob/${branch}/${entry}`
+        : `https://github.com/${repo.owner}/${repo.repo}/blob/${branch}/${entry}`;
       try {
         const text = await fetchText(raw);
         if (text.trim().length < 20) continue;
-        return { text: text.slice(0, 30000), url: `https://github.com/${repo.owner}/${repo.repo}/blob/${branch}/${entry}` };
+        return { text: text.slice(0, 30000), url: view };
       } catch { /* keep trying the known changelog locations */ }
     }
   }
-  return { text: null, url: `${repo.url}/blob/main/CHANGELOG.md` };
+  return { text: null, url: repo.host === 'gitlab' ? `${repo.url}/-/blob/main/CHANGELOG.md` : `${repo.url}/blob/main/CHANGELOG.md` };
 }
 
 function postNotes(post) {
@@ -82,8 +120,8 @@ export function reviewFor(eventId) {
   if (!pkg) throw new Error('Package not found');
   const detail = getDetail(pkg.key) || {};
   const post = getDb().prepare('SELECT * FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(pkg.key) || null;
-  const repo = githubRepo(event.payload?.source) || githubRepo(pkg.source_url) || githubRepo(detail.manifestUrl);
-  const source = repo ? 'github' : post ? 'patreon' : null;
+  const repo = sourceRepo(event.payload?.source) || sourceRepo(pkg.source_url) || sourceRepo(detail.manifestUrl);
+  const source = repo ? repo.host : post ? 'patreon' : null;
   if (!source) throw new Error('This entry has no release notes or creator post');
 
   const key = `${event.id}:notes`;
@@ -140,13 +178,19 @@ function publicReview(review) {
 
 async function loadCommits(review) {
   const repo = review._repo;
-  if (!repo) throw new Error('Commit comparison is available for GitHub projects only');
+  if (!repo) throw new Error('Commit comparison is available for GitHub and GitLab projects only');
   if (!review.from || !review.to) throw new Error('This activity entry has no version range to compare');
   const from = encodeURIComponent(review.from);
   const to = encodeURIComponent(review.to);
-  const payload = await fetchJson(`https://api.github.com/repos/${repo.owner}/${repo.repo}/compare/${from}...${to}`);
-  const commits = (payload.commits || []).map((commit) => (commit.commit?.message || '').split('\n')[0].trim()).filter(Boolean);
-  return { commits: [...new Set(commits)].slice(0, 60), url: payload.html_url || `${repo.url}/compare/${from}...${to}` };
+  let payload;
+  if (repo.host === 'gitlab') {
+    payload = await fetchJson(`https://gitlab.com/api/v4/projects/${encodeURIComponent(repo.path)}/repository/compare?from=${from}&to=${to}`);
+  } else {
+    payload = await fetchJson(`https://api.github.com/repos/${repo.owner}/${repo.repo}/compare/${from}...${to}`);
+  }
+  const commits = (payload.commits || []).map((commit) => ((commit.commit?.message || commit.title || '')).split('\n')[0].trim()).filter(Boolean);
+  const view = repo.host === 'gitlab' ? `${repo.url}/-/compare/${from}...${to}` : `${repo.url}/compare/${from}...${to}`;
+  return { commits: [...new Set(commits)].slice(0, 60), url: payload.html_url || view };
 }
 
 function groupCommits(messages) {
@@ -219,6 +263,76 @@ export async function summarizeActivity(eventId, mode = 'notes', force = false) 
     review.summary = null;
     review.summaryStatus = 'unavailable';
     review.message = error.message;
+  }
+  return publicReview(review);
+}
+
+function normalizeTitle(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function findStoreProduct(db, pkg) {
+  const direct = db.prepare('SELECT * FROM store_products WHERE key = ? OR slug = ? LIMIT 1').get(`store:${pkg.slug}`, pkg.slug);
+  if (direct) return direct;
+  const target = normalizeTitle(pkg.name);
+  if (!target) return null;
+  return db.prepare('SELECT * FROM store_products').all().find((row) => normalizeTitle(row.title) === target) || null;
+}
+
+export function packageReviewFor(key) {
+  const db = getDb();
+  let pkg = getPackage(key);
+  if (!pkg && String(key).startsWith('store:')) {
+    const row = db.prepare('SELECT * FROM store_products WHERE key = ?').get(key);
+    if (row) {
+      pkg = {
+        key: row.key, slug: row.slug, name: row.title, source: 'store',
+        description: row.description, description_full: row.description_full,
+        updated_at: row.updated_at, image_url: row.image_url, source_url: row.url,
+      };
+    }
+  }
+  if (!pkg) throw new Error('Package not found');
+  const detail = getDetail(key) || {};
+  const post = db.prepare('SELECT * FROM patreon_posts WHERE package_key = ? ORDER BY published_at DESC LIMIT 1').get(key) || null;
+  const store = findStoreProduct(db, pkg);
+  const repo = sourceRepo(detail.manifestUrl) || sourceRepo(pkg.source_url) || sourceRepo(detail.purchaseUrl);
+  let source = null;
+  if (repo) source = repo.host;
+  else if (pkg.source === 'store' || store) source = 'store';
+  else if (post) source = 'patreon';
+  return {
+    key: pkg.key,
+    name: pkg.name,
+    source,
+    heroUrl: pkg.image_url || `/api/thumbnail/${encodeURIComponent(pkg.key)}`,
+    releaseUrl: repo ? repo.url : post?.url || null,
+    changelogUrl: null,
+    releaseNotes: null,
+    changelog: null,
+    productUpdate: store?.description_full || store?.description || pkg.description_full || pkg.description || null,
+    productUpdateAt: store?.updated_at || store?.published_at || pkg.updated_at || null,
+    patreonPost: post ? {
+      title: post.title || 'Untitled post',
+      url: post.url || null,
+      publishedAt: post.published_at,
+      content: post.content || postNotes(post) || '',
+    } : null,
+    _repo: repo,
+  };
+}
+
+export async function loadPackageReview(key) {
+  const review = packageReviewFor(key);
+  if (review._repo) {
+    const [release, changelog] = await Promise.all([
+      loadRelease(review._repo, getPackage(key)?.version || null),
+      loadChangelog(review._repo),
+    ]);
+    review.releaseNotes = release.notes;
+    review.releaseUrl = release.url || review.releaseUrl;
+    review.changelog = changelog.text;
+    review.changelogUrl = changelog.url;
   }
   return publicReview(review);
 }

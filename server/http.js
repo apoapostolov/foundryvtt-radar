@@ -334,6 +334,13 @@ async function handleApi(req, res, url) {
     catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
+  if (pathname === '/api/package/review' && method === 'GET') {
+    const key = searchParams.get('key');
+    if (!key) return sendJson(res, 400, { error: 'key is required' });
+    try { return sendJson(res, 200, await review.loadPackageReview(key)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
   if (pathname === '/api/activity/review' && method === 'GET') {
     const eventId = Number(searchParams.get('event'));
     if (!eventId) return sendJson(res, 400, { error: 'event is required' });

@@ -78,7 +78,7 @@ export interface ReviewData {
   version: string | null;
   from: string | null;
   to: string | null;
-  source: 'github' | 'patreon';
+  source: 'github' | 'gitlab' | 'patreon';
   heroUrl: string | null;
   releaseUrl: string | null;
   changelogUrl: string | null;
@@ -89,6 +89,20 @@ export interface ReviewData {
   summaryStatus: 'pending' | 'cached' | 'generated' | 'unavailable' | 'inconclusive';
   canCompare: boolean;
   message?: string | null;
+}
+
+export interface PackageReview {
+  key: string;
+  name: string;
+  source: 'github' | 'gitlab' | 'store' | 'patreon' | null;
+  heroUrl: string | null;
+  releaseUrl: string | null;
+  changelogUrl: string | null;
+  releaseNotes: string | null;
+  changelog: string | null;
+  productUpdate: string | null;
+  productUpdateAt: string | null;
+  patreonPost: { title: string; url: string | null; publishedAt: string; content: string } | null;
 }
 
 export interface Capability {

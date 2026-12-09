@@ -193,6 +193,7 @@ export async function syncPatreon() {
         campaignId: campaign.id,
         title: post.attributes?.title || null,
         url: post.attributes?.url || null,
+        content: typeof post.attributes?.body === 'string' ? post.attributes.body : null,
         publishedAt: post.attributes?.published_at || scannedAt,
         manifestUrl: links.manifestUrl,
         archiveUrl: links.archiveUrl,
