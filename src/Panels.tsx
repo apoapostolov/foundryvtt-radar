@@ -38,7 +38,7 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
           <button className="ghost" onClick={() => onApply(keys(false), true)} disabled={busy || !selected.size}>Preview</button>
           <button className="ghost" onClick={() => onApply(keys(false), false)} disabled={busy || !selected.size}>Update selected</button>
           <button className="primary" onClick={() => onApply(keys(true), false)} disabled={busy || !items.length}>Update all</button>
-          <button className="danger" onClick={() => onUninstallMany(keys(false))} disabled={busy || !selected.size}>Uninstall selected</button>
+          <button className="ghost danger" onClick={() => onUninstallMany(keys(false))} disabled={busy || !selected.size}>Uninstall selected</button>
         </div>
       </div>
 
