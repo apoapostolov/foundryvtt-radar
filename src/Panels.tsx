@@ -695,7 +695,14 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
                   <td className="mono">{system.version || '-'}</td>
                   <td className="mono">{system.availableVersion || '-'}</td>
                   <td>{system.availableUpdatedAt ? relative(system.availableUpdatedAt) : 'unknown'}</td>
-                  <td><span className="local-module-chip">{system.moduleCount || 0} mods</span></td>
+                  <td>
+                    <button
+                      className="local-module-chip"
+                      onClick={() => onSelect(system.id)}
+                      aria-label={`View ${system.moduleCount || 0} modules for ${system.title || system.id}`}
+                      title={`View modules for ${system.title || system.id}`}
+                    >{system.moduleCount || 0} mods</button>
+                  </td>
                 </tr>
               ))}
             </tbody>

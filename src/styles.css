@@ -499,7 +499,8 @@ td.fresh { color: var(--signal); }
 .local-modules-glyph:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
 .local-system-title { color: var(--text); font-size: 12px; }
 .local-system-title small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
-.local-module-chip { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; white-space: nowrap; }
+.local-module-chip { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; white-space: nowrap; cursor: pointer; }
+.local-module-chip:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
 
 .sidebar-footer { margin-top: auto; border-top: 1px solid var(--line); padding: 11px 10px 2px; display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 10px; color: var(--faint); white-space: nowrap; }
 .sidebar-footer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
