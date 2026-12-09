@@ -746,21 +746,18 @@ export function DetailDrawer({ pkg, detail, preview, summary, onSummarize, summa
             <div><small>Author</small><strong>{pkg.author || '-'}</strong></div>
           </div>
 
-          <section className="ai-summary">
-            <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
-            {summary ? (
-              <>
-                <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
-                <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
-                <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
-              </>
-            ) : (
-              <>
-                {(preview?.description || detail?.description) && <p>{preview?.description || detail?.description}</p>}
-                <p className="muted">Generate an AI description from the facts Radar already holds, or read the original source text below.</p>
-              </>
-            )}
-          </section>
+          {(summary || preview?.description || detail?.description) && (
+            <section className="ai-summary">
+              <div className="section-head"><h4>Description{summary ? ' · AI' : ''}</h4><button disabled={summaryBusy} onClick={() => onSummarize(false)}>{summaryBusy ? 'Working' : summary ? 'Refresh' : 'Generate'}</button></div>
+              {summary ? (
+                <>
+                  <p className="summary-headline">{summaryParts(summary.summary).headline}</p>
+                  <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
+                  <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
+                </>
+              ) : <p>{preview?.description || detail?.description}</p>}
+            </section>
+          )}
 
           <div className="action-row">
             <button className={`action ${pkg.watch ? 'on' : ''}`} onClick={() => onPatch({ watch: pkg.watch ? 0 : 1 })}>
