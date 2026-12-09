@@ -7,12 +7,12 @@
 <p align="center">Find, track, and install Foundry VTT systems, modules, and worlds from a local catalog.</p>
 
 <p align="center">
-  <a href="https://github.com/apoapostolov/foundryvtt-sonar/releases/latest"><img src="https://img.shields.io/github/v/release/apoapostolov/foundryvtt-sonar?label=version" alt="Latest release"></a>
-  <a href="https://github.com/apoapostolov/foundryvtt-sonar/releases/latest"><img src="https://img.shields.io/github/release-date/apoapostolov/foundryvtt-sonar?label=released" alt="Release date"></a>
+  <a href="https://github.com/apoapostolov/foundryvtt-sonar/releases/latest"><img src="https://img.shields.io/github/v/release/apoapostolov/foundryvtt-sonar?label=version&color=7EE787&labelColor=071017" alt="Latest release"></a>
+  <a href="https://github.com/apoapostolov/foundryvtt-sonar/releases/latest"><img src="https://img.shields.io/github/release-date/apoapostolov/foundryvtt-sonar?label=released&color=22D3EE&labelColor=071017" alt="Release date"></a>
   <a href="https://github.com/apoapostolov/foundryvtt-sonar/actions/workflows/docker-build.yml"><img src="https://github.com/apoapostolov/foundryvtt-sonar/actions/workflows/docker-build.yml/badge.svg" alt="Docker build"></a>
-  <a href="docker-compose.yml"><img src="https://img.shields.io/badge/Docker_Compose-file-2496ED?logo=docker" alt="Docker Compose file"></a>
-  <a href="https://github.com/apoapostolov/foundryvtt-sonar/pkgs/container/foundryvtt-sonar"><img src="https://img.shields.io/badge/GHCR-14.0.0-2496ED?logo=docker" alt="GHCR image"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="docker-compose.yml"><img src="https://img.shields.io/badge/Docker_Compose-file-14B8A6?logo=docker&logoColor=071017&labelColor=071017" alt="Docker Compose file"></a>
+  <a href="https://github.com/apoapostolov/foundryvtt-sonar/pkgs/container/foundryvtt-sonar"><img src="https://img.shields.io/badge/GHCR-14.0.0-0E7490?logo=docker&logoColor=7EE787&labelColor=071017" alt="GHCR image"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38BDF8?labelColor=071017" alt="MIT license"></a>
 </p>
 
 <img src="assets/hero.png" width="100%" alt="Foundry Sonar sonar die on a dark field">
