@@ -1,7 +1,7 @@
 {
-  "name": "foundryvtt-radar-mcp",
+  "name": "foundryvtt-sonar-mcp",
   "version": "0.1.0",
-  "description": "MCP server for the local Foundry VTT Radar API",
+  "description": "MCP server for the local Foundry Sonar API",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",

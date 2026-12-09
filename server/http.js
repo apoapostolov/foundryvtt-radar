@@ -255,11 +255,17 @@ async function handleApi(req, res, url) {
     try {
       await patreon.exchangeCode(searchParams.get('code'), searchParams.get('state'));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end('<!doctype html><title>Patreon connected</title><p>Patreon connected. You can close this tab and return to Foundry Radar.</p>');
+      return res.end('<!doctype html><title>Patreon connected</title><p>Patreon connected. You can close this tab and return to Foundry Sonar.</p>');
     } catch (error) {
       res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(`<!doctype html><title>Patreon connection failed</title><p>${error.message.replace(/</g, '&lt;')}</p>`);
     }
+  }
+
+  if (pathname === '/api/patreon/exchange' && method === 'POST') {
+    const body = await readBody(req);
+    try { return sendJson(res, 200, await patreon.exchangeCode(body.code, body.state)); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/patreon/sync' && method === 'POST') {
@@ -645,7 +651,7 @@ function streamEvents(req, res) {
 export function startServer() {
   const server = createServer();
   server.listen(PORT, HOST, () => {
-    console.log(`Foundry Radar API listening on http://${HOST}:${PORT}`);
+    console.log(`Foundry Sonar API listening on http://${HOST}:${PORT}`);
   });
   return server;
 }

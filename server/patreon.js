@@ -121,7 +121,8 @@ function extractLinks(post) {
   const attributes = post.attributes || {};
   const attachments = (post.relationships?.attachments?.data || []).map((entry) => entry.id);
   const included = (post.included || []).filter((entry) => attachments.includes(entry.id));
-  const text = [attributes.title || '', typeof attributes.body === 'string' ? attributes.body : JSON.stringify(attributes.body || ''),
+  const body = attributes.content ?? attributes.body;
+  const text = [attributes.title || '', typeof body === 'string' ? body : JSON.stringify(body || ''),
     ...included.map((entry) => entry.attributes?.url || '')].join(' ');
   const urls = text.match(/https?:\/\/[^\s<>"')]+/g) || [];
   return {
@@ -147,7 +148,6 @@ export async function syncPatreon() {
     include: 'memberships.campaign',
     'fields[user]': 'full_name',
     'fields[campaign]': 'name,url',
-    'fields[membership]': 'campaign',
   });
   const identity = await api(`/identity?${identityParams}`, token);
   const campaigns = (identity.included || []).filter((entry) => entry.type === 'campaign');
@@ -175,15 +175,12 @@ export async function syncPatreon() {
       lastScannedAt: scannedAt,
     });
     const postParams = new URLSearchParams({
-      'filter[campaign_id]': campaign.id,
-      include: 'attachments',
-      'fields[post]': 'title,body,published_at,url',
-      'fields[attachment]': 'url,file_name,mime_type',
+      'fields[post]': 'title,content,published_at,url',
       'sort': '-published_at',
       'page[count]': '50',
     });
     let posts;
-    try { posts = await api(`/posts?${postParams}`, token); }
+    try { posts = await api(`/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`, token); }
     catch (error) { errors.push(`${campaign.attributes?.name || campaign.id}: ${error.message}`); continue; }
     for (const post of posts.data || []) {
       const links = extractLinks({ ...post, included: posts.included || [] });
@@ -193,7 +190,7 @@ export async function syncPatreon() {
         campaignId: campaign.id,
         title: post.attributes?.title || null,
         url: post.attributes?.url || null,
-        content: typeof post.attributes?.body === 'string' ? post.attributes.body : null,
+        content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
         publishedAt: post.attributes?.published_at || scannedAt,
         manifestUrl: links.manifestUrl,
         archiveUrl: links.archiveUrl,

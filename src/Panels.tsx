@@ -224,7 +224,7 @@ export function ServicesPanel({ patreon, foundry, busy, message, onPatreonConnec
             <span className="service-icon foundry"><KeyRound size={18} /></span>
             <div>
               <h3>Foundry Store</h3>
-              <span>Sign in through your browser, then capture the store JSON that Radar can read locally.</span>
+              <span>Sign in through your browser, then capture the store JSON that Sonar can read locally.</span>
             </div>
           </div>
           <div className={`service-status ${foundry?.connected ? 'ok' : ''}`}>
@@ -408,7 +408,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
 
       <div className="panel ai-layout">
         <section className="ai-form">
-          <div className="panel-head"><h2>{editing ? 'Edit provider' : 'Add a provider'}</h2><span>Saved locally in the Radar database</span></div>
+          <div className="panel-head"><h2>{editing ? 'Edit provider' : 'Add a provider'}</h2><span>Saved locally in the Sonar database</span></div>
           <div className="ai-fields">
             <label>Provider type
               <select value={String(form.preset)} onChange={(event) => choosePreset(event.target.value)}>
@@ -474,10 +474,10 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
                 {login && <span className={`oauth-status ${login.status === 'Connected' ? 'ok' : ''}`}>{login.status}</span>}
               </div>
             )}
-            {form.tokenSource === 'pi-codex' && <p className="muted small">Opens the Codex approval page and stores the resulting session in Radar.</p>}
-            {form.tokenSource === 'hermes-xai' && <p className="muted small">Opens the xAI approval page and stores the resulting session in Radar.</p>}
+            {form.tokenSource === 'pi-codex' && <p className="muted small">Opens the Codex approval page and stores the resulting session in Sonar.</p>}
+            {form.tokenSource === 'hermes-xai' && <p className="muted small">Opens the xAI approval page and stores the resulting session in Sonar.</p>}
             {form.tokenSource === 'claude-file' && <p className="muted small">Opens Claude's approval page. Paste the callback code it shows after login.</p>}
-            {form.preset === 'opencode-go' && <p className="muted small">OpenCode Go also receives an x-opencode-session header. Radar generates and stores that session id automatically.</p>}
+            {form.preset === 'opencode-go' && <p className="muted small">OpenCode Go also receives an x-opencode-session header. Sonar generates and stores that session id automatically.</p>}
             <div className="ai-flags">
               <label><input type="checkbox" checked={Boolean(form.enabled)} onChange={(event) => setForm({ ...form, enabled: event.target.checked })} /> Enabled</label>
               <label><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(event) => setForm({ ...form, isDefault: event.target.checked })} /> Use as default</label>
@@ -516,7 +516,7 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
 export function AboutPanel({ onOpenAi }: { onOpenAi: () => void }) {
   return (
     <div className="about-panel">
-      <div className="about-hero"><img src="/media/hero.png" alt="Foundry VTT Radar artwork" /><div><h2>A discovery console for the Foundry catalog</h2><p>Foundry lists packages alphabetically. Radar keeps a dated copy of that catalog so you can see what appeared, what changed, and what matters to your own table.</p></div></div>
+      <div className="about-hero"><img src="/media/hero.png" alt="Foundry Sonar artwork" /><div><h2>A discovery console for the Foundry catalog</h2><p>Foundry lists packages alphabetically. Sonar keeps a dated copy of that catalog so you can see what appeared, what changed, and what matters to your own table.</p></div></div>
       <div className="about-grid">
         <section className="panel">
           <h3>How it works</h3>
@@ -532,7 +532,7 @@ export function AboutPanel({ onOpenAi }: { onOpenAi: () => void }) {
         </section>
         <section className="panel">
           <h3>AI summaries</h3>
-          <p>Open a package and ask for a summary. Radar sends only the facts it already collected to the provider you configure, then stores the answer beside that package. It does not browse the web for the model.</p>
+          <p>Open a package and ask for a summary. Sonar sends only the facts it already collected to the provider you configure, then stores the answer beside that package. It does not browse the web for the model.</p>
           <button className="ghost" onClick={onOpenAi}><Sparkles size={14} /> Open AI</button>
         </section>
       </div>

@@ -2,7 +2,7 @@
 
 ## 0.1.0 - 2026-12-09
 
-First public release of Foundry VTT Radar.
+First public release of Foundry Sonar.
 
 ### Added
 

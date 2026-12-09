@@ -361,6 +361,9 @@ td.fresh { color: var(--signal); }
 .versions li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; }
 .versions li span:first-child { color: var(--text); }
 .settings-drawer h5 { margin: 12px 0 6px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.settings-drawer header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-drawer header > div { flex: 1; min-width: 0; }
+.settings-drawer header h2 { margin: 0; }
 .settings-drawer input[type='number'], .settings-drawer input[type='text'], .settings-drawer select { width: 100%; background: rgba(4, 8, 13, 0.5); border: 1px solid var(--line); border-radius: 8px; padding: 9px; outline: 0; }
 .settings-drawer input:focus, .settings-drawer select:focus { border-color: rgba(126, 231, 135, 0.4); }
 .settings-drawer input[type='number'] { appearance: textfield; -moz-appearance: textfield; }

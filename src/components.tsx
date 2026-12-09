@@ -213,9 +213,9 @@ export function RowHover({ pkg, position, onClose, onEnter }: {
 export function Logo() {
   return (
     <div className="logo">
-      <div className="logo-mark logo-with-art"><img src="/media/icon.png" alt="Foundry VTT Radar" /></div>
+      <div className="logo-mark logo-with-art"><img src="/media/icon.png" alt="Foundry Sonar" /></div>
       <div>
-        <strong>Foundry Radar</strong>
+        <strong>Foundry Sonar</strong>
         <small>package discovery</small>
       </div>
     </div>
@@ -246,7 +246,7 @@ const NAV_GROUPS: { label: string; hidden?: boolean; items: { id: ViewId; label:
     { id: 'ignored', label: 'Ignored updates', icon: Ban },
   ] },
   { label: 'Learn', hidden: true, items: [
-    { id: 'about', label: 'About Radar', icon: Info },
+    { id: 'about', label: 'About Sonar', icon: Info },
   ] },
 ];
 
@@ -317,8 +317,8 @@ export function Sidebar({ view, setView, stats, localSystems, updateCount, galle
         </div>
       )}
       <footer className="sidebar-footer">
-        <span title="Foundry VTT Radar v0.1.0 · local catalog">{(stats?.total || 0).toLocaleString()} packages · synced {stats?.lastSync ? relative(stats.lastSync.started_at) : 'never'}</span>
-        <a href="https://github.com/apoapostolov/foundryvtt-radar" target="_blank" rel="noreferrer" title="Source repository" aria-label="Source repository"><Github size={14} /></a>
+        <span title="Foundry Sonar v0.1.0 · local catalog">{(stats?.total || 0).toLocaleString()} packages · synced {stats?.lastSync ? relative(stats.lastSync.started_at) : 'never'}</span>
+        <a href="https://github.com/apoapostolov/foundryvtt-sonar" target="_blank" rel="noreferrer" title="Source repository" aria-label="Source repository"><Github size={14} /></a>
       </footer>
     </aside>
   );
@@ -1064,7 +1064,7 @@ export function SettingsPanel({ settings, onSave, onClose }: {
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer settings-drawer" onClick={(e) => e.stopPropagation()}>
-        <header><div><h2>Radar settings</h2></div><button className="icon-btn" onClick={onClose}><X size={19} /></button></header>
+        <header><div><h2>Sonar settings</h2></div><button className="icon-btn" onClick={onClose}><X size={19} /></button></header>
         <div className="drawer-scroll">
           <section>
             <h4>Install source</h4>

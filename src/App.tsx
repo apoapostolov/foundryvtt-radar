@@ -59,7 +59,7 @@ const TITLES: Record<ViewId, string> = {
   store: 'Store feed',
   services: 'Services',
   ai: 'AI providers',
-  about: 'About Radar',
+  about: 'About Sonar',
 };
 
 
@@ -96,8 +96,8 @@ const SUBTITLES: Record<ViewId, string> = {
   gallery: 'Images and video from the product page, arranged like a chat media group.',
   patreon: 'Posts from creators you support that carry a manifest URL or archive zip.',
   store: 'Public Marketplace products with prices and direct product links.',
-  services: 'Connect accounts that extend Radar with creator posts and store data.',
-  ai: 'Connect a local or hosted model to summarize packages from the facts already in Radar.',
+  services: 'Connect accounts that extend Sonar with creator posts and store data.',
+  ai: 'Connect a local or hosted model to summarize packages from the facts already in Sonar.',
   about: 'What this catalog does, how it gets its data, and where its limits are.',
 };
 
@@ -637,7 +637,7 @@ export default function App() {
               }}
               onFoundryLogin={() => {
                 api.foundryLogin()
-                  .then(() => setServiceMessage('Foundry login opened in the Radar browser. Sign in there, then capture.'))
+                  .then(() => setServiceMessage('Foundry login opened in the Sonar browser. Sign in there, then capture.'))
                   .catch((err) => setServiceMessage((err as Error).message));
               }}
               onFoundryCapture={async () => {

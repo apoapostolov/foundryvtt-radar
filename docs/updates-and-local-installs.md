@@ -1,6 +1,6 @@
 # Install, update and scan a local Foundry install
 
-Foundry VTT Radar compares the public catalog with the systems and modules in a Foundry installation. Settings accept a local data folder, a running Foundry server over HTTP, or both. The default folder is `C:/FoundryData.14/Data`. Set `RADAR_FOUNDRY_DATA` or change `localDataPath` in settings to use another path.
+Foundry Sonar compares the public catalog with the systems and modules in a Foundry installation. Settings accept a local data folder, a running Foundry server over HTTP, or both. The default folder is `C:/FoundryData.14/Data`. Set `RADAR_FOUNDRY_DATA` or change `localDataPath` in settings to use another path.
 
 ## Choose the install source
 
@@ -12,9 +12,9 @@ The **folder** mode reads `system.json` and `module.json` from disk. Multiple fo
 
 ## Install a package
 
-Open a package and use **Install** in the detail panel. Radar reads the manifest URL from the Foundry catalog, downloads the release archive named by the manifest, verifies the package id, and copies the files into the configured data folder. An existing folder is copied to `.data/backups` before replacement. An install from a remote-only source is a link to the Foundry UI, since Radar does not write files over HTTP.
+Open a package and use **Install** in the detail panel. Sonar reads the manifest URL from the Foundry catalog, downloads the release archive named by the manifest, verifies the package id, and copies the files into the configured data folder. An existing folder is copied to `.data/backups` before replacement. An install from a remote-only source is a link to the Foundry UI, since Sonar does not write files over HTTP.
 
-Protected premium packages have no public download URL. Radar labels them **PROTECTED** and adds a dim source chip for **Patreon** or **Foundry Store** when it can find the creator page. The chip opens that page in your browser.
+Protected premium packages have no public download URL. Sonar labels them **PROTECTED** and adds a dim source chip for **Patreon** or **Foundry Store** when it can find the creator page. The chip opens that page in your browser.
 
 ## Review and apply updates
 
@@ -26,4 +26,4 @@ Each applied update writes a backup under `.data/backups` and records the result
 
 ## Remove a package
 
-**Uninstall** in the detail panel moves the installed folder to the Windows Recycle Bin through `scripts/recycle-directory.ps1`. The catalog entry stays in Radar and is marked as no longer installed. Remote installs must be removed in Foundry itself.
+**Uninstall** in the detail panel moves the installed folder to the Windows Recycle Bin through `scripts/recycle-directory.ps1`. The catalog entry stays in Sonar and is marked as no longer installed. Remote installs must be removed in Foundry itself.

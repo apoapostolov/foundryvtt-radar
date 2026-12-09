@@ -14,7 +14,7 @@ async function request(path, options = {}) {
   const text = await response.text();
   let body;
   try { body = text ? JSON.parse(text) : {}; } catch { body = { text }; }
-  if (!response.ok) throw new Error(body.error || `Radar HTTP ${response.status}`);
+  if (!response.ok) throw new Error(body.error || `Sonar HTTP ${response.status}`);
   return body;
 }
 
@@ -37,7 +37,7 @@ function linksFor(key, data) {
 }
 
 const tools = [
-  { name: 'radar_status', description: 'Radar health, catalog totals, and sync state', inputSchema: { type: 'object', properties: {} } },
+  { name: 'radar_status', description: 'Sonar health, catalog totals, and sync state', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_search', description: 'Find packages in the local Foundry catalog', inputSchema: { type: 'object', properties: {
     query: { type: 'string', description: 'Name, author, or description text' }, type: { type: 'string', enum: ['module', 'system', 'world'] },
     source: { type: 'string', enum: ['all', 'public', 'store'] }, generation: { type: 'string' }, installState: { type: 'string', enum: ['pending', 'installed', 'uninstalled'] },
@@ -104,7 +104,7 @@ async function dispatch(name, args = {}) {
   throw new Error(`Unknown tool: ${name}`);
 }
 
-const server = new Server({ name: 'foundryvtt-radar', version: '0.1.0' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'foundryvtt-sonar', version: '0.1.0' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   try {
