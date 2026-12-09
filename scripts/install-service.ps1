@@ -20,8 +20,11 @@ if ($existing) {
 & $nssm set $service AppDirectory $root
 & $nssm set $service DisplayName 'Foundry Radar (local discovery console)'
 & $nssm set $service Description 'Snapshots the Foundry package catalog and serves the local discovery UI on port 4173'
-& $nssm set $service StdOut (Join-Path $logs 'stdout.log')
-& $nssm set $service StdErr (Join-Path $logs 'stderr.log')
+& $nssm set $service AppEnvironmentExtra 'RADAR_CDP_URL=http://127.0.0.1:9337'
+& $nssm set $service AppStdout (Join-Path $logs 'stdout.log')
+& $nssm set $service AppStderr (Join-Path $logs 'stderr.log')
+& $nssm set $service AppExit Default Restart
+& $nssm set $service AppRestartDelay 5000
 & $nssm set $service Start SERVICE_AUTO_START
 & $nssm start $service
 & $nssm status $service
