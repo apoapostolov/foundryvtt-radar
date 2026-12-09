@@ -436,6 +436,8 @@ td.fresh { color: var(--signal); }
 .updates-row:hover { background: rgba(255, 255, 255, 0.025); }
 .updates-row input { accent-color: var(--signal); }
 .update-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-name-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-name-link:hover { color: var(--signal); text-decoration: underline; }
 .update-name small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
 .mono.old { color: var(--muted); }
 .mono.new { color: var(--signal); }

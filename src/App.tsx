@@ -589,7 +589,7 @@ export default function App() {
           {view === 'updates' ? (
             <UpdatesPanel
               items={updates} selected={selectedUpdates}
-              setSelected={setSelectedUpdates} onApply={applyUpdate} busy={updateBusy}
+              setSelected={setSelectedUpdates} onApply={applyUpdate} onOpen={(key) => void openPackage(key)} busy={updateBusy}
               results={updateResults} onScan={rescanLocal}
               onIgnore={(key) => patchPackage(key, { ignoreUpdates: 1 }).then(() => refreshMeta())}
               onUninstall={(key) => {

@@ -7,7 +7,7 @@ import type {
   UpdateItem, UpdateResult,
 } from './types';
 
-export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, onIgnore, onUninstall, onUninstallMany, busy, results }: {
+export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, onIgnore, onUninstall, onUninstallMany, onOpen, busy, results }: {
   items: UpdateItem[];
   selected: Set<string>;
   setSelected: (keys: Set<string>) => void;
@@ -16,6 +16,7 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
   onIgnore: (key: string) => void;
   onUninstall: (key: string) => void;
   onUninstallMany: (keys: string[]) => void;
+  onOpen: (key: string) => void;
   busy: boolean;
   results: UpdateResult[];
 }) {
@@ -94,7 +95,12 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
           <div className="updates-row" key={item.key}>
             <input type="checkbox" checked={selected.has(item.key)} disabled={item.remote} onChange={() => toggle(item.key)} />
             <span className="update-name">
-              {item.name}
+              <button
+                className="update-name-link"
+                type="button"
+                title={`Open ${item.name}`}
+                onClick={(e) => { e.stopPropagation(); onOpen(item.key); }}
+              >{item.name}</button>
               {item.protected && (
                 <span className="protected-chips">
                   <span className="mini-tag">PROTECTED</span>
