@@ -7,6 +7,7 @@ import {
   getDb,
   getPatreonAuth,
   getPatreonCreators,
+  getPatreonLastPostAt,
   getPatreonPosts,
   getPatreonTiers,
   getPatreonSummary,
@@ -513,9 +514,6 @@ async function syncPatreonPosts() {
         if (getSettings().cachePatreonMetadata !== false) {
           const scanned = new Date().toISOString();
           savePatreonTiers(campaign.id, page.tiers, scanned);
-          if (page.lastPostAt) savePatreonCampaign({
-            id: campaign.id, name: campaign.name, url: campaign.url, lastPostAt: page.lastPostAt, lastScannedAt: scanned,
-          });
           for (const post of page.posts) {
             const links = extractLinks({ attributes: { content: post.content } });
             savePatreonPost({
@@ -533,6 +531,13 @@ async function syncPatreonPosts() {
             });
             postJob.postsSeen += 1;
           }
+          const cachedLastPostAt = getPatreonLastPostAt(campaign.id);
+          const lastPostAt = page.lastPostAt && cachedLastPostAt
+            ? (page.lastPostAt > cachedLastPostAt ? page.lastPostAt : cachedLastPostAt)
+            : (page.lastPostAt || cachedLastPostAt);
+          if (lastPostAt) savePatreonCampaign({
+            id: campaign.id, name: campaign.name, url: campaign.url, lastPostAt, lastScannedAt: scanned,
+          });
         }
         postJob.tiersSeen += page.tiers.length;
       } catch (error) {
@@ -631,7 +636,11 @@ export async function creatorDetail(id) {
       if (getSettings().cachePatreonMetadata !== false) {
         const scanned = new Date().toISOString();
         savePatreonTiers(creator.id, tiers, scanned);
-        if (page.lastPostAt) savePatreonCampaign({ id: creator.id, name: creator.name, url: creator.url, lastPostAt: page.lastPostAt, lastScannedAt: scanned });
+        const cachedLastPostAt = getPatreonLastPostAt(creator.id);
+        const lastPostAt = page.lastPostAt && cachedLastPostAt
+          ? (page.lastPostAt > cachedLastPostAt ? page.lastPostAt : cachedLastPostAt)
+          : (page.lastPostAt || cachedLastPostAt);
+        if (lastPostAt) savePatreonCampaign({ id: creator.id, name: creator.name, url: creator.url, lastPostAt, lastScannedAt: scanned });
       }
     } catch (error) {
       tiersError = error.message;
@@ -641,8 +650,13 @@ export async function creatorDetail(id) {
     .filter((post) => post.campaign_id === creator.id)
     .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
     .map((post) => ({ id: post.id, title: post.title, url: post.url, publishedAt: post.published_at }));
+  const cachedLastPostAt = posts[0]?.publishedAt || null;
+  const lastPostAt = creator.last_post_at && cachedLastPostAt
+    ? (creator.last_post_at > cachedLastPostAt ? creator.last_post_at : cachedLastPostAt)
+    : (creator.last_post_at || cachedLastPostAt);
   return {
     ...creator,
+    last_post_at: lastPostAt,
     tiers: tiers.map((tier) => ({
       id: tier.id,
       name: tier.name,

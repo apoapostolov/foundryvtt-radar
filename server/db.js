@@ -712,10 +712,22 @@ export function savePatreonPostClassification(id, payload) {
 
 export function getPatreonCreators() {
   return getDb().prepare(`
-    SELECT c.*, (SELECT count(*) FROM patreon_posts p WHERE p.campaign_id = c.id) AS post_count
+    SELECT c.*, count(p.id) AS post_count,
+      CASE
+        WHEN c.last_post_at IS NULL THEN max(p.published_at)
+        WHEN max(p.published_at) IS NULL THEN c.last_post_at
+        WHEN c.last_post_at > max(p.published_at) THEN c.last_post_at
+        ELSE max(p.published_at)
+      END AS last_post_at
     FROM patreon_campaigns c
+    LEFT JOIN patreon_posts p ON p.campaign_id = c.id
+    GROUP BY c.id
     ORDER BY post_count DESC, c.name COLLATE NOCASE
   `).all();
+}
+
+export function getPatreonLastPostAt(campaignId) {
+  return getDb().prepare('SELECT max(published_at) AS last_post_at FROM patreon_posts WHERE campaign_id = ?').get(campaignId).last_post_at || null;
 }
 
 export function getPatreonPosts(limit = 100) {
