@@ -2,7 +2,7 @@
   <img src="assets/hero-icon.png" width="96" alt="Foundry Sonar mark: a sonar die with signal rings">
 </p>
 
-<h1 align="center">Foundry Sonar</h1>
+<h1 align="center">Foundry VTT Sonar</h1>
 
 <p align="center">Find, track, and install Foundry VTT systems, modules, and worlds from a local catalog.</p>
 
