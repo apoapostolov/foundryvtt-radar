@@ -356,7 +356,7 @@ export function ServicesPanel({ patreon, patreonConfig, foundry, busy, message, 
           <div className="service-action-row">
             <div className="service-actions">
               <button className="ghost" onClick={onFoundryLogin} title="Open Foundry login"><ExternalLink size={14} /> Login</button>
-              <button className="primary" onClick={onFoundryCapture} disabled={busy} title="Capture from browser"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Capture</button>
+              <button className="primary" onClick={onFoundryCapture} disabled={busy} title="Sync from browser"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Sync</button>
               {foundry?.connected && <button className="ghost" onClick={onFoundryData} title="View captured data"><ExternalLink size={14} /> Data</button>}
               {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
             </div>
