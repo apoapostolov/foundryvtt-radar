@@ -667,8 +667,8 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
               <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
                 <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
               </button>
-              <span className="local-system-title">{system.title || system.id}<small>{system.id} · v{system.version || '?'}</small></span>
-              <span className={`local-match ${system.package_key ? '' : 'missing'}`}>{system.package_key ? 'in catalog' : 'not listed'}</span>
+              <span className="local-system-title">{system.title || system.id}<small>{system.id} · installed v{system.version || '?'} · catalog v{system.availableVersion || '?'} · updated {system.availableUpdatedAt ? relative(system.availableUpdatedAt) : 'unknown'}</small></span>
+              <span className="local-module-chip">{system.moduleCount || 0} mods</span>
             </div>
           ))}
         </div>

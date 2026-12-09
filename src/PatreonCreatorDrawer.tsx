@@ -4,10 +4,22 @@ import { api } from './api';
 import { relative } from './components';
 import type { PatreonCreatorDetail } from './types';
 
-function tierCost(tier: PatreonCreatorDetail['tiers'][number]): string {
+type Tier = PatreonCreatorDetail['tiers'][number];
+
+function tierCost(tier: Tier): string {
   const amount = tier.amountCents / 100;
   const value = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
   return tier.currency ? `${tier.currency} ${value}` : value;
+}
+
+function tierGrade(tier: Tier): string {
+  const amount = tier.amountCents / 100;
+  if (amount <= 5) return 'common';
+  if (amount <= 10) return 'uncommon';
+  if (amount <= 25) return 'rare';
+  if (amount <= 50) return 'epic';
+  if (amount <= 100) return 'legendary';
+  return 'mythic';
 }
 
 export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string; onClose: () => void }) {
@@ -55,23 +67,33 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
                 {data.url && <a href={data.url} target="_blank" rel="noreferrer">Open creator page <ExternalLink size={12} /></a>}
               </div>
               <section className="creator-section">
-                <h4>Description</h4>
-                <div className="review-text">{data.description || 'No description was provided by Patreon.'}</div>
-              </section>
-              <section className="creator-section">
                 <h4>Membership tiers</h4>
                 {data.tiers.length ? (
                   <div className="tier-grid">
-                    {data.tiers.map((tier) => (
-                      <div className="tier-widget" key={tier.id} tabIndex={0} title={tier.benefits || 'No benefits listed'}>
-                        {tier.imageUrl && <img src={tier.imageUrl} alt="" loading="lazy" />}
-                        <strong>{tier.name}</strong>
-                        <span>{tierCost(tier)}</span>
-                        <div className="tier-benefits">{tier.benefits || 'No benefits listed for this tier.'}</div>
-                      </div>
-                    ))}
+                    {data.tiers.map((tier) => {
+                      const grade = tierGrade(tier);
+                      return (
+                        <div className={`tier-widget tier-${grade}`} key={tier.id} tabIndex={0} title={tier.benefits || 'No benefits listed'}>
+                          <div className="tier-portrait">
+                            {tier.imageUrl
+                              ? <img src={tier.imageUrl} alt="" loading="lazy" />
+                              : <span>{tier.name.slice(0, 1).toUpperCase()}</span>}
+                            <em>{grade}</em>
+                          </div>
+                          <div className="tier-details">
+                            <strong>{tier.name}</strong>
+                            <span>{tierCost(tier)}</span>
+                          </div>
+                          <div className="tier-benefits">{tier.benefits || 'No benefits listed for this tier.'}</div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : <p className="review-note">{data.tiersError ? `Tier data unavailable: ${data.tiersError}` : 'No public tiers were found on the creator page.'}</p>}
+              </section>
+              <section className="creator-section">
+                <h4>Description</h4>
+                <div className="review-text">{data.description || 'No description was provided by Patreon.'}</div>
               </section>
               <section className="creator-section">
                 <h4>Latest posts</h4>

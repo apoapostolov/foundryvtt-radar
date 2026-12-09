@@ -803,6 +803,22 @@ export function getModuleSystems(key) {
   return getDb().prepare('SELECT system_id, source FROM module_systems WHERE package_key = ?').all(key);
 }
 
+export function getLocalSystemViews() {
+  const rows = getLocalSystems();
+  const packages = new Map(getDb().prepare('SELECT key, name, version, updated_at FROM packages').all().map((row) => [row.key, row]));
+  const counts = new Map(getDb().prepare('SELECT system_id, COUNT(*) AS total FROM module_systems GROUP BY system_id').all().map((row) => [row.system_id, row.total]));
+  return rows.map((row) => {
+    const catalog = row.package_key ? packages.get(row.package_key) : null;
+    return {
+      ...row,
+      catalogName: catalog?.name || null,
+      availableVersion: catalog?.version || null,
+      availableUpdatedAt: catalog?.updated_at || null,
+      moduleCount: counts.get(row.id) || (row.package_key ? counts.get(row.package_key) : 0) || 0,
+    };
+  });
+}
+
 export function getLocalModules() {
   return getDb().prepare('SELECT * FROM local_modules ORDER BY title COLLATE NOCASE').all();
 }

@@ -754,13 +754,6 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
               {pkg.installed ? 'Uninstall' : 'Install'}
             </button>
           </div>
-          {!!tabs.length && (
-            <div className="review-tabs drawer-header-tabs" role="tablist" aria-label="Package information">
-              {tabs.map((tab) => (
-                <button key={tab.id} className={activeTab === tab.id ? 'active' : ''} role="tab" aria-selected={activeTab === tab.id} onClick={() => setDrawerTab(tab.id)}>{tab.label}</button>
-              ))}
-            </div>
-          )}
         </header>
         <div className="drawer-scroll">
           {notice && <p className="notice" role="status">{notice}</p>}
@@ -819,9 +812,15 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
           </div>
 
           {!!tabs.length && (
-            <section className="drawer-tab-body">
+            <section className="ai-summary drawer-source-box">
+              <div className="review-tabs source-tabs" role="tablist" aria-label="Package information">
+                {tabs.map((tab) => (
+                  <button key={tab.id} className={activeTab === tab.id ? 'active' : ''} role="tab" aria-selected={activeTab === tab.id} onClick={() => setDrawerTab(tab.id)}>{tab.label}</button>
+                ))}
+              </div>
+              <div className="source-content">
                 {activeTab === 'description' && (
-                  <div className="ai-summary review-summary">
+                  <div className="review-summary">
                     <button
                       className="review-regenerate-glyph"
                       type="button"
@@ -872,6 +871,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
                       : <p className="muted">No post text was captured for this product.</p>}
                   </div>
                 )}
+              </div>
             </section>
           )}
 

@@ -133,6 +133,10 @@ export interface LocalSystem {
   package_key: string | null;
   favorite: number;
   scanned_at: string;
+  catalogName?: string | null;
+  availableVersion?: string | null;
+  availableUpdatedAt?: string | null;
+  moduleCount?: number;
 }
 
 export interface LocalModule {

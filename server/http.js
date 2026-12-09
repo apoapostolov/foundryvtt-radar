@@ -13,6 +13,7 @@ import {
   getSettings,
   getDetail,
   getLocalModules,
+  getLocalSystemViews,
   getLocalSystems,
   getModuleSystems,
   listPresets,
@@ -547,7 +548,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/local' && method === 'GET') {
-    return sendJson(res, 200, { dataPath: dataPath(), systems: getLocalSystems(), modules: getLocalModules() });
+    return sendJson(res, 200, { dataPath: dataPath(), systems: getLocalSystemViews(), modules: getLocalModules() });
   }
 
   if (pathname === '/api/local/test' && method === 'POST') {
