@@ -46,6 +46,10 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
   }, [onClose]);
 
   const hero = data?.image_file || data?.image_url || null;
+  const newestPost = data?.posts[0]?.publishedAt || null;
+  const postAgeMs = newestPost ? Date.now() - Date.parse(newestPost) : null;
+  const postAgeMonths = postAgeMs === null ? null : postAgeMs / (1000 * 60 * 60 * 24 * 30);
+  const creatorAgeTag = postAgeMonths === null ? null : postAgeMonths >= 12 ? 'dead' : postAgeMonths >= 3 ? 'abandoned' : postAgeMonths >= 1 ? 'stale' : null;
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -64,7 +68,12 @@ export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string
               </div>
               <div className="creator-meta">
                 <span className="review-source"><Users size={12} /> Patreon creator</span>
+                {creatorAgeTag && <span className={`creator-age-chip ${creatorAgeTag}`}>{creatorAgeTag}</span>}
                 {data.url && <a href={data.url} target="_blank" rel="noreferrer">Open creator page <ExternalLink size={12} /></a>}
+              </div>
+              <div className="creator-stats">
+                <div><small>Last post</small><strong>{newestPost ? relative(newestPost) : 'No cached posts'}</strong></div>
+                <div><small>Cached posts</small><strong>{data.posts.length}</strong></div>
               </div>
               <section className="creator-section">
                 <h4>Membership tiers</h4>
