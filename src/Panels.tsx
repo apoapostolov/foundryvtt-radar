@@ -695,17 +695,19 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
         <div className="local-systems">
           <table className="local-systems-table">
             <thead>
-              <tr><th /><th>System</th><th>Installed</th><th>Catalog</th><th>Updated</th><th>Mods</th></tr>
+              <tr><th>System</th><th>Installed</th><th>Catalog</th><th>Updated</th><th>Mods</th></tr>
             </thead>
             <tbody>
               {systems.map((system) => (
                 <tr key={system.id}>
                   <td>
-                    <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
-                      <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
-                    </button>
+                    <div className="local-system-cell">
+                      <button className={`star ${system.favorite ? 'on' : ''}`} onClick={() => onFavorite(system.id, !system.favorite)} aria-label="Toggle favorite system">
+                        <Star size={16} fill={system.favorite ? 'currentColor' : 'none'} />
+                      </button>
+                      <span className="local-system-title">{system.title || system.id}<small>{system.id}</small></span>
+                    </div>
                   </td>
-                  <td><span className="local-system-title">{system.title || system.id}<small>{system.id}</small></span></td>
                   <td className="mono">{system.version || '-'}</td>
                   <td className="mono">{system.availableVersion || '-'}</td>
                   <td>{system.availableUpdatedAt ? relative(system.availableUpdatedAt) : 'unknown'}</td>
