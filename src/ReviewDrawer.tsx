@@ -98,7 +98,21 @@ export function ReviewDrawer({ eventId, onClose }: { eventId: number; onClose: (
                 {busy && <div className="review-status"><RefreshCw size={15} className="spin" /> Writing the update note</div>}
                 {tab === 'whats' && !busy && (
                   <>
-                    {hasWhats && <div className="review-text">{data.summary}</div>}
+                    {hasWhats && (
+                    <div className="review-summary">
+                      <div className="review-text">{data.summary}</div>
+                      <button
+                        className="review-regenerate-glyph"
+                        type="button"
+                        disabled={busy}
+                        title="Regenerate summary"
+                        aria-label="Regenerate summary"
+                        onClick={() => generate(lastMode, true)}
+                      >
+                        <RefreshCw size={14} className={busy ? 'spin' : undefined} />
+                      </button>
+                    </div>
+                  )}
                     {!hasWhats && data.summaryStatus === 'unavailable' && (
                       <p className="review-note">AI is not available here. Read the release notes or changelog tabs below.</p>
                     )}
@@ -108,11 +122,6 @@ export function ReviewDrawer({ eventId, onClose }: { eventId: number; onClose: (
                     {showCompare && (
                       <button className="primary review-compare" disabled={busy} onClick={() => generate('commits')}>
                         <GitBranch size={14} /> Compare commits between versions
-                      </button>
-                    )}
-                    {hasWhats && (
-                      <button className="ghost review-regenerate" disabled={busy} onClick={() => generate(lastMode, true)}>
-                        <RefreshCw size={14} /> Regenerate summary
                       </button>
                     )}
                     {data.message && data.summaryStatus === 'generated' && <p className="review-note">{data.message}</p>}
