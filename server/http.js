@@ -311,6 +311,17 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/patreon/post-sync' && method === 'GET') {
     return sendJson(res, 200, patreon.postSyncStatus());
   }
+  if (pathname === '/api/patreon/creator' && method === 'GET') {
+    const id = searchParams.get('id');
+    if (!id) return sendJson(res, 400, { error: 'id is required' });
+    try {
+      const creator = await patreon.creatorDetail(id);
+      if (!creator) return sendJson(res, 404, { error: 'Creator not found' });
+      return sendJson(res, 200, creator);
+    } catch (error) {
+      return sendJson(res, 502, { error: error.message });
+    }
+  }
 
   if (pathname === '/api/patreon/identify' && method === 'POST') {
     const body = await readBody(req);

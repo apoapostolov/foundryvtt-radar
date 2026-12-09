@@ -239,6 +239,22 @@ export interface PatreonCreator {
   last_scanned_at: string | null;
 }
 
+export interface PatreonTier {
+  id: string;
+  name: string;
+  amountCents: number;
+  currency: string;
+  description: string;
+  imageUrl: string | null;
+  benefits: string;
+}
+
+export interface PatreonCreatorDetail extends PatreonCreator {
+  tiers: PatreonTier[];
+  posts: { id: string; title: string | null; url: string | null; publishedAt: string | null }[];
+  tiersError: string | null;
+}
+
 export interface PatreonPost {
   id: string;
   campaign_id: string;

@@ -8,6 +8,7 @@ import {
 import { AboutPanel, AIPanel, GalleryPanel, LocalPanel, PatreonPanel, ServicesPanel, UpdatesPanel } from './Panels';
 import { HistoryPanel } from './HistoryPanel';
 import { ReviewDrawer } from './ReviewDrawer';
+import { PatreonCreatorDrawer } from './PatreonCreatorDrawer';
 import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFeed';
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
@@ -138,6 +139,7 @@ export default function App() {
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [patreonCreators, setPatreonCreators] = useState<PatreonCreator[]>([]);
   const [patreonPostSync, setPatreonPostSync] = useState<PatreonPostSyncStatus | null>(null);
+  const [patreonCreatorId, setPatreonCreatorId] = useState<string | null>(null);
   const lastPostSyncFinished = useRef<string | null>(null);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [providers, setProviders] = useState<LlmProvider[]>([]);
@@ -362,7 +364,7 @@ export default function App() {
         event.preventDefault();
         if (searchRef.current?.isConnected) searchRef.current.focus();
       }
-      if (event.key === 'Escape') { setSelectedKey(null); setSettingsOpen(false); setReviewEventId(null); }
+      if (event.key === 'Escape') { setSelectedKey(null); setSettingsOpen(false); setReviewEventId(null); setPatreonCreatorId(null); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -633,6 +635,7 @@ export default function App() {
             <PatreonPanel
               section={view === 'patreonCreators' ? 'creators' : 'posts'}
               status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} busy={patreonBusy}
+              onOpenCreator={(id) => setPatreonCreatorId(id)}
               onConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setError((err as Error).message))}
               onSync={async () => { setPatreonBusy(true); try { setPatreonStatus(await api.patreonSync()); await refreshMeta(); } catch (err) { setError((err as Error).message); } finally { setPatreonBusy(false); } }}
               onIdentify={identifyPatreon}
@@ -800,6 +803,7 @@ export default function App() {
         />
       )}
       {reviewEventId !== null && <ReviewDrawer eventId={reviewEventId} onClose={() => setReviewEventId(null)} />}
+      {patreonCreatorId !== null && <PatreonCreatorDrawer creatorId={patreonCreatorId} onClose={() => setPatreonCreatorId(null)} />}
       {storeZoom && <ImageLightbox imageUrl={storeZoom.url} sourceUrl={storeZoom.source} caption={storeZoom.caption} hue={265} onClose={() => setStoreZoom(null)} />}
       {settingsOpen && (
         <SettingsPanel

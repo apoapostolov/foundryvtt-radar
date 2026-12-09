@@ -128,6 +128,18 @@ export function openDb() {
       last_scanned_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS patreon_tiers (
+      id TEXT PRIMARY KEY,
+      campaign_id TEXT NOT NULL,
+      name TEXT,
+      amount_cents INTEGER,
+      currency TEXT,
+      description TEXT,
+      image_url TEXT,
+      benefits TEXT,
+      updated_at TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS patreon_posts (
       id TEXT PRIMARY KEY,
       campaign_id TEXT NOT NULL,
@@ -649,6 +661,22 @@ export function savePatreonCampaign(row) {
         last_scanned_at = excluded.last_scanned_at
     `)
     .run(row.id, row.name, row.url, row.description || null, row.imageUrl || null, row.imageFile || null, row.lastScannedAt);
+}
+
+export function getPatreonTiers(campaignId) {
+  return getDb().prepare('SELECT * FROM patreon_tiers WHERE campaign_id = ? ORDER BY amount_cents ASC, name COLLATE NOCASE').all(campaignId);
+}
+
+export function savePatreonTiers(campaignId, tiers, updatedAt) {
+  const db = getDb();
+  db.prepare('DELETE FROM patreon_tiers WHERE campaign_id = ?').run(campaignId);
+  const insert = db.prepare(`
+    INSERT INTO patreon_tiers (id, campaign_id, name, amount_cents, currency, description, image_url, benefits, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const tier of tiers) {
+    insert.run(tier.id, campaignId, tier.name, tier.amountCents, tier.currency, tier.description, tier.imageUrl, tier.benefits, updatedAt);
+  }
 }
 
 export function savePatreonPost(row) {

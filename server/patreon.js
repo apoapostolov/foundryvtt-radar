@@ -8,6 +8,7 @@ import {
   getPatreonAuth,
   getPatreonCreators,
   getPatreonPosts,
+  getPatreonTiers,
   getPatreonSummary,
   getSettings,
   getUnclassifiedPatreonPosts,
@@ -15,6 +16,7 @@ import {
   savePatreonCampaign,
   savePatreonPost,
   savePatreonPostClassification,
+  savePatreonTiers,
   setSettings,
 } from './db.js';
 import { identifyPatreonPosts } from './llm.js';
@@ -136,6 +138,81 @@ function metaImage(html) {
     if (match?.[1]) return match[1];
   }
   return null;
+}
+
+function plainText(value) {
+  return String(value || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function nextFlightBlob(html) {
+  const chunks = [];
+  for (const match of html.matchAll(/self\.__next_f\.push\(\[1,("(?:\\.|[^"\\])*")\]/g)) {
+    try { chunks.push(JSON.parse(match[1])); } catch { /* ignore unrelated pushes */ }
+  }
+  return chunks.join('');
+}
+
+function resolveFlightRefs(text, blob) {
+  return String(text || '').replace(/\$([A-Za-z0-9_]+)/g, (full, name) => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return blob.match(new RegExp(`(?:^|[^A-Za-z0-9_])${escaped}:T\\d+,([^\\n]+)`))?.[1] || '';
+  });
+}
+
+function jsonObjectAt(blob, index) {
+  const start = blob.lastIndexOf('{', index);
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < blob.length; i += 1) {
+    const char = blob[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return blob.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+export function pageTiers(html) {
+  const blob = nextFlightBlob(html);
+  const tiers = [];
+  const seen = new Set();
+  for (const match of blob.matchAll(/"type":"reward","attributes"/g)) {
+    const json = jsonObjectAt(blob, match.index);
+    if (!json) continue;
+    let reward;
+    try { reward = JSON.parse(json); } catch { continue; }
+    const id = String(reward.id || '');
+    if (!id || id === '-1' || seen.has(id)) continue;
+    seen.add(id);
+    const attributes = reward.attributes || {};
+    const description = resolveFlightRefs(attributes.description, blob);
+    tiers.push({
+      id,
+      name: attributes.title || `Tier ${id}`,
+      amountCents: Number(attributes.amount_cents ?? attributes.patron_amount_cents ?? 0),
+      currency: attributes.currency || attributes.patron_currency || '',
+      description: plainText(description),
+      imageUrl: attributes.image_url || null,
+      benefits: plainText(description),
+    });
+  }
+  return tiers;
 }
 
 function pageDescription(html) {
@@ -414,6 +491,45 @@ export function posts(limit = 100) {
 
 export function creators(limit = 200) {
   return getPatreonCreators().slice(0, Math.max(1, Math.min(500, Number(limit) || 200)));
+}
+
+export async function creatorDetail(id) {
+  const creator = getPatreonCreators().find((row) => row.id === String(id));
+  if (!creator) return null;
+  let tiers = getPatreonTiers(creator.id);
+  let tiersError = null;
+  const fresh = tiers.length && tiers[0].updated_at && Date.now() - Date.parse(tiers[0].updated_at) < 24 * 3600000;
+  if (!fresh && creator.url) {
+    try {
+      const response = await fetch(creator.url, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      tiers = pageTiers(await response.text());
+      if (getSettings().cachePatreonMetadata !== false) savePatreonTiers(creator.id, tiers, new Date().toISOString());
+    } catch (error) {
+      tiersError = error.message;
+    }
+  }
+  const posts = getPatreonPosts(500)
+    .filter((post) => post.campaign_id === creator.id)
+    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+    .map((post) => ({ id: post.id, title: post.title, url: post.url, publishedAt: post.published_at }));
+  return {
+    ...creator,
+    tiers: tiers.map((tier) => ({
+      id: tier.id,
+      name: tier.name,
+      amountCents: tier.amount_cents,
+      currency: tier.currency,
+      description: tier.description,
+      imageUrl: tier.image_url,
+      benefits: tier.benefits,
+    })),
+    posts,
+    tiersError,
+  };
 }
 
 export async function identify(limit = 50) {

@@ -1,0 +1,96 @@
+import React from 'react';
+import { ExternalLink, RefreshCw, Users, X } from 'lucide-react';
+import { api } from './api';
+import { relative } from './components';
+import type { PatreonCreatorDetail } from './types';
+
+function tierCost(tier: PatreonCreatorDetail['tiers'][number]): string {
+  const amount = tier.amountCents / 100;
+  const value = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  return tier.currency ? `${tier.currency} ${value}` : value;
+}
+
+export function PatreonCreatorDrawer({ creatorId, onClose }: { creatorId: string; onClose: () => void }) {
+  const [data, setData] = React.useState<PatreonCreatorDetail | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const loaded = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (loaded.current === creatorId) return;
+    loaded.current = creatorId;
+    setData(null);
+    setError(null);
+    api.patreonCreator(creatorId)
+      .then(setData)
+      .catch((err) => setError((err as Error).message));
+  }, [creatorId]);
+
+  React.useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const hero = data?.image_file || data?.image_url || null;
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <aside className="drawer creator-drawer" onClick={(event) => event.stopPropagation()}>
+        <header>
+          <div><h2>{data?.name || 'Patreon creator'}</h2></div>
+          <button className="icon-btn" ref={closeRef} onClick={onClose} aria-label="Close creator details"><X size={19} /></button>
+        </header>
+        <div className="drawer-scroll">
+          {error && <div className="review-error">{error}</div>}
+          {!data && !error && <div className="review-status"><RefreshCw size={15} className="spin" /> Loading creator details</div>}
+          {data && (
+            <>
+              <div className={`creator-hero ${hero ? '' : 'generated'}`}>
+                {hero ? <img src={hero} alt="" /> : <span>{data.name?.slice(0, 1).toUpperCase() || '?'}</span>}
+              </div>
+              <div className="creator-meta">
+                <span className="review-source"><Users size={12} /> Patreon creator</span>
+                {data.url && <a href={data.url} target="_blank" rel="noreferrer">Open creator page <ExternalLink size={12} /></a>}
+              </div>
+              <section className="creator-section">
+                <h4>Description</h4>
+                <div className="review-text">{data.description || 'No description was provided by Patreon.'}</div>
+              </section>
+              <section className="creator-section">
+                <h4>Membership tiers</h4>
+                {data.tiers.length ? (
+                  <div className="tier-grid">
+                    {data.tiers.map((tier) => (
+                      <div className="tier-widget" key={tier.id} tabIndex={0} title={tier.benefits || 'No benefits listed'}>
+                        {tier.imageUrl && <img src={tier.imageUrl} alt="" loading="lazy" />}
+                        <strong>{tier.name}</strong>
+                        <span>{tierCost(tier)}</span>
+                        <div className="tier-benefits">{tier.benefits || 'No benefits listed for this tier.'}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="review-note">{data.tiersError ? `Tier data unavailable: ${data.tiersError}` : 'No public tiers were found on the creator page.'}</p>}
+              </section>
+              <section className="creator-section">
+                <h4>Latest posts</h4>
+                {data.posts.length ? (
+                  <div className="creator-posts">
+                    {data.posts.map((post) => (
+                      <a className="creator-post" href={post.url || '#'} target="_blank" rel="noreferrer" key={post.id}>
+                        <span>{relative(post.publishedAt)}</span>
+                        <strong>{post.title || 'Untitled post'}</strong>
+                        <ExternalLink size={12} />
+                      </a>
+                    ))}
+                  </div>
+                ) : <p className="review-note">No posts are cached for this creator yet.</p>}
+              </section>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}

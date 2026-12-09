@@ -135,7 +135,7 @@ export function UpdatesPanel({ items, selected, setSelected, onApply, onScan, on
 
 type PatreonSection = 'creators' | 'posts';
 
-export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen }: {
+export function PatreonPanel({ section, status, creators, posts, postSync, busy, onConnect, onSync, onIdentify, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
   creators: PatreonCreator[];
@@ -146,6 +146,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
   onSync: () => void;
   onIdentify: () => void;
   onOpen: (key: string) => void;
+  onOpenCreator: (id: string) => void;
 }) {
   const [view, setView] = React.useState<'cards' | 'table'>('cards');
   const identified = posts.filter((post) => post.classification).length;
@@ -188,7 +189,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                       : <span>{creator.name?.slice(0, 1).toUpperCase() || '?'}</span>}
                   </div>
                   <div className="patreon-creator-body">
-                    <strong>{creator.name || creator.id}</strong>
+                    <button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button>
                     <span>{creator.post_count} cached posts</span>
                     <p>{creator.description || 'No creator description was provided by Patreon.'}</p>
                     {creator.url && <a href={creator.url} target="_blank" rel="noreferrer">Open creator <ExternalLink size={12} /></a>}
@@ -203,7 +204,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
               <tbody>
                 {creators.map((creator) => (
                   <tr key={creator.id}>
-                    <td>{creator.name || creator.id}</td>
+                    <td><button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button></td>
                     <td className="mono">{creator.post_count}</td>
                     <td>{creator.description || '-'}</td>
                     <td>{creator.url && <a href={creator.url} target="_blank" rel="noreferrer">Open <ExternalLink size={11} /></a>}</td>
