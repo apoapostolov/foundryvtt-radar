@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Check, Copy, ExternalLink, EyeOff, Globe2, KeyRound, LayoutGrid, Link2, List, Lock, LockOpen, Package, RefreshCw, Sparkles, Star, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import { relative } from './components';
@@ -151,6 +152,38 @@ function postAccess(post: PatreonPost): 'public' | 'unlocked' | 'locked' {
   return 'locked';
 }
 
+function PatreonCreatorHoverCard({ creator, position, onClose, onEnter, onOpen }: {
+  creator: PatreonCreator;
+  position: { left: number; top: number };
+  onClose: () => void;
+  onEnter: () => void;
+  onOpen: () => void;
+}) {
+  const tag = creatorAgeTag(creator.last_post_at);
+  return createPortal(
+    <div className="hover-card creator-hover-card" style={position} onMouseEnter={onEnter} onMouseLeave={onClose}>
+      <div className="creator-hover-hero">
+        {(creator.image_file || creator.image_url)
+          ? <img src={creator.image_file || creator.image_url || ''} alt="" />
+          : <span>{creator.name?.slice(0, 1).toUpperCase() || '?'}</span>}
+      </div>
+      <div className="creator-hover-body">
+        <div className="creator-hover-head">
+          <h4>{creator.name || creator.id}</h4>
+          {tag && <span className={`creator-age-chip ${tag}`} title={creatorAgeTitle(tag)}>{tag}</span>}
+        </div>
+        <div className="creator-hover-stats">
+          <div><small>Last post</small><strong>{creator.last_post_at ? relative(creator.last_post_at) : 'No cached posts'}</strong></div>
+          <div><small>Cached posts</small><strong>{creator.post_count}</strong></div>
+        </div>
+        <p>{creator.description || 'No creator description was provided by Patreon.'}</p>
+        <button className="ghost" onClick={onOpen}>Open creator details</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function creatorAgeTitle(tag: string | null): string {
   if (tag === 'stale') return 'No posts for at least 1 month';
   if (tag === 'abandoned') return 'No posts for at least 3 months';
@@ -172,7 +205,25 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
   onOpenCreator: (id: string) => void;
 }) {
   const [view, setView] = React.useState<'cards' | 'table'>('cards');
+  const [creatorHover, setCreatorHover] = React.useState<{ creator: PatreonCreator; left: number; top: number } | null>(null);
+  const hoverTimer = React.useRef<number | null>(null);
+  const hoverLast = React.useRef({ x: 0, y: 0 });
   const identified = posts.filter((post) => post.classification).length;
+  const showCreatorHover = (creator: PatreonCreator, event: React.MouseEvent) => {
+    if (creatorHover?.creator.id === creator.id && Math.abs(event.clientX - hoverLast.current.x) < 12 && Math.abs(event.clientY - hoverLast.current.y) < 12) return;
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
+    hoverLast.current = { x: event.clientX, y: event.clientY };
+    setCreatorHover({
+      creator,
+      left: Math.max(12, Math.min(event.clientX + 16, window.innerWidth - 340)),
+      top: Math.max(12, Math.min(event.clientY + 16, window.innerHeight - 360)),
+    });
+  };
+  const hideCreatorHover = () => {
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => setCreatorHover(null), 200);
+  };
+  const keepCreatorHover = () => { if (hoverTimer.current) window.clearTimeout(hoverTimer.current); };
   const relevant = posts.filter((post) => post.classification?.relevant).length;
 
   return (
@@ -293,10 +344,14 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
           {posts.map((post) => {
             const access = postAccess(post);
             const AccessIcon = access === 'public' ? Globe2 : access === 'unlocked' ? LockOpen : Lock;
+            const creator = creators.find((item) => item.id === post.campaign_id);
             return <div className="patreon-row" key={post.id}>
               <span className="feed-dot"><Users size={14} /></span>
               <span className="feed-body">
-                <strong>{post.title || 'Untitled post'}</strong>
+                <strong
+                  onMouseEnter={(event) => { if (creator) showCreatorHover(creator, event); }}
+                  onMouseLeave={hideCreatorHover}
+                >{post.title || 'Untitled post'}</strong>
                 <span>{post.campaign_name || 'Creator'}</span>
                 {post.classification && (
                   <span className="patreon-classification">
@@ -324,6 +379,15 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
             </div>;
           })}
         </div>
+      )}
+      {section === 'posts' && creatorHover && (
+        <PatreonCreatorHoverCard
+          creator={creatorHover.creator}
+          position={{ left: creatorHover.left, top: creatorHover.top }}
+          onClose={() => setCreatorHover(null)}
+          onEnter={keepCreatorHover}
+          onOpen={() => { setCreatorHover(null); onOpenCreator(creatorHover.creator.id); }}
+        />
       )}
     </div>
   );

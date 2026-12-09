@@ -919,6 +919,19 @@ button.store-thumb { border: 0; padding: 0; cursor: zoom-in; }
 .creator-age-chip.stale { color: var(--faint); border-color: var(--line); }
 .creator-age-chip.abandoned { color: #a84d59; border-color: var(--line); }
 .creator-age-chip.dead { color: #05070a; background: #8f2d3b; border-color: #8f2d3b; font-weight: 700; }
+.creator-hover-card { width: 320px; max-height: 360px; padding: 0; overflow: hidden; }
+.creator-hover-hero { height: 92px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(135deg, hsl(265 45% 24%), hsl(285 40% 12%)); }
+.creator-hover-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.creator-hover-hero span { font: 700 34px 'JetBrains Mono', monospace; color: rgba(232, 238, 246, 0.72); }
+.creator-hover-body { padding: 12px; }
+.creator-hover-head { display: flex; align-items: center; gap: 8px; }
+.creator-hover-head h4 { flex: 1; min-width: 0; margin: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creator-hover-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.creator-hover-stats > div { padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255, 255, 255, 0.02); }
+.creator-hover-stats small { display: block; color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; }
+.creator-hover-stats strong { display: block; margin-top: 3px; color: var(--text); font-size: 11px; }
+.creator-hover-body p { margin: 10px 0; white-space: pre-line; }
+.creator-hover-body .ghost { width: 100%; justify-content: center; }
 .creator-table-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .creator-card-head .creator-age-chip { flex: 0 0 auto; }
 .creator-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
