@@ -662,13 +662,15 @@ export function LocalPanel({ dataPath, systems, moduleCount, busy, onFavorite, o
           <div className="local-head-main">
             <h2>Installed systems</h2>
             <span>{dataPath}</span>
+          </div>
+          <div className="local-head-actions">
             <div className="local-summary">
               <span><strong>{systems.length}</strong> systems detected</span>
               <span><strong>{moduleCount}</strong> modules detected</span>
               <span><strong>{favorites}</strong> favorite systems</span>
             </div>
+            <button className="ghost" onClick={onScan} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Scanning' : 'Rescan'}</button>
           </div>
-          <button className="ghost" onClick={onScan} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Scanning' : 'Rescan'}</button>
         </div>
         <div className="local-systems">
           <table className="local-systems-table">
