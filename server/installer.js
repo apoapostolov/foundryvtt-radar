@@ -3,7 +3,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { DATA_DIR, USER_AGENT } from './config.js';
 import { dataPath } from './local-foundry.js';
-import { getPackage, recordUpdate } from './db.js';
+import { getDb, getPackage, recordUpdate } from './db.js';
 import { fetchManifest } from './manifest.js';
 import { scanLocalInstall } from './local-foundry.js';
 
@@ -33,9 +33,27 @@ function findPackageDir(root, expectedId) {
   throw new Error('No matching module.json or system.json found in the downloaded archive');
 }
 
+function resolveInstallPackage(key) {
+  const direct = getPackage(key);
+  if (direct) return { key, pkg: direct };
+  if (!String(key).startsWith('store:')) return { key, pkg: null };
+  const slug = String(key).slice(6);
+  const store = getDb().prepare('SELECT key, slug, title FROM store_products WHERE key = ? OR slug = ? LIMIT 1').get(key, slug);
+  if (!store) return { key, pkg: null };
+  const bySlug = getPackage(`module:${store.slug}`) || getPackage(`system:${store.slug}`);
+  if (bySlug) return { key: bySlug.key, pkg: bySlug };
+  const normalized = String(store.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const match = getDb().prepare('SELECT key, name FROM packages').all()
+    .find((row) => String(row.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '') === normalized);
+  const catalog = match ? getPackage(match.key) : null;
+  return { key: catalog?.key || key, pkg: catalog };
+}
+
 export async function installPackage(key, { dryRun = false } = {}) {
-  const pkg = getPackage(key);
-  if (!pkg) throw new Error('Package not found');
+  const resolved = resolveInstallPackage(key);
+  const pkg = resolved.pkg;
+  key = resolved.key;
+  if (!pkg) throw new Error('This store product has no public Foundry package to install. Open its product page for protected downloads.');
   if (!insideData(dataPath())) throw new Error('Configured Foundry data path is not usable for local installs');
 
   const manifest = await fetchManifest(key);

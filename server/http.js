@@ -333,6 +333,11 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/patreon/post-sync' && method === 'GET') {
     return sendJson(res, 200, patreon.postSyncStatus());
   }
+  if (pathname === '/api/patreon/post-sync' && method === 'POST') {
+    const body = await readBody(req);
+    const started = patreon.startPatreonPosts(body.campaignId || null);
+    return sendJson(res, 200, { started, ...patreon.postSyncStatus() });
+  }
   if (pathname === '/api/patreon/creator' && method === 'GET') {
     const id = searchParams.get('id');
     if (!id) return sendJson(res, 400, { error: 'id is required' });

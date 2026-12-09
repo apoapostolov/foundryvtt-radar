@@ -8,6 +8,7 @@ import {
   getPatreonAuth,
   getPatreonCreators,
   getPatreonLastPostAt,
+  getPatreonPostIdsForCreator,
   getPatreonPosts,
   getPatreonProductsForCreator,
   getPatreonTiers,
@@ -26,6 +27,7 @@ import { discoverPatreonProducts, identifyPatreonPosts } from './llm.js';
 import { emit } from './sync.js';
 
 const API = 'https://www.patreon.com/api/oauth2/v2';
+const WEB_API = 'https://www.patreon.com/api';
 const TOKEN_URL = 'https://www.patreon.com/api/oauth2/token';
 const HERO_DIR = path.join(DATA_DIR, 'patreon-images');
 const HERO_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'avif'];
@@ -512,9 +514,11 @@ async function runProductDiscovery(limit) {
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function pacedApi(path, token) {
+async function pacedApi(url, token) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    try { return await api(path, token); }
+    try {
+      return await request(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+    }
     catch (error) {
       const throttled = /HTTP 429/i.test(error.message);
       if (!throttled || attempt === 3) throw error;
@@ -537,7 +541,7 @@ async function mapLimit(items, limit, worker) {
   return results;
 }
 
-async function syncPatreonPosts() {
+async function syncPatreonPosts(campaignId = null) {
   if (postJob.running) return postSyncStatus();
   Object.assign(postJob, {
     running: true,
@@ -554,24 +558,32 @@ async function syncPatreonPosts() {
   emit({ phase: 'patreon-posts-start' });
   try {
     const token = await accessToken();
-    const campaigns = getPatreonCreators();
+    const campaigns = campaignId
+      ? getPatreonCreators().filter((creator) => creator.id === String(campaignId))
+      : getPatreonCreators();
     const scannedAt = new Date().toISOString();
     postJob.total = campaigns.length;
-    const maxPages = Math.max(1, Math.min(500, Number(getSettings().patreonPostPages) || 20));
+    const maxPages = Math.max(1, Math.min(10, Number(getSettings().patreonPostPages) || 3));
 
     await mapLimit(campaigns, 1, async (campaign) => {
-      let cursor = '';
-      for (let page = 0; page < maxPages; page += 1) {
-        const postParams = new URLSearchParams({
-          'fields[post]': 'title,content,published_at,url',
-          sort: '-published_at',
-          'page[count]': '50',
-        });
-        if (cursor) postParams.set('page[cursor]', cursor);
+      const postParams = new URLSearchParams({
+        sort: '-published_at',
+        'filter[is_by_creator]': 'true',
+        'json-api-use': 'true',
+        'json-api-version': '1.0',
+      });
+      let nextUrl = `${WEB_API}/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`;
+      const cachedIds = getPatreonPostIdsForCreator(campaign.id);
+      for (let page = 0; page < maxPages && nextUrl; page += 1) {
         let posts;
-        try { posts = await pacedApi(`/campaigns/${encodeURIComponent(campaign.id)}/posts?${postParams}`, token); }
+        try { posts = await pacedApi(nextUrl, token); }
         catch (error) { postJob.errors.push(`${campaign.name || campaign.id} page ${page + 1}: ${error.message}`); break; }
+        let addedThisPage = 0;
         for (const post of posts.data || []) {
+          if (!cachedIds.has(String(post.id))) {
+            cachedIds.add(String(post.id));
+            addedThisPage += 1;
+          }
           const links = extractLinks({ ...post, included: posts.included || [] });
           if (links.manifestUrl || links.archiveUrl) postJob.linksSeen += 1;
           if (getSettings().cachePatreonMetadata !== false) {
@@ -591,8 +603,7 @@ async function syncPatreonPosts() {
             postJob.postsSeen += 1;
           }
         }
-        cursor = posts.meta?.pagination?.cursors?.next || '';
-        if (!cursor) break;
+        nextUrl = addedThisPage ? (posts.links?.next || '') : '';
       }
       try {
         const page = await fetchCreatorPage(campaign);
@@ -647,9 +658,9 @@ async function syncPatreonPosts() {
   return postSyncStatus();
 }
 
-export function startPatreonPosts() {
+export function startPatreonPosts(campaignId = null) {
   if (postJob.running) return false;
-  void syncPatreonPosts().catch((error) => {
+  void syncPatreonPosts(campaignId).catch((error) => {
     postJob.running = false;
     postJob.finishedAt = new Date().toISOString();
     postJob.errors.push(error.message);

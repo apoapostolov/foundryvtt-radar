@@ -795,9 +795,8 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
             <h2 title={displayName(pkg)}>{displayName(pkg)}</h2>
             <button
               className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
-              disabled={premium && !pkg.installed}
               onClick={pkg.installed ? onUninstall : onInstall}
-              title={premium ? protectionLabel === 'PATREON' ? 'Patreon content: install through the Foundry Package Installer' : 'Store content: install through the Foundry Package Installer' : `Install into configured Foundry: ${pkg.name}`}
+              title={pkg.installed ? `Uninstall from configured Foundry: ${pkg.name}` : `Install into configured Foundry: ${pkg.name}`}
             >
               {pkg.installed ? 'Uninstall' : 'Install'}
             </button>
@@ -939,8 +938,8 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
             <button className={`action ${pkg.watch ? 'on' : ''}`} onClick={() => onPatch({ watch: pkg.watch ? 0 : 1 })}>
               <Star size={15} fill={pkg.watch ? 'currentColor' : 'none'} /> {pkg.watch ? 'Watching' : 'Watch'}
             </button>
-            <button className={`action ${pkg.installed ? 'on' : ''}`} onClick={() => onPatch({ installed: pkg.installed ? 0 : 1 })}>
-              <Bookmark size={15} /> {pkg.installed ? 'Installed' : 'Mark installed'}
+            <button className={`action ${pkg.installed ? 'on' : ''}`} onClick={pkg.installed ? () => onPatch({ installed: 0 }) : onInstall}>
+              <Bookmark size={15} /> {pkg.installed ? 'Installed' : 'Install'}
             </button>
             <button className={`action muted-action ${pkg.muted ? 'on' : ''}`} onClick={() => onPatch({ muted: pkg.muted ? 0 : 1 })}>
               <EyeOff size={15} /> {pkg.muted ? 'Muted' : 'Mute'}

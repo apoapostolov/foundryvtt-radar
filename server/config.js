@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS = {
   remoteUrl: '',
   remoteProbeLimit: 8000,
   patreonAutoIdentify: false,
-  patreonPostPages: 20,
+  patreonPostPages: 3,
   patreonCredentialsManaged: false,
   patreonClientId: '',
   patreonClientSecret: '',

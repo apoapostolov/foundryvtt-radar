@@ -770,6 +770,10 @@ export function getPatreonProductsForCreator(creatorId) {
     .map((row) => ({ ...row, payload: asJson(row.payload, null) }));
 }
 
+export function getPatreonPostIdsForCreator(campaignId) {
+  return new Set(getDb().prepare('SELECT id FROM patreon_posts WHERE campaign_id = ?').all(campaignId).map((row) => row.id));
+}
+
 export function getPatreonPosts(limit = 100) {
   return getDb().prepare(`
     SELECT p.*, c.name AS campaign_name, c.image_url AS campaign_image_url
