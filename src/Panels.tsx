@@ -189,10 +189,16 @@ export function PatreonPanel({ section, status, creators, posts, postSync, busy,
                       : <span>{creator.name?.slice(0, 1).toUpperCase() || '?'}</span>}
                   </div>
                   <div className="patreon-creator-body">
-                    <button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button>
+                    <div className="creator-card-head">
+                      <button className="creator-open" type="button" onClick={() => onOpenCreator(creator.id)}>{creator.name || creator.id}</button>
+                      {creator.url && (
+                        <a className="creator-card-link" href={creator.url} target="_blank" rel="noreferrer" title={`Open ${creator.name || creator.id} in a new tab`} aria-label={`Open ${creator.name || creator.id} in a new tab`}>
+                          <ExternalLink size={13} />
+                        </a>
+                      )}
+                    </div>
                     <span>{creator.post_count} cached posts</span>
                     <p>{creator.description || 'No creator description was provided by Patreon.'}</p>
-                    {creator.url && <a href={creator.url} target="_blank" rel="noreferrer">Open creator <ExternalLink size={12} /></a>}
                   </div>
                 </article>
               ))}
