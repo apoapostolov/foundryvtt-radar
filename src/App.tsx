@@ -13,8 +13,15 @@ import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFee
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PackageReview, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  Package, PackageReview, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
+
+function compactCount(value: number): string {
+  const count = Math.max(0, Number(value) || 0);
+  if (count < 10000) return count.toLocaleString('en-US');
+  if (count < 1000000) return `${Math.floor(count / 1000)}K`;
+  return `${Math.floor(count / 100000) / 10}M`;
+}
 
 function buildParams(view: ViewId, state: {
   type: string; q: string; sort: string; generation: string; installed: string; compat: boolean; system: string; source: string; limit?: number;
@@ -179,9 +186,11 @@ export default function App() {
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
   const [patreonCreators, setPatreonCreators] = useState<PatreonCreator[]>([]);
   const [patreonPostSync, setPatreonPostSync] = useState<PatreonPostSyncStatus | null>(null);
+  const [patreonIdentify, setPatreonIdentify] = useState<PatreonIdentifyStatus | null>(null);
   const [patreonProductDiscovery, setPatreonProductDiscovery] = useState<PatreonProductDiscoveryStatus | null>(null);
   const [patreonCreatorId, setPatreonCreatorId] = useState<string | null>(null);
   const lastProductDiscoveryFinished = useRef<string | null>(null);
+  const lastIdentifyFinished = useRef<string | null>(null);
   const lastPostSyncFinished = useRef<string | null>(null);
   const lastPostSyncStarted = useRef<string | null>(null);
   const lastPatreonPosts = useRef(0);
@@ -334,10 +343,18 @@ export default function App() {
     let active = true;
     const poll = async () => {
       try {
-        const [status, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonProductDiscoveryStatus()]);
+        const [status, identify, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonIdentifyStatus(), api.patreonProductDiscoveryStatus()]);
         if (!active) return;
         setPatreonPostSync(status);
+        setPatreonIdentify(identify);
         setPatreonProductDiscovery(products);
+        if (identify.finishedAt && identify.finishedAt !== lastIdentifyFinished.current) {
+          lastIdentifyFinished.current = identify.finishedAt;
+          const id = ++operationCounter.current;
+          setToasts((current) => [...current, { id, message: `Identified ${identify.processed} Patreon posts · ${identify.relevant} product announcements`, tone: 'success' as const }].slice(-6));
+          if (identify.errors.length) setError(identify.errors[0]);
+          void refreshMeta();
+        }
         if (products.finishedAt && products.finishedAt !== lastProductDiscoveryFinished.current) {
           lastProductDiscoveryFinished.current = products.finishedAt;
           void refreshMeta();
@@ -509,24 +526,19 @@ export default function App() {
   }, []);
 
   const identifyPatreon = async () => {
-    setPatreonBusy(true);
     try {
-      const result = await api.identifyPatreonPosts(200);
-      pushToast(`Identified ${result.processed} Patreon posts · ${result.relevant} product announcements`, 'success');
-      if (result.errors.length) setError(result.errors[0]);
-      await refreshMeta();
+      const status = await api.identifyPatreonPosts(200);
+      setPatreonIdentify(status);
+      if (status.errors.length) setError(status.errors[0]);
     } catch (err) { setError((err as Error).message); }
-    finally { setPatreonBusy(false); }
   };
 
   const discoverProducts = async () => {
-    setPatreonBusy(true);
     try {
       const status = await api.startPatreonProductDiscovery(200);
       setPatreonProductDiscovery(status);
       if (status.errors.length) setError(status.errors[0]);
     } catch (err) { setError((err as Error).message); }
-    finally { setPatreonBusy(false); }
   };
 
   const patchOperation = useCallback((id: number, patch: Partial<Operation>) => {
@@ -636,6 +648,9 @@ export default function App() {
     setView('installedModules');
   };
 
+  const patreonCachedPostCount = patreonCreators.reduce((total, creator) => total + (Number(creator.post_count) || 0), 0);
+  const patreonKnownPostCount = patreonCreators.reduce((total, creator) => total + Math.max(Number(creator.post_total) || 0, Number(creator.post_count) || 0), 0);
+
   return (
     <div className="app">
       <Sidebar
@@ -643,7 +658,7 @@ export default function App() {
         localSystems={localSystems} localModuleCount={localModules.length} updateCount={updates.length}
         galleryItems={galleryItems}
         patreonCreatorCount={patreonCreators.length}
-        patreonPostCount={patreonPosts.length}
+        patreonPostCount={`${compactCount(patreonCachedPostCount)}/${compactCount(patreonKnownPostCount)}`}
         onSelectSystem={showSystemModules}
         onFavoriteSystem={async (id, favorite) => {
           try {
@@ -705,7 +720,7 @@ export default function App() {
           ) : view === 'patreonCreators' || view === 'patreonPosts' ? (
             <PatreonPanel
               section={view === 'patreonCreators' ? 'creators' : 'posts'}
-              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
+              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} identify={patreonIdentify} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
               onOpenCreator={(id) => setPatreonCreatorId(id)}
               onConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setError((err as Error).message))}
               onSync={async () => { setPatreonBusy(true); try { setPatreonStatus(await api.patreonSync()); await refreshMeta(); } catch (err) { setError((err as Error).message); } finally { setPatreonBusy(false); } }}
@@ -786,7 +801,8 @@ export default function App() {
             />
           ) : view === 'ai' ? (
             <AIPanel
-              providers={providers} presets={providerPresets}
+              providers={providers} presets={providerPresets} settings={settings}
+              onSaveSetting={(patch) => api.settings(patch).then((next) => setSettings(next)).catch((err) => setError((err as Error).message))}
               onSave={saveProvider} busy={aiBusy} message={aiMessage}
               onDelete={async (id) => { try { await api.deleteLlmProvider(id); await refreshMeta(); } catch (err) { setAiMessage((err as Error).message); } }}
               onTest={testProvider}

@@ -1,6 +1,6 @@
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
-  PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -18,6 +18,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   bootstrap: () => request<{ settings: Record<string, string | number | boolean>; stats: Stats }>('/api/bootstrap'),
   cacheStats: () => request<CacheStats>('/api/cache/stats'),
+  exportBackup: async () => {
+    const response = await fetch('/api/backup/export');
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || `Export failed: ${response.status}`);
+    }
+    return response.blob();
+  },
+  importBackup: async (file: File) => {
+    const response = await fetch('/api/backup/import', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || `Import failed: ${response.status}`);
+    return body as { importedAt: string; backupPath: string };
+  },
   packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
   events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
   activityReview: (eventId: number) => request<ReviewData>(`/api/activity/review?event=${eventId}`),
@@ -61,7 +75,8 @@ export const api = {
   patreonPostSyncStatus: () => request<PatreonPostSyncStatus>('/api/patreon/post-sync'),
   patreonProductDiscoveryStatus: () => request<PatreonProductDiscoveryStatus>('/api/patreon/product-discovery'),
   startPatreonProductDiscovery: (limit = 200) => request<{ started: boolean } & PatreonProductDiscoveryStatus>('/api/patreon/product-discovery', { method: 'POST', body: JSON.stringify({ limit }) }),
-  identifyPatreonPosts: (limit = 50) => request<{ processed: number; relevant: number; errors: string[] }>('/api/patreon/identify', {
+  patreonIdentifyStatus: () => request<PatreonIdentifyStatus>('/api/patreon/identify-status'),
+  identifyPatreonPosts: (limit = 50) => request<PatreonIdentifyStatus>('/api/patreon/identify', {
     method: 'POST', body: JSON.stringify({ limit }),
   }),
   patreonDisconnect: () => request<PatreonStatus>('/api/patreon/disconnect', { method: 'POST' }),

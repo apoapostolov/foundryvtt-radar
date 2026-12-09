@@ -4,7 +4,7 @@ import { ArrowRight, Check, Copy, Download, ExternalLink, EyeOff, Globe2, KeyRou
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonConfig, PatreonCreator, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -233,12 +233,13 @@ function creatorAgeTitle(tag: string | null): string {
   return '';
 }
 
-export function PatreonPanel({ section, status, creators, posts, postSync, productDiscovery, busy, onConnect, onSync, onIdentify, onDiscoverProducts, onOpen, onOpenCreator }: {
+export function PatreonPanel({ section, status, creators, posts, postSync, identify, productDiscovery, busy, onConnect, onSync, onIdentify, onDiscoverProducts, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
   creators: PatreonCreator[];
   posts: PatreonPost[];
   postSync: PatreonPostSyncStatus | null;
+  identify: PatreonIdentifyStatus | null;
   productDiscovery: PatreonProductDiscoveryStatus | null;
   busy: boolean;
   onConnect: () => void;
@@ -341,9 +342,9 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
         )}
         <div className="update-actions">
           {!status?.connected && <button className="primary" onClick={onConnect} disabled={busy || !status?.configured}>Connect</button>}
-          {status?.connected && <button className="ghost" onClick={onSync} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Sync posts</button>}
-          {status?.connected && section === 'posts' && <button className="ghost" onClick={onIdentify} disabled={busy}><Sparkles size={15} /> Identify posts</button>}
-          <button className="ghost" onClick={onDiscoverProducts} disabled={busy || productDiscovery?.running}><Package size={15} /> Discover products</button>
+          {status?.connected && <button className="ghost" onClick={onSync} disabled={busy || postSync?.running}><RefreshCw size={15} className={(busy || postSync?.running) ? 'spin' : ''} /> Sync posts</button>}
+          {status?.connected && section === 'posts' && <button className="ghost" onClick={onIdentify} disabled={identify?.running}><Sparkles size={15} className={identify?.running ? 'spin' : ''} /> Identify posts</button>}
+          <button className="ghost" onClick={onDiscoverProducts} disabled={productDiscovery?.running}><Package size={15} className={productDiscovery?.running ? 'spin' : ''} /> Discover products</button>
           {section === 'creators' && (
             <span className="patreon-view-switch">
               <button className={view === 'cards' ? 'active' : ''} onClick={() => setView('cards')} aria-label="Creator cards"><LayoutGrid size={14} /></button>
@@ -353,13 +354,20 @@ export function PatreonPanel({ section, status, creators, posts, postSync, produ
         </div>
       </div>
 
-      {(postSync?.running || productDiscovery?.running) && (
+      {(postSync?.running || identify?.running || productDiscovery?.running) && (
         <div className="patreon-async-strip">
           {postSync?.running && (
             <div className="patreon-async">
               <div><RefreshCw size={14} className="spin" /><strong>Syncing posts in the background</strong></div>
               <div className="patreon-async-track"><i style={{ width: `${postSync.total ? Math.round((postSync.processed / postSync.total) * 100) : 0}%` }} /></div>
               <span>{postSync.processed}/{postSync.total || 0} creators · {postSync.postsSeen} posts · {postSync.tiersSeen} tier sets cached</span>
+            </div>
+          )}
+          {identify?.running && (
+            <div className="patreon-async identify">
+              <div><Sparkles size={14} className="spin" /><strong>Identifying cached posts</strong></div>
+              <div className="patreon-async-track"><i style={{ width: `${identify.total ? Math.round((identify.processed / identify.total) * 100) : 0}%` }} /></div>
+              <span>{identify.processed}/{identify.total || 0} posts · {identify.relevant} product announcements</span>
             </div>
           )}
           {productDiscovery?.running && (
@@ -655,9 +663,23 @@ export function GalleryPanel({ items }: { items: GalleryItem[] }) {
   );
 }
 
-export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, message }: {
+const AI_LANGUAGES = [
+  ['original', 'Original'],
+  ['en', 'English'],
+  ...[
+    ['ar', 'Arabic'], ['bn', 'Bengali'], ['bg', 'Bulgarian'], ['zh-CN', 'Chinese (Simplified)'], ['zh-TW', 'Chinese (Traditional)'],
+    ['cs', 'Czech'], ['da', 'Danish'], ['nl', 'Dutch'], ['fi', 'Finnish'], ['fr', 'French'], ['de', 'German'], ['el', 'Greek'],
+    ['he', 'Hebrew'], ['hi', 'Hindi'], ['hu', 'Hungarian'], ['id', 'Indonesian'], ['it', 'Italian'], ['ja', 'Japanese'],
+    ['ko', 'Korean'], ['no', 'Norwegian'], ['pl', 'Polish'], ['pt', 'Portuguese'], ['ro', 'Romanian'], ['ru', 'Russian'],
+    ['es', 'Spanish'], ['sv', 'Swedish'], ['th', 'Thai'], ['tr', 'Turkish'], ['uk', 'Ukrainian'], ['vi', 'Vietnamese'],
+  ].sort((a, b) => a[1].localeCompare(b[1])),
+];
+
+export function AIPanel({ providers, presets, settings, onSaveSetting, onSave, onDelete, onTest, busy, message }: {
   providers: LlmProvider[];
   presets: LlmPreset[];
+  settings: Record<string, string | number | boolean>;
+  onSaveSetting: (patch: Record<string, string | number | boolean>) => void;
   onSave: (input: Record<string, string | number | boolean>, id?: number) => Promise<LlmProvider | void>;
   onDelete: (id: number) => void;
   onTest: (id: number) => void;
@@ -871,9 +893,9 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             </div>
             {message && <p className={`settings-test ${message.startsWith('Saved') || message.startsWith('OK') ? 'ok' : 'bad'}`}>{message}</p>}
           </div>
-          <p className="muted small">The key is stored in <code>.data/radar.sqlite</code> and is never returned by the API. Ollama needs no key. Any provider that serves the chat completions route works.</p>
         </section>
 
+        <div className="ai-side">
         <section>
           <div className="panel-head"><h2>Configured providers</h2><span>Test before generating summaries</span></div>
           {!providers.length && <div className="updates-empty">No providers yet. Add one on the left.</div>}
@@ -891,6 +913,23 @@ export function AIPanel({ providers, presets, onSave, onDelete, onTest, busy, me
             </div>
           ))}
         </section>
+
+        <section className="panel ai-settings">
+          <div className="panel-head"><h2>AI settings</h2><span>Controls generated descriptions</span></div>
+          <div className="ai-fields">
+            <label>Language
+              <select value={String(settings.aiLanguage || 'en')} onChange={(event) => onSaveSetting({ aiLanguage: event.target.value })} aria-label="AI description language">
+                {AI_LANGUAGES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </label>
+            <div className="ai-automations">
+              <label className="settings-check"><input type="checkbox" checked={Boolean(settings.patreonAutoIdentify)} onChange={(event) => onSaveSetting({ patreonAutoIdentify: event.target.checked })} /> Auto identify new posts</label>
+              <label className="settings-check"><input type="checkbox" checked={Boolean(settings.patreonAutoDiscover)} onChange={(event) => onSaveSetting({ patreonAutoDiscover: event.target.checked })} /> Auto discover products from new posts</label>
+            </div>
+          </div>
+          <p className="muted small">Original keeps the model in the source language. Any other choice writes new AI descriptions in that language. Both automations start at the end of post sync.</p>
+        </section>
+        </div>
       </div>
     </div>
   );

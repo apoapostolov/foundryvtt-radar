@@ -399,6 +399,14 @@ td.fresh { color: var(--signal); }
 .settings-field h5 { margin: 0 0 6px; }
 .settings-drawer .settings-check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 12px; }
 .settings-check input { width: auto !important; accent-color: var(--signal); }
+.settings-check input[type='number'] { width: 64px !important; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: rgba(4, 8, 13, 0.5); color: var(--text); }
+.settings-file-button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line-bright); border-radius: 7px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.settings-file-button:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
+.settings-file-button input { display: none; }
+.settings-backup-row { display: flex; align-items: center; gap: 8px; }
+.settings-backup-row button, .settings-backup-row .settings-file-button { flex: 1 1 0; }
+.settings-backup-row .settings-check { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; }
+.settings-backup-row .settings-check input { width: 58px !important; }
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
 .settings-grid section { min-width: 0; }
 .settings-grid h4 { margin-bottom: 6px; }
@@ -692,6 +700,12 @@ a.post-access:hover { box-shadow: inset 0 0 0 1px rgba(126, 231, 135, 0.45); fil
 .ai-flags input { width: auto; accent-color: var(--violet); }
 .ai-form-actions { display: flex; gap: 8px; }
 .ai-form .muted { padding: 0 18px 16px; }
+.ai-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.ai-settings .ai-fields { padding: 12px 16px; }
+.ai-automations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 12px; margin-top: 10px; }
+.ai-automations .settings-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-width: 0; margin: 0; }
+.ai-automations .settings-check input { flex: 0 0 auto; margin: 0; }
+.ai-settings > .muted { padding: 0 16px 16px; }
 .provider-row { display: flex; align-items: center; gap: 11px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .provider-mark { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 8px; color: var(--violet); background: rgba(179, 156, 255, 0.1); }
 .provider-body { flex: 1; min-width: 0; }

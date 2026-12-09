@@ -126,6 +126,7 @@ export function openDb() {
       image_url TEXT,
       image_file TEXT,
       last_post_at TEXT,
+      post_total INTEGER,
       last_scanned_at TEXT
     );
 
@@ -318,7 +319,7 @@ export function openDb() {
     db.exec("ALTER TABLE llm_providers ADD COLUMN expires_at TEXT");
   }
   const patreonCampaignColumns = db.prepare('PRAGMA table_info(patreon_campaigns)').all();
-  for (const [name, type] of Object.entries({ description: 'TEXT', image_url: 'TEXT', image_file: 'TEXT', last_post_at: 'TEXT' })) {
+  for (const [name, type] of Object.entries({ description: 'TEXT', image_url: 'TEXT', image_file: 'TEXT', last_post_at: 'TEXT', post_total: 'INTEGER' })) {
     if (!patreonCampaignColumns.some((column) => column.name === name)) {
       db.exec(`ALTER TABLE patreon_campaigns ADD COLUMN ${name} ${type}`);
     }
@@ -668,17 +669,18 @@ export function clearPatreonAuth() {
 export function savePatreonCampaign(row) {
   getDb()
     .prepare(`
-      INSERT INTO patreon_campaigns (id, name, url, description, image_url, image_file, last_post_at, last_scanned_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO patreon_campaigns (id, name, url, description, image_url, image_file, last_post_at, post_total, last_scanned_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name, url = excluded.url,
         description = COALESCE(excluded.description, patreon_campaigns.description),
         image_url = COALESCE(excluded.image_url, patreon_campaigns.image_url),
         image_file = COALESCE(excluded.image_file, patreon_campaigns.image_file),
         last_post_at = COALESCE(excluded.last_post_at, patreon_campaigns.last_post_at),
+        post_total = COALESCE(excluded.post_total, patreon_campaigns.post_total),
         last_scanned_at = excluded.last_scanned_at
     `)
-    .run(row.id, row.name, row.url, row.description || null, row.imageUrl || null, row.imageFile || null, row.lastPostAt || null, row.lastScannedAt);
+    .run(row.id, row.name, row.url, row.description || null, row.imageUrl || null, row.imageFile || null, row.lastPostAt || null, row.postTotal ?? null, row.lastScannedAt);
 }
 
 export function getPatreonTiers(campaignId) {

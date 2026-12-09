@@ -4,7 +4,7 @@ import { api } from './api';
 import { useCardTitleRows } from './useCardTitleRows';
 import {
   Activity, ArrowUpRight, Bookmark, Clock, ExternalLink, Filter, GitBranch, History, Package as PackageIcon,
-  Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, User, X,
+  Download, Layers, Link2, List, Radio, RefreshCw, Search, Sparkles, Star, Tag, Upload, User, X,
   LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag, DollarSign, Database,
 } from 'lucide-react';
 import type {
@@ -260,12 +260,12 @@ export function Sidebar({ view, setView, stats, localSystems, localModuleCount, 
   updateCount: number;
   galleryItems: GalleryItem[];
   patreonCreatorCount: number;
-  patreonPostCount: number;
+  patreonPostCount: string;
   onSelectSystem: (id: string) => void;
   onFavoriteSystem: (id: string, favorite: boolean) => void;
 }) {
   const [showSystems, setShowSystems] = React.useState(false);
-  const counts: Partial<Record<ViewId, number>> = {
+  const counts: Partial<Record<ViewId, number | string>> = {
     new: stats?.newWeek,
     updated: stats?.changedWeek,
     watchlist: stats?.watched,
@@ -1136,6 +1136,8 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
   const [remote, setRemote] = React.useState(String(settings.remoteUrl || ''));
   const [test, setTest] = React.useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = React.useState(false);
+  const [backupBusy, setBackupBusy] = React.useState(false);
+  const [backupMessage, setBackupMessage] = React.useState<string | null>(null);
 
   const runTest = () => {
     setTesting(true);
@@ -1149,6 +1151,33 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
       }))
       .catch((error) => setTest({ ok: false, message: error.message }))
       .finally(() => setTesting(false));
+  };
+
+  const exportData = () => {
+    setBackupBusy(true);
+    setBackupMessage(null);
+    api.exportBackup()
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `foundry-sonar-${new Date().toISOString().slice(0, 10)}.sqlite`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        setBackupMessage('Export downloaded.');
+      })
+      .catch((error) => setBackupMessage(error.message))
+      .finally(() => setBackupBusy(false));
+  };
+
+  const importData = (file: File | undefined) => {
+    if (!file) return;
+    setBackupBusy(true);
+    setBackupMessage(null);
+    api.importBackup(file)
+      .then(() => setBackupMessage('Import completed. A backup of the previous database was saved.'))
+      .catch((error) => setBackupMessage(error.message))
+      .finally(() => setBackupBusy(false));
   };
 
   return (
@@ -1195,10 +1224,11 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                 { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
                 { key: 'changedWindowHours', label: 'Version update window (hours)', min: 1, max: 720 },
                 { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
+                { key: 'patreonSyncIntervalDays', label: 'Patreon sync (days)', min: 0.1, max: 365, step: 0.5 },
               ].map((field) => (
                 <div className="settings-field" key={field.key}>
                   <h5>{field.label}</h5>
-                  <input type="number" min={field.min} max={field.max} defaultValue={String(settings[field.key] ?? '')} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
+                  <input type="number" min={field.min} max={field.max} step={'step' in field ? field.step : 1} defaultValue={String(settings[field.key] ?? (field.key === 'patreonSyncIntervalDays' ? 1 : ''))} onChange={(e) => onSave({ [field.key]: Number(e.target.value) })} />
                 </div>
               ))}
             </div>
@@ -1211,12 +1241,16 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                 <h5>Pages per creator</h5>
                 <input type="number" min={1} max={500} defaultValue={String(settings.patreonPostPages ?? '')} onChange={(e) => onSave({ patreonPostPages: Number(e.target.value) })} />
               </div>
+              <div className="settings-field">
+                <h5>Max Patreon age</h5>
+                <input type="number" min={0} max={3650} defaultValue={String(settings.patreonMaxAgeDays ?? 365)} onChange={(e) => onSave({ patreonMaxAgeDays: Math.max(0, Number(e.target.value) || 0) })} />
+              </div>
               <label className="settings-check">
                 <input type="checkbox" checked={Boolean(settings.patreonAutoIdentify)} onChange={(e) => onSave({ patreonAutoIdentify: e.target.checked })} />
                 Identify new posts automatically after sync
               </label>
             </div>
-            <p className="muted small">Uses the default AI provider to mark product announcements. Off by default.</p>
+            <p className="muted small">Uses the default AI provider to mark product announcements. Off by default. Max Patreon age skips old posts during new syncs; already cached posts stay and are still processed. Set 0 to keep all posts.</p>
           </section>
 
           <section>
@@ -1254,6 +1288,27 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                 {cacheStats && <span>{formatBytes(cacheStats.metadataBytes)} metadata · {formatBytes(cacheStats.imageBytes)} images in {cacheStats.imageFiles} files</span>}
               </div>
             </div>
+          </section>
+          <section>
+            <h4>Import and export</h4>
+            <div className="settings-backup-row">
+              <button className="ghost" disabled={backupBusy} onClick={exportData}><Download size={14} /> Export</button>
+              <label className="settings-file-button">
+                <Upload size={14} /> Import
+                <input type="file" accept=".sqlite,.db,.sqlite3" disabled={backupBusy} onChange={(event) => importData(event.target.files?.[0])} />
+              </label>
+              <label className="settings-check">
+                <span>Auto backup (days)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={Number(settings.autoBackupDays ?? 7)}
+                  onChange={(event) => onSave({ autoBackupDays: Math.max(1, Math.min(365, Number(event.target.value) || 7)) })}
+                />
+              </label>
+            </div>
+            {backupMessage && <p className="muted small">{backupMessage}</p>}
           </section>
         </div>
       </aside>

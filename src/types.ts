@@ -248,6 +248,7 @@ export interface PatreonCreator {
   image_file: string | null;
   last_post_at: string | null;
   post_count: number;
+  post_total: number | null;
   last_scanned_at: string | null;
 }
 
@@ -273,6 +274,17 @@ export interface PatreonProduct {
   master_post_url: string | null;
   payload: { reason?: string | null } | null;
   discovered_at: string;
+}
+
+export interface PatreonIdentifyStatus {
+  started?: boolean;
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  processed: number;
+  total: number;
+  relevant: number;
+  errors: string[];
 }
 
 export interface PatreonProductDiscoveryStatus {

@@ -362,9 +362,16 @@ async function handleApi(req, res, url) {
     } catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 
+  if (pathname === '/api/patreon/identify-status' && method === 'GET') {
+    return sendJson(res, 200, patreon.identifyStatus());
+  }
+
   if (pathname === '/api/patreon/identify' && method === 'POST') {
     const body = await readBody(req);
-    try { return sendJson(res, 200, await patreon.identify(Math.min(500, Number(body.limit) || 50))); }
+    try {
+      const started = patreon.startIdentify(Math.min(500, Number(body.limit) || 50));
+      return sendJson(res, 200, { started, ...patreon.identifyStatus() });
+    }
     catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 

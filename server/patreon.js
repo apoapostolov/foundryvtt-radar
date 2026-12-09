@@ -402,15 +402,18 @@ function extractLinks(post) {
 }
 
 function extractAttachments(post, included = []) {
-  const ids = new Set((post.relationships?.attachments?.data || []).map((entry) => entry.id));
+  const ids = new Set([
+    ...(post.relationships?.attachments?.data || []).map((entry) => entry.id),
+    ...(post.relationships?.attachments_media?.data || []).map((entry) => entry.id),
+  ]);
   return included
-    .filter((entry) => ids.has(entry.id) || String(entry.type || '').includes('attachment'))
+    .filter((entry) => ids.has(entry.id))
     .map((entry) => {
       const attributes = entry.attributes || {};
       return {
         id: String(entry.id || ''),
-        name: attributes.name || attributes.file_name || attributes.fileName || null,
-        url: attributes.url || attributes.download_url || attributes.file_url || null,
+        name: attributes.file_name || attributes.fileName || attributes.name || null,
+        url: attributes.download_url || attributes.url || attributes.file_url || null,
       };
     })
     .filter((attachment) => attachment.id && attachment.url);
@@ -456,6 +459,49 @@ const productJob = {
 
 export function productDiscoveryStatus() {
   return { ...productJob, errors: [...productJob.errors] };
+}
+
+const identifyJob = {
+  running: false,
+  startedAt: null,
+  finishedAt: null,
+  processed: 0,
+  total: 0,
+  relevant: 0,
+  errors: [],
+};
+
+export function identifyStatus() {
+  return { ...identifyJob, errors: [...identifyJob.errors] };
+}
+
+export function startIdentify(limit = 50) {
+  if (identifyJob.running) return false;
+  Object.assign(identifyJob, {
+    running: true,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    processed: 0,
+    total: 0,
+    relevant: 0,
+    errors: [],
+  });
+  void identifyPatreonPosts(Math.max(1, Math.min(500, Number(limit) || 50)), (progress) => {
+    identifyJob.processed = progress.processed;
+    identifyJob.total = progress.total;
+  }).then((result) => {
+    identifyJob.relevant = result.relevant;
+    identifyJob.processed = result.processed;
+    identifyJob.total = Math.max(identifyJob.total, result.processed);
+    identifyJob.errors.push(...result.errors);
+    identifyJob.running = false;
+    identifyJob.finishedAt = new Date().toISOString();
+  }).catch((error) => {
+    identifyJob.errors.push(error.message);
+    identifyJob.running = false;
+    identifyJob.finishedAt = new Date().toISOString();
+  });
+  return true;
 }
 
 export function startProductDiscovery(limit = 200) {
@@ -579,6 +625,13 @@ async function syncPatreonPosts(campaignId = null) {
     const scannedAt = new Date().toISOString();
     postJob.total = campaigns.length;
     const maxPages = Math.max(1, Math.min(10, Number(getSettings().patreonPostPages) || 3));
+    const maxAgeDays = Number(getSettings().patreonMaxAgeDays ?? 365);
+    const minPublishedAt = Number.isFinite(maxAgeDays) && maxAgeDays > 0 ? Date.now() - maxAgeDays * 86400000 : null;
+    const withinMaxAge = (publishedAt) => {
+      if (!minPublishedAt) return true;
+      const timestamp = Date.parse(publishedAt || '');
+      return !Number.isFinite(timestamp) || timestamp >= minPublishedAt;
+    };
 
     await mapLimit(campaigns, 1, async (campaign) => {
       const postParams = new URLSearchParams({
@@ -595,7 +648,10 @@ async function syncPatreonPosts(campaignId = null) {
         try { posts = await pacedApi(nextUrl, token); }
         catch (error) { postJob.errors.push(`${campaign.name || campaign.id} page ${page + 1}: ${error.message}`); break; }
         let addedThisPage = 0;
+        let reachedAgeLimit = false;
         for (const post of posts.data || []) {
+          const publishedAt = post.attributes?.published_at || scannedAt;
+          if (!withinMaxAge(publishedAt)) { reachedAgeLimit = true; break; }
           if (!cachedIds.has(String(post.id))) {
             cachedIds.add(String(post.id));
             addedThisPage += 1;
@@ -611,7 +667,7 @@ async function syncPatreonPosts(campaignId = null) {
               url: post.attributes?.url || null,
               content: typeof (post.attributes?.content ?? post.attributes?.body) === 'string' ? (post.attributes.content ?? post.attributes.body) : null,
               attachments,
-              publishedAt: post.attributes?.published_at || scannedAt,
+              publishedAt,
               minCentsPledgedToView: post.attributes?.min_cents_pledged_to_view ?? post.minCentsPledgedToView ?? null,
               manifestUrl: links.manifestUrl,
               archiveUrl: links.archiveUrl,
@@ -621,6 +677,7 @@ async function syncPatreonPosts(campaignId = null) {
             postJob.postsSeen += 1;
           }
         }
+        if (reachedAgeLimit) break;
         nextUrl = addedThisPage ? (posts.links?.next || '') : '';
       }
       try {
@@ -629,6 +686,8 @@ async function syncPatreonPosts(campaignId = null) {
           const scanned = new Date().toISOString();
           savePatreonTiers(campaign.id, page.tiers, scanned);
           for (const post of page.posts) {
+            const publishedAt = post.publishedAt || scanned;
+            if (!withinMaxAge(publishedAt)) continue;
             const links = extractLinks({ attributes: { content: post.content } });
             savePatreonPost({
               id: post.id,
@@ -637,7 +696,7 @@ async function syncPatreonPosts(campaignId = null) {
               url: post.url,
               content: post.content || null,
               attachments: [],
-              publishedAt: post.publishedAt || scanned,
+              publishedAt,
               minCentsPledgedToView: post.minCentsPledgedToView,
               manifestUrl: links.manifestUrl,
               archiveUrl: links.archiveUrl,
@@ -714,6 +773,11 @@ export async function syncPatreon() {
   for (const campaign of campaigns) {
     const hero = await creatorHero(campaign);
     if (hero.error) heroErrors.push(hero.error);
+    let postTotal = null;
+    try {
+      const details = await pacedApi(`${WEB_API}/campaigns/${encodeURIComponent(campaign.id)}`, token);
+      postTotal = Number(details.data?.attributes?.creation_count || 0) || null;
+    } catch { /* keep the last known total when the campaign lookup fails */ }
     savePatreonCampaign({
       id: campaign.id,
       name: campaign.attributes?.name || campaign.id,
@@ -722,8 +786,10 @@ export async function syncPatreon() {
       imageUrl: hero.imageUrl,
       imageFile: hero.imageFile,
       lastPostAt: hero.lastPostAt,
+      postTotal,
       lastScannedAt: scannedAt,
     });
+    await delay(150);
   }
 
   const postsStarted = startPatreonPosts();
@@ -785,10 +851,6 @@ export async function creatorDetail(id) {
     posts,
     tiersError,
   };
-}
-
-export async function identify(limit = 50) {
-  return identifyPatreonPosts(limit);
 }
 
 export function disconnect() {

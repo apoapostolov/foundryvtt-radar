@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink, FileText, GitBranch, Github, RefreshCw, Sparkles, X } from 'lucide-react';
 import { api } from './api';
+import { SimpleMarkdown } from './components';
 import type { ReviewData } from './types';
 
 type Tab = 'whats' | 'release' | 'changelog';
@@ -130,12 +131,12 @@ export function ReviewDrawer({ eventId, onClose }: { eventId: number; onClose: (
                 )}
                 {tab === 'release' && (
                   data.releaseNotes
-                    ? <div className="review-text">{data.releaseNotes}</div>
+                    ? <div className="review-text"><SimpleMarkdown content={data.releaseNotes} /></div>
                     : <p className="review-note">No release notes were found for this update.</p>
                 )}
                 {tab === 'changelog' && (
                   data.changelog
-                    ? <div className="review-text">{data.changelog}</div>
+                    ? <div className="review-text"><SimpleMarkdown content={data.changelog} /></div>
                     : <p className="review-note">No changelog was found in the project repository.</p>
                 )}
               </div>

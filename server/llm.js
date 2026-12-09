@@ -438,6 +438,19 @@ Line 1: one sentence under 180 characters saying what the package does and who i
 Lines 2-5: three to five short bullets. Start each bullet with GM:, Player:, Power user:, or Setup:.
 Write about what a person can actually do with the package. Favor concrete capabilities for game masters, players and power users. Do not recite version numbers, dependencies, catalog labels or technical detail unless they change what someone can do. Use only the supplied facts. Never invent a feature. Omit anything unknown. No headings, no Markdown bold, no closing paragraph.`;
 
+const SUMMARY_LANGUAGES = {
+  original: 'the dominant language of the supplied source facts',
+  en: 'English', ar: 'Arabic', bn: 'Bengali', bg: 'Bulgarian', 'zh-CN': 'Simplified Chinese', 'zh-TW': 'Traditional Chinese',
+  cs: 'Czech', da: 'Danish', nl: 'Dutch', fi: 'Finnish', fr: 'French', de: 'German', el: 'Greek', he: 'Hebrew',
+  hi: 'Hindi', hu: 'Hungarian', id: 'Indonesian', it: 'Italian', ja: 'Japanese', ko: 'Korean', no: 'Norwegian',
+  pl: 'Polish', pt: 'Portuguese', ro: 'Romanian', ru: 'Russian', es: 'Spanish', sv: 'Swedish', th: 'Thai',
+  tr: 'Turkish', uk: 'Ukrainian', vi: 'Vietnamese',
+};
+
+function summaryLanguage(language) {
+  return SUMMARY_LANGUAGES[language] || SUMMARY_LANGUAGES.en;
+}
+
 function formatSummary(text) {
   const lines = String(text || '').replace(/\*\*/g, '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   if (!lines.length) throw new Error('Provider returned no usable summary');
@@ -493,7 +506,8 @@ export async function summarize(key, options = {}) {
   const evidence = evidenceFor(key);
   const preview = await getPreviewFor(key).catch(() => null);
   if (preview?.description) evidence.sourceDescription = preview.description;
-  const sourceHash = crypto.createHash('sha256').update(JSON.stringify({ promptVersion: PROMPT_VERSION, evidence })).digest('hex');
+  const language = String(getSettings().aiLanguage || 'en');
+  const sourceHash = crypto.createHash('sha256').update(JSON.stringify({ promptVersion: PROMPT_VERSION, language, evidence })).digest('hex');
   const db = getDb();
   const cached = db.prepare('SELECT * FROM llm_summaries WHERE package_key = ? AND provider_id = ?').get(key, provider.id);
   if (!options.force && cached?.source_hash === sourceHash && cached?.summary
@@ -501,7 +515,7 @@ export async function summarize(key, options = {}) {
     return { key, summary: cached.summary, provider: redact(provider), cached: true, generatedAt: cached.generated_at };
   }
   const summary = await chat(provider, [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: `${SYSTEM_PROMPT}\nWrite the whole answer in ${summaryLanguage(language)}.` },
     { role: 'user', content: JSON.stringify(evidence) },
   ], 500).then((text) => formatSummary(text).slice(0, 1800));
   const generatedAt = new Date().toISOString();
@@ -645,10 +659,11 @@ export async function discoverPatreonProducts(evidence, validPostIds) {
   return parsePatreonProductReply(reply, validPostIds);
 }
 
-export async function identifyPatreonPosts(limit = 50) {
+export async function identifyPatreonPosts(limit = 50, onProgress = null) {
   const rows = getUnclassifiedPatreonPosts(Math.max(1, Math.min(500, Number(limit) || 50)));
   if (!rows.length) return { processed: 0, relevant: 0, errors: [] };
   const provider = activeProvider();
+  let processed = 0;
   let relevant = 0;
   const errors = [];
   for (const row of rows) {
@@ -673,6 +688,8 @@ export async function identifyPatreonPosts(limit = 50) {
     } catch (error) {
       errors.push(`${row.id}: ${error.message}`);
     }
+    processed += 1;
+    if (onProgress) onProgress({ processed, total: rows.length });
   }
-  return { processed: rows.length - errors.length, relevant, errors };
+  return { processed, relevant, errors };
 }
