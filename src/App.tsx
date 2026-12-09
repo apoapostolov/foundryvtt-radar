@@ -71,8 +71,8 @@ const TITLES: Record<ViewId, string> = {
 
 
 const UPDATE_ERROR_LABEL: Record<string, string> = {
-  protected: 'Protected content',
-  no_download: 'No public download',
+  protected: 'You do not have access to this update right now.',
+  no_download: 'This package has no public download. Open its creator page.',
   remote: 'Remote install',
   not_installed: 'Not installed',
   invalid_path: 'Invalid install path',
@@ -80,6 +80,37 @@ const UPDATE_ERROR_LABEL: Record<string, string> = {
   download_failed: 'Download failed',
   server: 'Service error',
 };
+
+function friendlyOperationError(
+  raw: string,
+  key: string,
+  kind: OperationKind,
+  updates: UpdateItem[],
+  items: Package[],
+  selected: Package | null,
+): string {
+  const message = String(raw || '');
+  const update = updates.find((item) => item.key === key);
+  const pkg = items.find((item) => item.key === key) || (selected?.key === key ? selected : null);
+  const source = update?.protectedSource || (pkg?.source === 'store' ? 'store' : null) || (pkg?.postAt ? 'patreon' : null);
+
+  if (/protected content/i.test(message)) {
+    if (source === 'patreon') return 'Your Patreon access does not cover this update right now. Open the creator page to check your membership.';
+    if (source === 'store') return 'This Foundry Store item is paid or protected. Open the product page to check access.';
+    return 'You do not have access to update this right now.';
+  }
+  if (/no public download/i.test(message)) return 'This package has no public download. Open its creator page.';
+  if (/Request failed: 5\d\d|Download HTTP 5\d\d|HTTP 5\d\d/i.test(message)) {
+    if (update?.protected || source) {
+      if (source === 'patreon') return 'Your Patreon access does not cover this update right now. Open the creator page to check your membership.';
+      if (source === 'store') return 'This Foundry Store item is paid or protected. Open the product page to check access.';
+      return 'You do not have access to update this right now.';
+    }
+    if (kind === 'uninstall') return 'The local install could not be changed. Try again in a moment.';
+    return 'The service could not complete this request. Try again in a moment.';
+  }
+  return message;
+}
 
 const OP_VERB: Record<OperationKind, string> = {
   install: 'installing',
@@ -500,7 +531,7 @@ export default function App() {
         patchOperationItem(id, item.id, { status: 'done', detail: result.detail || 'Done' });
       } catch (err) {
         failed += 1;
-        patchOperationItem(id, item.id, { status: 'error', detail: (err as Error).message });
+        patchOperationItem(id, item.id, { status: 'error', detail: friendlyOperationError((err as Error).message, item.id, kind, updates, items, selected) });
       }
     }
     patchOperation(id, { state: failed ? 'failed' : 'done', finishedAt: new Date().toISOString() });
