@@ -18,16 +18,7 @@ Foundry Sonar keeps a dated copy of the public Foundry package directory on your
 
 ## What's new in 14.0.0
 
-- Patreon creators and posts. Sonar reads the creators you support, their tiers and posts, post age, access state, and a hover card with post details. A sort control orders the creator list.
-- Products found in posts. Cached Patreon posts are checked for module or system manifests and archive links. Linked packages appear in the catalog with a Patreon label and post time.
-- Post attachments. Each post lists its attachments by name. Files you can access get a download link; locked files show a locked state.
-- Foundry Store feed and installs. Public Store products carry price, description, update date, rating, Foundry versions and screenshots. The feed can merge with the public catalog, and public packages can be installed from the app. Protected products link to their store page.
-- AI providers, language and automations. Provider presets cover OpenAI-compatible endpoints, OAuth bearer providers, Codex, Claude, Grok and OpenCode. AI descriptions can use the source language or a chosen language. At the end of post sync, Sonar can identify new posts and discover products from them.
-- Cache settings. Module metadata and images, Patreon metadata and images, and the cache period are controlled in settings. The settings panel shows the current cache size.
-- Import, export and automatic backup. Export downloads a SQLite file. Import accepts a SQLite file and saves a backup of the previous database. The auto backup interval is set in days.
-- Unified tables and headers. Table rows use one line with ellipsis normalization. Headers follow the same style across views, and a long detail in an item list wraps while keeping the item name readable.
-- Per-view sorting. Each catalog view keeps its own sort order.
-- Visual refresh. The icon and hero use a sonar-die mark with signal rings.
+Foundry Sonar 14.0.0 is the first public release. It brings package discovery, update tracking, store and Patreon feeds, AI summaries, and local install tools together in one app.
 
 ## Features
 
