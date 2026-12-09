@@ -687,8 +687,8 @@ function SimpleMarkdown({ content }: { content: string }) {
       {lines.map((line, index) => {
         const text = line.trim();
         if (!text) return <div className="md-space" key={index} />;
-        const heading = text.match(/^#{1,6}\s+(.*)$/);
-        if (heading) return <h5 key={index}>{markdownInline(heading[1])}</h5>;
+        const heading = text.match(/^(#{1,6})\s+(.*)$/);
+        if (heading) return <div className={`md-heading md-h${heading[1].length}`} key={index}>{markdownInline(heading[2])}</div>;
         const bullet = text.match(/^[-*]\s+(.*)$/);
         if (bullet) return <p className="md-bullet" key={index}>• {markdownInline(bullet[1])}</p>;
         return <p key={index}>{markdownInline(text)}</p>;
@@ -884,19 +884,19 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
                         <ul className="summary-bullets">{summaryParts(summary.summary).bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
                         <small>{'providerName' in summary ? `${summary.providerName} · ${summary.model}` : summary.provider.name} · {relative(summary.generatedAt)}</small>
                       </>
-                    ) : <p className="description-source">{descriptionBody}</p>}
+                    ) : <SimpleMarkdown content={descriptionBody || ''} />}
                   </div>
                 )}
                 {activeTab === 'release' && (
                   <div className="source-tab">
                     {review?.releaseUrl && <div className="link-row"><a href={review.releaseUrl} target="_blank" rel="noreferrer">Open release <ExternalLink size={13} /></a></div>}
-                    <div className="review-text">{review?.releaseNotes || 'No release notes were found for this version.'}</div>
+                    <SimpleMarkdown content={review?.releaseNotes || 'No release notes were found for this version.'} />
                   </div>
                 )}
                 {activeTab === 'changelog' && (
                   <div className="source-tab">
                     {review?.changelogUrl && <div className="link-row"><a href={review.changelogUrl} target="_blank" rel="noreferrer">Open changelog <ExternalLink size={13} /></a></div>}
-                    <div className="review-text">{review?.changelog || 'No changelog was found in the project repository.'}</div>
+                    <SimpleMarkdown content={review?.changelog || 'No changelog was found in the project repository.'} />
                   </div>
                 )}
                 {activeTab === 'product' && (
