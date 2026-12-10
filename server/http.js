@@ -26,6 +26,7 @@ import {
   setSettings,
 } from './db.js';
 import { configureSchedule, fetchDetail, runSync, subscribe, syncStatus } from './sync.js';
+import { configurePatreonSchedule } from './patreon-schedule.js';
 import { getThumbnail } from './images.js';
 import { capabilityFromCatalog } from './parse.js';
 import { getPreviewFor } from './preview.js';
@@ -752,6 +753,7 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/settings' && method === 'PUT') {
     const settings = setSettings(await readBody(req));
     configureSchedule();
+    configurePatreonSchedule();
     return sendJson(res, 200, settings);
   }
 

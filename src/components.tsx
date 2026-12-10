@@ -1220,11 +1220,11 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
             <h4>Sync timing</h4>
             <div className="settings-grid">
               {[
-                { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 5, max: 1440 },
+                { key: 'syncIntervalMinutes', label: 'Sync interval (minutes)', min: 0, max: 1440 },
                 { key: 'newWindowHours', label: 'New arrival window (hours)', min: 1, max: 720 },
                 { key: 'changedWindowHours', label: 'Version update window (hours)', min: 1, max: 720 },
                 { key: 'remoteProbeLimit', label: 'Remote probe limit per type', min: 100, max: 20000 },
-                { key: 'patreonSyncIntervalDays', label: 'Patreon sync (days)', min: 0.1, max: 365, step: 0.5 },
+                { key: 'patreonSyncIntervalDays', label: 'Patreon sync (days)', min: 0, max: 365, step: 0.5 },
               ].map((field) => (
                 <div className="settings-field" key={field.key}>
                   <h5>{field.label}</h5>
@@ -1232,6 +1232,7 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                 </div>
               ))}
             </div>
+            <p className="muted small">Set any interval to 0 to turn automatic updates off.</p>
           </section>
 
           <section>
@@ -1301,14 +1302,15 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                 <span>Auto backup (days)</span>
                 <input
                   type="number"
-                  min={1}
+                  min={0}
                   max={365}
                   value={Number(settings.autoBackupDays ?? 7)}
-                  onChange={(event) => onSave({ autoBackupDays: Math.max(1, Math.min(365, Number(event.target.value) || 7)) })}
+                  onChange={(event) => onSave({ autoBackupDays: Math.max(0, Math.min(365, Number(event.target.value) || 0)) })}
                 />
               </label>
             </div>
             {backupMessage && <p className="muted small">{backupMessage}</p>}
+            <p className="muted small">Set auto backup to 0 to turn it off.</p>
           </section>
         </div>
       </aside>

@@ -1,5 +1,6 @@
 import { allPackages, openDb } from './db.js';
 import { startBackupScheduler } from './backup.js';
+import { configurePatreonSchedule } from './patreon-schedule.js';
 import { startServer } from './http.js';
 import { configureSchedule, runSync } from './sync.js';
 import { syncStoreFeed } from './foundry-store-feed.js';
@@ -7,6 +8,7 @@ import { syncStoreFeed } from './foundry-store-feed.js';
 openDb();
 startServer();
 configureSchedule();
+configurePatreonSchedule();
 startBackupScheduler();
 
 if (allPackages().length === 0) {

@@ -19,3 +19,4 @@ First release of Foundry Sonar.
 - Give agents 50 MCP tools covering Patreon health, post analysis, product discovery, cache stats, backups, settings, and AI summaries.
 - Preserve user-selected system favorites during local scans.
 - Discover manifest and archive links from cached Patreon posts and offer install or download actions in post hover cards.
+- Treat 0 as off for catalog sync, Patreon sync, and auto backup intervals.

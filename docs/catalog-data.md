@@ -4,7 +4,7 @@ Foundry Sonar reads the public package directory at `foundryvtt.com`. The site h
 
 ## Snapshots
 
-A snapshot writes the parsed packages to SQLite at `.data/radar.sqlite`. The collector runs every 180 minutes by default, records each snapshot with its counts, and diffs the new snapshot against the previous one. New arrivals, version changes and packages that disappeared are derived from that diff.
+A snapshot writes the parsed packages to SQLite at `.data/radar.sqlite`. The collector runs every 180 minutes by default, records each snapshot with its counts, and diffs the new snapshot against the previous one. Set the catalog sync interval to 0 to turn scheduled collection off. New arrivals, version changes and packages that disappeared are derived from that diff.
 
 The first real snapshot held 6,761 packages: 6,224 modules, 533 systems and 4 worlds.
 

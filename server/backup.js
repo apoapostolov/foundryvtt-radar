@@ -66,7 +66,8 @@ export function finishImport(temp) {
 
 export function startBackupScheduler() {
   const due = () => {
-    const days = Math.max(1, Number(getSettings().autoBackupDays) || 7);
+    const days = Number(getSettings().autoBackupDays);
+    if (!Number.isFinite(days) || days <= 0) return false;
     const latest = listBackups().find((item) => !item.name.startsWith('pre-import-'));
     return !latest || Date.now() - Date.parse(latest.modifiedAt) >= days * 86400000;
   };

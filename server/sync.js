@@ -29,12 +29,14 @@ export function emit(payload) {
 
 export function configureSchedule() {
   if (scheduleTimer) clearInterval(scheduleTimer);
-  const minutes = Math.max(5, Number(getSettings().syncIntervalMinutes) || 60);
+  const minutes = Number(getSettings().syncIntervalMinutes);
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  const interval = Math.max(1, minutes);
   scheduleTimer = setInterval(() => {
     runSync().catch((error) => console.error('Scheduled sync failed:', error.message));
-  }, minutes * 60000);
+  }, interval * 60000);
   scheduleTimer.unref();
-  return minutes;
+  return interval;
 }
 
 export function syncStatus() {
