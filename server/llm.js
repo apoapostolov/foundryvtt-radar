@@ -597,12 +597,43 @@ Return JSON only with these fields: relevant (true or false), contentType, conte
 Use short plain values. contentType should be a phrase like module, system, map pack, token pack, adventure, audio, or update. contentName should be the product name when stated. version should be the version string when stated. summary should be one plain sentence about the announcement. Set every unknown field to null.
 The evidence includes an access field. public and unlocked posts include body text and may be judged from the body and title. locked posts include only the title because the body is protected. For locked posts, still try to discover a product from the title alone when it clearly names a product, product type, or version. Do not invent a product from a vague or personal title. Ignore personal updates, art posts, and posts with no product announcement.`;
 
-function parsePatreonClassification(text) {
+function balancedJsonObjects(raw) {
+  const objects = [];
+  const starts = [];
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < raw.length; index += 1) {
+    const char = raw[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === '{') starts.push(index);
+    else if (char === '}' && starts.length) objects.push(raw.slice(starts.pop(), index + 1));
+  }
+  return objects;
+}
+
+function parseJsonCandidate(candidate) {
+  try { return JSON.parse(candidate); }
+  catch { /* try a small repair below */ }
+  const repaired = candidate.replace(/,\s*([}\]])/g, '$1');
+  try { return JSON.parse(repaired); }
+  catch { return null; }
+}
+
+function jsonObjectsFromReply(text) {
   const raw = String(text || '').replace(/^```json\s*/i, '').replace(/```$/, '').trim();
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('Classification returned no JSON object');
-  const value = JSON.parse(raw.slice(start, end + 1));
+  return balancedJsonObjects(raw).map(parseJsonCandidate).filter((value) => value && typeof value === 'object');
+}
+
+function parsePatreonClassification(text) {
+  const values = jsonObjectsFromReply(text);
+  const value = values.find((item) => 'relevant' in item) || values[0];
+  if (!value) throw new Error('Classification returned no JSON object');
   const textField = (field) => {
     const entry = value[field];
     if (entry === null || entry === undefined || entry === '') return null;
@@ -622,16 +653,15 @@ Return JSON only with this shape: {"products":[{"name":"...","type":"...","versi
 Use only the supplied post ids. lastMentionedPostId must be the newest supplied post that mentions the product. masterPostId must be the supplied post that best explains the product, preferring a clear announcement or authoritative update over a short teaser. If no post clearly describes the product, use the newest mention.
 Keep name, type, version, and reason short and plain. type should be module, system, app, map pack, token pack, adventure, audio, or another short product phrase. version must be a version string from the posts, otherwise null. Never invent product names, versions, or links. Return an empty products array when the posts do not identify a product.`;
 
-function parsePatreonProductReply(text, validPostIds) {
-  const raw = String(text || '').replace(/^```json\s*/i, '').replace(/```$/, '').trim();
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('Product discovery returned no JSON object');
-  const value = JSON.parse(raw.slice(start, end + 1));
+export function parsePatreonProductReply(text, validPostIds) {
+  const values = jsonObjectsFromReply(text);
+  const value = values.find((item) => Array.isArray(item.products)) || values[0];
+  if (!value) throw new Error('Product discovery returned no JSON object');
   const valid = new Set(validPostIds);
   const products = [];
   const seen = new Set();
-  for (const item of Array.isArray(value.products) ? value.products : []) {
+  const candidates = Array.isArray(value.products) ? value.products : (value.name ? [value] : []);
+  for (const item of candidates) {
     const name = String(item?.name || '').trim().slice(0, 200);
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());

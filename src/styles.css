@@ -403,6 +403,10 @@ td.fresh { color: var(--signal); }
 .settings-file-button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line-bright); border-radius: 7px; color: var(--muted); font-size: 11px; cursor: pointer; }
 .settings-file-button:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
 .settings-file-button input { display: none; }
+.backup-list { display: grid; gap: 4px; margin-top: 8px; }
+.backup-list > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; color: var(--muted); }
+.backup-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backup-list em { flex: 0 0 auto; color: var(--faint); font-style: normal; }
 .settings-backup-row { display: flex; align-items: center; gap: 8px; }
 .settings-backup-row button, .settings-backup-row .settings-file-button { flex: 1 1 0; }
 .settings-backup-row .settings-check { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; }
@@ -786,7 +790,7 @@ a.post-access:hover { box-shadow: inset 0 0 0 1px rgba(126, 231, 135, 0.45); fil
 .link-grid a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-grid a:hover { color: var(--signal); border-color: rgba(126, 231, 135, 0.4); }
 
-.drawer-install { border-radius: 8px; padding: 7px 14px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid rgba(126, 231, 135, 0.35); background: var(--signal-soft); color: var(--signal); }
+.drawer-install { display: inline-flex; align-items: center; border-radius: 8px; padding: 7px 14px; font-size: 11px; font-weight: 700; text-decoration: none; cursor: pointer; border: 1px solid rgba(126, 231, 135, 0.35); background: var(--signal-soft); color: var(--signal); }
 .drawer-install:hover { background: rgba(126, 231, 135, 0.18); }
 .drawer-install.uninstall { color: var(--amber); border-color: rgba(242, 186, 92, 0.4); background: rgba(242, 186, 92, 0.08); }
 .drawer-install.uninstall:hover { background: rgba(242, 186, 92, 0.16); }

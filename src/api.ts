@@ -1,6 +1,6 @@
 import type {
-  CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
-  PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  BackupFile, CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
+  PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -32,6 +32,7 @@ export const api = {
     if (!response.ok) throw new Error(body.error || `Import failed: ${response.status}`);
     return body as { importedAt: string; backupPath: string };
   },
+  backupList: () => request<{ items: BackupFile[] }>('/api/backup/list'),
   packages: (params: URLSearchParams) => request<{ items: Package[]; total: number }>(`/api/packages?${params}`),
   events: (limit = 80) => request<{ items: FeedEvent[] }>(`/api/events?limit=${limit}`),
   activityReview: (eventId: number) => request<ReviewData>(`/api/activity/review?event=${eventId}`),
@@ -71,8 +72,9 @@ export const api = {
   patreonSync: () => request<PatreonStatus>('/api/patreon/sync', { method: 'POST' }),
   patreonCreators: (limit = 200) => request<{ items: PatreonCreator[] }>(`/api/patreon/creators?limit=${limit}`),
   patreonCreator: (id: string) => request<PatreonCreatorDetail>(`/api/patreon/creator?id=${encodeURIComponent(id)}`),
-  patreonPosts: (limit = 200) => request<{ items: PatreonPost[] }>(`/api/patreon/posts?limit=${limit}`),
+  patreonPosts: (limit = 200, offset = 0) => request<{ items: PatreonPost[]; total: number }>(`/api/patreon/posts?limit=${limit}&offset=${offset}`),
   patreonPostSyncStatus: () => request<PatreonPostSyncStatus>('/api/patreon/post-sync'),
+  patreonMetadataSyncStatus: () => request<PatreonMetadataSyncStatus>('/api/patreon/sync-status'),
   patreonArtifactScanStatus: () => request<PatreonArtifactScanStatus>('/api/patreon/artifacts/status'),
   scanPatreonArtifacts: (limit = 100) => request<{ started: boolean } & PatreonArtifactScanStatus>('/api/patreon/artifacts/scan', { method: 'POST', body: JSON.stringify({ limit }) }),
   patreonProductDiscoveryStatus: () => request<PatreonProductDiscoveryStatus>('/api/patreon/product-discovery'),
@@ -96,6 +98,9 @@ export const api = {
   }),
   install: (key: string, dryRun = false) => request<{ status: string; error?: string; target?: string; version?: string }>('/api/install', {
     method: 'POST', body: JSON.stringify({ key, dryRun }),
+  }),
+  installArtifact: (url: string, name?: string, dryRun = false) => request<{ status: string; error?: string; target?: string; version?: string }>('/api/install/artifact', {
+    method: 'POST', body: JSON.stringify({ url, name, dryRun }),
   }),
   updates: () => request<{ items: UpdateItem[]; history: UpdateHistory[] }>('/api/updates'),
   applyUpdates: (keys: string[], dryRun = false) => request<{ results: UpdateResult[] }>('/api/updates/apply', {

@@ -20,3 +20,7 @@ First release of Foundry Sonar.
 - Preserve user-selected system favorites during local scans.
 - Discover manifest and archive links from cached Patreon posts and offer install or download actions in post hover cards.
 - Treat 0 as off for catalog sync, Patreon sync, and auto backup intervals.
+- Page through all cached Patreon posts and show detailed Patreon metadata sync progress.
+- Install readable manifest and archive artifacts directly from post hover cards.
+- Prune aged metadata and image cache entries by cache period.
+- Make remote installs read-only in the UI with a clear Foundry handoff.

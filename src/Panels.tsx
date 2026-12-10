@@ -4,7 +4,7 @@ import { ArrowRight, Check, Copy, Download, ExternalLink, EyeOff, Globe2, KeyRou
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
+  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -169,7 +169,7 @@ function AttachmentList({ post }: { post: PatreonPost }) {
   );
 }
 
-function ArtifactList({ post, onInstall }: { post: PatreonPost; onInstall: (key: string, label: string) => void }) {
+function ArtifactList({ post, onInstall }: { post: PatreonPost; onInstall: (artifact: PatreonPostArtifact) => void }) {
   if (!post.artifacts?.length) return null;
   return (
     <div className="artifact-list">
@@ -177,7 +177,7 @@ function ArtifactList({ post, onInstall }: { post: PatreonPost; onInstall: (key:
         <div className="artifact-item" key={artifact.id}>
           <span>{artifact.name || artifact.kind}{artifact.version ? ` · ${artifact.version}` : ''}</span>
           {artifact.status === 'installable' && artifact.package_key
-            ? <button className="ghost" onClick={() => onInstall(artifact.package_key!, artifact.name || artifact.kind)} title={`Install ${artifact.package_key}`}>Install</button>
+            ? <button className="ghost" onClick={() => onInstall(artifact)} title={`Install ${artifact.name || artifact.kind}`}>Install</button>
             : <a className="attachment-download" href={artifact.url} target="_blank" rel="noreferrer" download title={`Download ${artifact.name || artifact.kind}`} aria-label={`Download ${artifact.name || artifact.kind}`}><Download size={12} /></a>}
         </div>
       ))}
@@ -190,7 +190,7 @@ function PatreonAttachmentHoverCard({ post, position, onClose, onEnter, onInstal
   position: { left: number; top: number };
   onClose: () => void;
   onEnter: () => void;
-  onInstall: (key: string, label: string) => void;
+  onInstall: (artifact: PatreonPostArtifact) => void;
 }) {
   return createPortal(
     <div className="hover-card attachment-hover-card" style={position} onMouseEnter={onEnter} onMouseLeave={onClose}>
@@ -210,7 +210,7 @@ function PatreonPostHoverCard({ creator, post, position, onClose, onEnter, onOpe
   onClose: () => void;
   onEnter: () => void;
   onOpen: () => void;
-  onInstall: (key: string, label: string) => void;
+  onInstall: (artifact: PatreonPostArtifact) => void;
 }) {
   const tag = creatorAgeTag(creator.last_post_at);
   return createPortal(
@@ -254,12 +254,15 @@ function creatorAgeTitle(tag: string | null): string {
   return '';
 }
 
-export function PatreonPanel({ section, status, creators, posts, postSync, artifactScan, identify, productDiscovery, busy, onConnect, onSync, onScanArtifacts, onIdentify, onDiscoverProducts, onInstallArtifact, onOpen, onOpenCreator }: {
+export function PatreonPanel({ section, status, creators, posts, postsTotal, postsLoading, postSync, metadataSync, artifactScan, identify, productDiscovery, busy, onConnect, onSync, onScanArtifacts, onIdentify, onDiscoverProducts, onInstallArtifact, onLoadMorePosts, onOpen, onOpenCreator }: {
   section: PatreonSection;
   status: PatreonStatus | null;
   creators: PatreonCreator[];
   posts: PatreonPost[];
+  postsTotal: number;
+  postsLoading: boolean;
   postSync: PatreonPostSyncStatus | null;
+  metadataSync: PatreonMetadataSyncStatus | null;
   artifactScan: PatreonArtifactScanStatus | null;
   identify: PatreonIdentifyStatus | null;
   productDiscovery: PatreonProductDiscoveryStatus | null;
@@ -269,7 +272,8 @@ export function PatreonPanel({ section, status, creators, posts, postSync, artif
   onScanArtifacts: () => void;
   onIdentify: () => void;
   onDiscoverProducts: () => void;
-  onInstallArtifact: (key: string, label: string) => void;
+  onInstallArtifact: (artifact: PatreonPostArtifact) => void;
+  onLoadMorePosts: () => void;
   onOpen: (key: string) => void;
   onOpenCreator: (id: string) => void;
 }) {
@@ -342,7 +346,7 @@ export function PatreonPanel({ section, status, creators, posts, postSync, artif
           <span>{status?.configured
             ? section === 'creators'
               ? `${status.account?.accountName || 'Patreon'} · ${filteredCreators.length} of ${creators.length} creators`
-              : `${filteredPosts.length} of ${posts.length} cached posts · ${relevant} product announcements`
+              : `${filteredPosts.length} of ${postsTotal || posts.length} cached posts · ${relevant} product announcements`
             : 'Set PATREON_CLIENT_ID and PATREON_CLIENT_SECRET for the local service, then restart it.'}</span>
         </div>
         <label className="patreon-search">
@@ -379,8 +383,15 @@ export function PatreonPanel({ section, status, creators, posts, postSync, artif
         </div>
       </div>
 
-      {(postSync?.running || artifactScan?.running || identify?.running || productDiscovery?.running) && (
+      {(postSync?.running || metadataSync?.running || artifactScan?.running || identify?.running || productDiscovery?.running) && (
         <div className="patreon-async-strip">
+          {metadataSync?.running && (
+            <div className="patreon-async">
+              <div><RefreshCw size={14} className="spin" /><strong>Syncing creator metadata</strong></div>
+              <div className="patreon-async-track"><i style={{ width: `${metadataSync.total ? Math.round((metadataSync.processed / metadataSync.total) * 100) : 0}%` }} /></div>
+              <span>{metadataSync.processed}/{metadataSync.total || 0} creators · campaign totals</span>
+            </div>
+          )}
           {postSync?.running && (
             <div className="patreon-async">
               <div><RefreshCw size={14} className="spin" /><strong>Syncing posts in the background</strong></div>
@@ -543,10 +554,15 @@ export function PatreonPanel({ section, status, creators, posts, postSync, artif
           })}
           {!!filteredPosts.length && (
             <div className="patreon-post-paging">
-              <span>Showing {visiblePosts.length} of {filteredPosts.length}</span>
+              <span>Showing {visiblePosts.length} of {filteredPosts.length}{postsTotal > posts.length ? ` loaded (${postsTotal} cached)` : ''}</span>
               {filteredPosts.length > visiblePosts.length && (
                 <button className="ghost" onClick={() => setShownPosts((count) => count + 50)}>
                   Load next {Math.min(50, filteredPosts.length - visiblePosts.length)} posts
+                </button>
+              )}
+              {section === 'posts' && posts.length < postsTotal && visiblePosts.length >= filteredPosts.length && (
+                <button className="ghost" disabled={postsLoading} onClick={onLoadMorePosts}>
+                  {postsLoading ? 'Loading' : 'Load more cached posts'}
                 </button>
               )}
             </div>

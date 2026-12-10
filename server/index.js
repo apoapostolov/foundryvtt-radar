@@ -1,6 +1,7 @@
 import { allPackages, openDb } from './db.js';
 import { startBackupScheduler } from './backup.js';
 import { configurePatreonSchedule } from './patreon-schedule.js';
+import { startCacheMaintenance } from './cache-maintenance.js';
 import { startServer } from './http.js';
 import { configureSchedule, runSync } from './sync.js';
 import { syncStoreFeed } from './foundry-store-feed.js';
@@ -10,6 +11,7 @@ startServer();
 configureSchedule();
 configurePatreonSchedule();
 startBackupScheduler();
+startCacheMaintenance();
 
 if (allPackages().length === 0) {
   console.log('Empty catalog, running the first sync now.');

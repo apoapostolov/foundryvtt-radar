@@ -114,7 +114,7 @@ async function inspectArtifact(artifact) {
       packageKey,
       packageName: manifest?.name || null,
       version: manifest?.version || null,
-      status: packageKey ? 'installable' : 'download',
+      status: 'installable',
     };
   }
   const buffer = await fetchLimited(artifact.url, MAX_MANIFEST_BYTES);
@@ -127,7 +127,7 @@ async function inspectArtifact(artifact) {
     packageKey,
     packageName: normalized.name || null,
     version: normalized.version || null,
-    status: packageKey ? 'installable' : 'download',
+    status: 'installable',
   };
 }
 

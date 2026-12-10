@@ -840,12 +840,16 @@ export function getPatreonPostIdsForCreator(campaignId) {
   return new Set(getDb().prepare('SELECT id FROM patreon_posts WHERE campaign_id = ?').all(campaignId).map((row) => row.id));
 }
 
-export function getPatreonPosts(limit = 100) {
+export function getPatreonPostCount() {
+  return getDb().prepare('SELECT count(*) c FROM patreon_posts').get().c;
+}
+
+export function getPatreonPosts(limit = 100, offset = 0) {
   const rows = getDb().prepare(`
     SELECT p.*, c.name AS campaign_name, c.image_url AS campaign_image_url
     FROM patreon_posts p LEFT JOIN patreon_campaigns c ON c.id = p.campaign_id
-    ORDER BY p.published_at DESC LIMIT ?
-  `).all(limit);
+    ORDER BY p.published_at DESC LIMIT ? OFFSET ?
+  `).all(limit, Math.max(0, Number(offset) || 0));
   const artifacts = getPatreonPostArtifacts(rows.map((row) => row.id));
   return rows.map((row) => ({
     ...row,

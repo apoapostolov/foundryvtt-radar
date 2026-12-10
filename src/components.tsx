@@ -8,7 +8,7 @@ import {
   LayoutGrid, EyeOff, Globe2, Box, Users, Info, Ban, Github, FileText, ShoppingBag, DollarSign, Database,
 } from 'lucide-react';
 import type {
-  CacheStats, CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, PackageReview, Preset, Preview, Stats,
+  BackupFile, CacheStats, CachedSummary, Detail, FeedEvent, GalleryItem, LlmSummary, LocalSystem, Package, PackageReview, Preset, Preview, Stats,
 } from './types';
 
 export function relative(iso: string | null): string {
@@ -699,7 +699,7 @@ export function SimpleMarkdown({ content }: { content: string }) {
 
 type DrawerTab = 'description' | 'release' | 'changelog' | 'product' | 'patreon';
 
-export function DetailDrawer({ pkg, detail, preview, summary, review, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUninstall, notice }: {
+export function DetailDrawer({ pkg, detail, preview, summary, review, onSummarize, summaryBusy, onClose, onPatch, onLoadDetail, onIndexSystems, onInstall, onUninstall, notice, remoteUrl }: {
   pkg: Package;
   detail: Detail | null;
   preview: Preview | null;
@@ -714,9 +714,11 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
   onInstall: () => void;
   onUninstall: () => void;
   notice: string | null;
+  remoteUrl?: string;
 }) {
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const premium = (pkg.labels || []).includes('premium');
+  const remoteInstall = Boolean(pkg.installed && pkg.remote);
   const drawerMedia = (preview?.media || []).filter((media) => !genericMedia(media));
   const heroMedia = drawerMedia.find((media) => media.type === 'image') || null;
   const galleryMedia = drawerMedia.filter((media) => media !== heroMedia);
@@ -793,17 +795,28 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
           </div>
           <div className="drawer-title-row">
             <h2 title={displayName(pkg)}>{displayName(pkg)}</h2>
-            <button
-              className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
-              onClick={pkg.installed ? onUninstall : onInstall}
-              title={pkg.installed ? `Uninstall from configured Foundry: ${pkg.name}` : `Install into configured Foundry: ${pkg.name}`}
-            >
-              {pkg.installed ? 'Uninstall' : 'Install'}
-            </button>
+            {remoteInstall ? (
+              <a
+                className="drawer-install primary"
+                href={remoteUrl ? `${remoteUrl.replace(/\/+$/, '')}/game` : '#'}
+                target="_blank"
+                rel="noreferrer"
+                title="Open the remote Foundry UI to manage this package"
+              >Open in Foundry</a>
+            ) : (
+              <button
+                className={`drawer-install ${pkg.installed ? 'uninstall' : 'primary'}`}
+                onClick={pkg.installed ? onUninstall : onInstall}
+                title={pkg.installed ? `Uninstall from configured Foundry: ${pkg.name}` : `Install into configured Foundry: ${pkg.name}`}
+              >
+                {pkg.installed ? 'Uninstall' : 'Install'}
+              </button>
+            )}
           </div>
         </header>
         <div className="drawer-scroll">
           {notice && <p className="notice" role="status">{notice}</p>}
+          {remoteInstall && <p className="notice" role="status">This package is installed on a remote Foundry instance. Manage it in the Foundry UI.</p>}
           <div className="drawer-badges">
             {pkg.isNew && <span className="badge new">NEW ARRIVAL</span>}
             {pkg.isChanged && <span className="badge changed">VERSION UPDATED</span>}
@@ -938,7 +951,7 @@ export function DetailDrawer({ pkg, detail, preview, summary, review, onSummariz
             <button className={`action ${pkg.watch ? 'on' : ''}`} onClick={() => onPatch({ watch: pkg.watch ? 0 : 1 })}>
               <Star size={15} fill={pkg.watch ? 'currentColor' : 'none'} /> {pkg.watch ? 'Watching' : 'Watch'}
             </button>
-            <button className={`action ${pkg.installed ? 'on' : ''}`} onClick={pkg.installed ? () => onPatch({ installed: 0 }) : onInstall}>
+            <button className={`action ${pkg.installed ? 'on' : ''}`} onClick={pkg.installed && !remoteInstall ? () => onPatch({ installed: 0 }) : !pkg.installed ? onInstall : undefined} disabled={remoteInstall} title={remoteInstall ? 'Remote installs are managed in the Foundry UI' : undefined}>
               <Bookmark size={15} /> {pkg.installed ? 'Installed' : 'Install'}
             </button>
             <button className={`action muted-action ${pkg.muted ? 'on' : ''}`} onClick={() => onPatch({ muted: pkg.muted ? 0 : 1 })}>
@@ -1125,10 +1138,12 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 ** index)).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
-export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
+export function SettingsPanel({ settings, cacheStats, backups, onSave, onImported, onClose }: {
   settings: Record<string, string | number | boolean>;
   cacheStats: CacheStats | null;
+  backups: BackupFile[];
   onSave: (patch: Record<string, string | number | boolean>) => void;
+  onImported: () => void;
   onClose: () => void;
 }) {
   const [mode, setMode] = React.useState(String(settings.sourceMode || 'folder'));
@@ -1175,7 +1190,7 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
     setBackupBusy(true);
     setBackupMessage(null);
     api.importBackup(file)
-      .then(() => setBackupMessage('Import completed. A backup of the previous database was saved.'))
+      .then(() => { setBackupMessage('Import completed. A backup of the previous database was saved.'); onImported(); })
       .catch((error) => setBackupMessage(error.message))
       .finally(() => setBackupBusy(false));
   };
@@ -1232,7 +1247,7 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
                 </div>
               ))}
             </div>
-            <p className="muted small">Set any interval to 0 to turn automatic updates off.</p>
+            <p className="muted small">Set catalog sync or Patreon sync to 0 to turn that schedule off. The window and probe fields need positive values.</p>
           </section>
 
           <section>
@@ -1311,6 +1326,13 @@ export function SettingsPanel({ settings, cacheStats, onSave, onClose }: {
             </div>
             {backupMessage && <p className="muted small">{backupMessage}</p>}
             <p className="muted small">Set auto backup to 0 to turn it off.</p>
+            {!!backups.length && (
+              <div className="backup-list">
+                {backups.slice(0, 5).map((backup) => (
+                  <div key={backup.path}><span>{backup.name}</span><em>{formatBytes(backup.size)} · {backup.modifiedAt.slice(0, 16).replace('T', ' ')}</em></div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       </aside>

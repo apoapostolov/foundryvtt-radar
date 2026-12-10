@@ -22,6 +22,7 @@ export interface Package {
   watch: number;
   muted: number;
   installed: number;
+  remote?: boolean;
   favorite: number;
   ignoreUpdates: number;
   userLabels: string[];
@@ -219,6 +220,13 @@ export interface PatreonStatus {
   withLinks: number;
 }
 
+export interface BackupFile {
+  name: string;
+  path: string;
+  size: number;
+  modifiedAt: string;
+}
+
 export interface CacheStats {
   metadataBytes: number;
   imageBytes: number;
@@ -239,6 +247,15 @@ export interface PatreonPostSyncStatus {
   identified: { processed: number; relevant: number; errors: string[] } | null;
   discovered: PatreonProductDiscoveryStatus | null;
   artifacts: PatreonArtifactScanStatus | null;
+}
+
+export interface PatreonMetadataSyncStatus {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  processed: number;
+  total: number;
+  errors: string[];
 }
 
 export interface PatreonArtifactScanStatus {

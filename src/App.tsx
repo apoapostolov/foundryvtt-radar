@@ -13,7 +13,7 @@ import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFee
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
   CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
-  Package, PackageReview, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
+  BackupFile, Package, PackageReview, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
 function compactCount(value: number): string {
@@ -107,6 +107,7 @@ function friendlyOperationError(
     return 'You do not have access to update this right now.';
   }
   if (/no public download/i.test(message)) return 'This package has no public download. Open its creator page.';
+  if (/remote install/i.test(message)) return 'This package is installed on a remote Foundry instance. Manage it from the Foundry UI.';
   if (/Request failed: 5\d\d|Download HTTP 5\d\d|HTTP 5\d\d/i.test(message)) {
     if (update?.protected || source) {
       if (source === 'patreon') return 'Your Patreon access does not cover this update right now. Open the creator page to check your membership.';
@@ -171,6 +172,7 @@ export default function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [settings, setSettings] = useState<Record<string, string | number | boolean>>({});
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
+  const [backups, setBackups] = useState<BackupFile[]>([]);
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [storeFeed, setStoreFeed] = useState<StoreFeed | null>(null);
@@ -184,8 +186,11 @@ export default function App() {
   const [patreonConfig, setPatreonConfig] = useState<PatreonConfig | null>(null);
   const [patreonBusy, setPatreonBusy] = useState(false);
   const [patreonPosts, setPatreonPosts] = useState<PatreonPost[]>([]);
+  const [patreonPostsTotal, setPatreonPostsTotal] = useState(0);
+  const [patreonPostsLoading, setPatreonPostsLoading] = useState(false);
   const [patreonCreators, setPatreonCreators] = useState<PatreonCreator[]>([]);
   const [patreonPostSync, setPatreonPostSync] = useState<PatreonPostSyncStatus | null>(null);
+  const [patreonMetadataSync, setPatreonMetadataSync] = useState<PatreonMetadataSyncStatus | null>(null);
   const [patreonArtifactScan, setPatreonArtifactScan] = useState<PatreonArtifactScanStatus | null>(null);
   const [patreonIdentify, setPatreonIdentify] = useState<PatreonIdentifyStatus | null>(null);
   const [patreonProductDiscovery, setPatreonProductDiscovery] = useState<PatreonProductDiscoveryStatus | null>(null);
@@ -256,13 +261,14 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonConfigResult, patreonFeed, patreonCreatorsResult, savedViews, llm, cache] = await Promise.all([
+      const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonConfigResult, patreonFeed, patreonCreatorsResult, savedViews, llm, cache, backupResult] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.storeProducts(storeSort), api.foundryStatus(), api.patreonStatus(), api.patreonConfig(), api.patreonPosts(), api.patreonCreators(), api.presets(), api.llmProviders(), api.cacheStats(),
+        api.storeProducts(storeSort), api.foundryStatus(), api.patreonStatus(), api.patreonConfig(), api.patreonPosts(), api.patreonCreators(), api.presets(), api.llmProviders(), api.cacheStats(), api.backupList(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
       setCacheStats(cache);
+      setBackups(backupResult.items);
       setEvents(feed.items);
       setLocalSystems(local.systems);
       setLocalModules(local.modules);
@@ -274,6 +280,7 @@ export default function App() {
       setPatreonStatus(patreon);
       setPatreonConfig(patreonConfigResult);
       setPatreonPosts(patreonFeed.items);
+      setPatreonPostsTotal(patreonFeed.total);
       setPatreonCreators(patreonCreatorsResult.items);
       setPresets(savedViews.items);
       setProviders(llm.items);
@@ -283,6 +290,17 @@ export default function App() {
       setError((err as Error).message);
     }
   }, [storeSort]);
+
+  const loadMorePatreonPosts = async () => {
+    if (patreonPostsLoading || patreonPosts.length >= patreonPostsTotal) return;
+    setPatreonPostsLoading(true);
+    try {
+      const next = await api.patreonPosts(500, patreonPosts.length);
+      setPatreonPosts((current) => [...current, ...next.items]);
+      setPatreonPostsTotal(next.total);
+    } catch (err) { setError((err as Error).message); }
+    finally { setPatreonPostsLoading(false); }
+  };
 
   const loadMoreStore = useCallback(async () => {
     if (!storeFeed || storeFeed.items.length >= storeFeed.stats.total) return;
@@ -344,9 +362,10 @@ export default function App() {
     let active = true;
     const poll = async () => {
       try {
-        const [status, artifacts, identify, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonArtifactScanStatus(), api.patreonIdentifyStatus(), api.patreonProductDiscoveryStatus()]);
+        const [status, metadata, artifacts, identify, products] = await Promise.all([api.patreonPostSyncStatus(), api.patreonMetadataSyncStatus(), api.patreonArtifactScanStatus(), api.patreonIdentifyStatus(), api.patreonProductDiscoveryStatus()]);
         if (!active) return;
         setPatreonPostSync(status);
+        setPatreonMetadataSync(metadata);
         setPatreonArtifactScan(artifacts);
         setPatreonIdentify(identify);
         setPatreonProductDiscovery(products);
@@ -532,9 +551,12 @@ export default function App() {
     catch (err) { setError((err as Error).message); }
   };
 
-  const installArtifact = (key: string, label: string) => {
-    void runOperation('install', [{ id: key, label }], async (item) => {
-      const result = await api.install(item.id);
+  const installArtifact = (artifact: PatreonPostArtifact) => {
+    const label = artifact.name || artifact.kind;
+    void runOperation('install', [{ id: artifact.package_key || artifact.url, label }], async (item) => {
+      const result = artifact.package_key
+        ? await api.install(item.id)
+        : await api.installArtifact(artifact.url, label);
       if (result.error) throw new Error(result.error);
       return { detail: `${result.status}${result.version ? ` · ${result.version}` : ''}` };
     });
@@ -542,7 +564,7 @@ export default function App() {
 
   const identifyPatreon = async () => {
     try {
-      const status = await api.identifyPatreonPosts(200);
+      const status = await api.identifyPatreonPosts(500);
       setPatreonIdentify(status);
       if (status.errors.length) setError(status.errors[0]);
     } catch (err) { setError((err as Error).message); }
@@ -550,7 +572,7 @@ export default function App() {
 
   const discoverProducts = async () => {
     try {
-      const status = await api.startPatreonProductDiscovery(200);
+      const status = await api.startPatreonProductDiscovery(500);
       setPatreonProductDiscovery(status);
       if (status.errors.length) setError(status.errors[0]);
     } catch (err) { setError((err as Error).message); }
@@ -735,7 +757,7 @@ export default function App() {
           ) : view === 'patreonCreators' || view === 'patreonPosts' ? (
             <PatreonPanel
               section={view === 'patreonCreators' ? 'creators' : 'posts'}
-              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postSync={patreonPostSync} artifactScan={patreonArtifactScan} identify={patreonIdentify} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
+              status={patreonStatus} creators={patreonCreators} posts={patreonPosts} postsTotal={patreonPostsTotal} postsLoading={patreonPostsLoading} postSync={patreonPostSync} metadataSync={patreonMetadataSync} artifactScan={patreonArtifactScan} identify={patreonIdentify} productDiscovery={patreonProductDiscovery} busy={patreonBusy}
               onOpenCreator={(id) => setPatreonCreatorId(id)}
               onConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setError((err as Error).message))}
               onSync={async () => { setPatreonBusy(true); try { setPatreonStatus(await api.patreonSync()); await refreshMeta(); } catch (err) { setError((err as Error).message); } finally { setPatreonBusy(false); } }}
@@ -743,6 +765,7 @@ export default function App() {
               onIdentify={identifyPatreon}
               onDiscoverProducts={discoverProducts}
               onInstallArtifact={installArtifact}
+              onLoadMorePosts={loadMorePatreonPosts}
               onOpen={openPackage}
             />
           ) : view === 'local' ? (
@@ -909,6 +932,7 @@ export default function App() {
           onLoadDetail={() => api.loadDetail(selected.key).then((result) => setDetail((current) => ({ ...current, ...result }))).catch(() => setDetail({}))}
           onIndexSystems={() => api.manifestSystems(selected.key).then(() => openPackage(selected.key)).catch((err) => setError((err as Error).message))}
           notice={notice}
+          remoteUrl={String(settings.remoteUrl || '')}
           onInstall={() => void runOperation('install', [{ id: selected.key, label: selected.name }], async (item) => {
             const result = await api.install(item.id);
             if (result.error) throw new Error(result.error);
@@ -928,8 +952,9 @@ export default function App() {
       {storeZoom && <ImageLightbox imageUrl={storeZoom.url} sourceUrl={storeZoom.source} caption={storeZoom.caption} hue={265} onClose={() => setStoreZoom(null)} />}
       {settingsOpen && (
         <SettingsPanel
-          settings={settings} cacheStats={cacheStats} onClose={() => setSettingsOpen(false)}
+          settings={settings} cacheStats={cacheStats} backups={backups} onClose={() => setSettingsOpen(false)}
           onSave={(patch) => api.settings(patch).then((next) => { setSettings(next); refreshMeta(); }).catch((err) => setError((err as Error).message))}
+          onImported={() => { void refreshMeta(); }}
         />
       )}
       <SyncToast syncing={syncing} counts={syncCounts} onDone={clearSyncToast} />

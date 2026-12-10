@@ -33,10 +33,11 @@ import { getPreviewFor } from './preview.js';
 import { assetPath, galleryItems } from './gallery.js';
 import { dataPath, scanLocalInstall, testRemote } from './local-foundry.js';
 import { fetchManifest } from './manifest.js';
-import { installPackage } from './installer.js';
+import { installArtifact, installPackage } from './installer.js';
 import { uninstallPackage } from './uninstall.js';
 import * as patreon from './patreon.js';
 import * as patreonArtifacts from './patreon-artifacts.js';
+import { pruneCache } from './cache-maintenance.js';
 import * as foundryStore from './foundry-store.js';
 import { products as storeProducts, syncStoreFeed } from './foundry-store-feed.js';
 import { feedsSyncStatus, syncAllFeeds } from './feeds-sync.js';
@@ -337,8 +338,14 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/patreon/posts' && method === 'GET') {
-    return sendJson(res, 200, { items: patreon.posts(Math.min(500, Number(searchParams.get('limit')) || 200)) });
+    const limit = Math.min(500, Number(searchParams.get('limit')) || 200);
+    const offset = Math.max(0, Number(searchParams.get('offset')) || 0);
+    return sendJson(res, 200, patreon.posts(limit, offset));
   }
+  if (pathname === '/api/patreon/sync-status' && method === 'GET') {
+    return sendJson(res, 200, patreon.patreonSyncStatus());
+  }
+
   if (pathname === '/api/patreon/artifacts/status' && method === 'GET') {
     return sendJson(res, 200, patreonArtifacts.artifactScanStatus());
   }
@@ -480,6 +487,9 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/cache/stats' && method === 'GET') {
     return sendJson(res, 200, cacheStats());
+  }
+  if (pathname === '/api/cache/prune' && method === 'POST') {
+    return sendJson(res, 200, pruneCache());
   }
 
   if (pathname === '/api/health' && method === 'GET') {
@@ -659,6 +669,13 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     if (!body.key) return sendJson(res, 400, { error: 'key is required' });
     try { return sendJson(res, 200, await installPackage(body.key, { dryRun: Boolean(body.dryRun) })); }
+    catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+
+  if (pathname === '/api/install/artifact' && method === 'POST') {
+    const body = await readBody(req);
+    if (!body.url) return sendJson(res, 400, { error: 'url is required' });
+    try { return sendJson(res, 200, await installArtifact(body, { dryRun: Boolean(body.dryRun) })); }
     catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
 

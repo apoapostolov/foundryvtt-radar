@@ -8,6 +8,7 @@ import {
   getPatreonAuth,
   getPatreonCreators,
   getPatreonLastPostAt,
+  getPatreonPostCount,
   getPatreonPostIdsForCreator,
   getPatreonPosts,
   getPatreonProductsForCreator,
@@ -763,7 +764,23 @@ export function startPatreonPosts(campaignId = null) {
   return true;
 }
 
+const patreonSyncJob = {
+  running: false,
+  startedAt: null,
+  finishedAt: null,
+  processed: 0,
+  total: 0,
+  errors: [],
+};
+
+export function patreonSyncStatus() {
+  return { ...patreonSyncJob, errors: [...patreonSyncJob.errors] };
+}
+
 export async function syncPatreon() {
+  if (patreonSyncJob.running) return { skipped: true, ...patreonSyncStatus() };
+  Object.assign(patreonSyncJob, { running: true, startedAt: new Date().toISOString(), finishedAt: null, processed: 0, total: 0, errors: [] });
+  try {
   const token = await accessToken();
   const identityParams = new URLSearchParams({
     include: 'memberships.campaign',
@@ -772,6 +789,7 @@ export async function syncPatreon() {
   });
   const identity = await api(`/identity?${identityParams}`, token);
   const campaigns = (identity.included || []).filter((entry) => entry.type === 'campaign');
+  patreonSyncJob.total = campaigns.length;
   const scannedAt = new Date().toISOString();
   const heroErrors = [];
 
@@ -805,15 +823,26 @@ export async function syncPatreon() {
       postTotal,
       lastScannedAt: scannedAt,
     });
+    patreonSyncJob.processed += 1;
+    emit({ phase: 'patreon-metadata-progress', processed: patreonSyncJob.processed, total: patreonSyncJob.total });
     await delay(150);
   }
 
   const postsStarted = startPatreonPosts();
-  return { ...status(), campaignsSeen: campaigns.length, heroErrors, postsSync: { started: postsStarted, ...postSyncStatus() } };
+  const result = { ...status(), campaignsSeen: campaigns.length, heroErrors, postsSync: { started: postsStarted, ...postSyncStatus() } };
+  patreonSyncJob.running = false;
+  patreonSyncJob.finishedAt = new Date().toISOString();
+  return result;
+  } catch (error) {
+    patreonSyncJob.errors.push(error.message);
+    patreonSyncJob.running = false;
+    patreonSyncJob.finishedAt = new Date().toISOString();
+    throw error;
+  }
 }
 
-export function posts(limit = 100) {
-  return getPatreonPosts(limit);
+export function posts(limit = 100, offset = 0) {
+  return { items: getPatreonPosts(limit, offset), total: getPatreonPostCount() };
 }
 
 export function creators(limit = 200) {
