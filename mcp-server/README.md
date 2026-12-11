@@ -12,7 +12,7 @@ Optional environment:
 
 - `RADAR_API_URL` overrides the Sonar API base URL.
 
-The server exposes 52 tools grouped by purpose:
+The server exposes 50 tools grouped by purpose:
 
 - Discovery: `radar_status`, `radar_search`, `radar_get_package`, `radar_preview`, `radar_detail`, `radar_store`, `radar_updates`, `radar_local`, `radar_events`, `radar_gallery`, `radar_snapshots`
 - Foundry connection: `radar_local_test`
