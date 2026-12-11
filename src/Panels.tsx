@@ -279,7 +279,10 @@ export function PatreonPanel({ section, status, creators, posts, postsTotal, pos
 }) {
   const [view, setView] = React.useState<'cards' | 'table'>('cards');
   const [creatorQuery, setCreatorQuery] = React.useState('');
-  const [creatorSort, setCreatorSort] = React.useState<'name' | 'latest' | 'posts'>('name');
+  const [creatorSort, setCreatorSort] = React.useState<'name' | 'latest' | 'posts'>(() => {
+    const saved = localStorage.getItem('sonar.creatorSort');
+    return saved === 'name' || saved === 'latest' || saved === 'posts' ? saved : 'name';
+  });
   const [postQuery, setPostQuery] = React.useState('');
   const [shownPosts, setShownPosts] = React.useState(50);
   const [creatorHover, setCreatorHover] = React.useState<{ creator: PatreonCreator; post: PatreonPost; left: number; top: number } | null>(null);
@@ -361,7 +364,7 @@ export function PatreonPanel({ section, status, creators, posts, postsTotal, pos
         {section === 'creators' && (
           <label className="patreon-sort">
             <span>Sort</span>
-            <select value={creatorSort} onChange={(event) => setCreatorSort(event.target.value as 'name' | 'latest' | 'posts')} aria-label="Sort creators">
+            <select value={creatorSort} onChange={(event) => { const value = event.target.value as 'name' | 'latest' | 'posts'; setCreatorSort(value); try { localStorage.setItem('sonar.creatorSort', value); } catch { /* storage can be disabled */ } }} aria-label="Sort creators">
               <option value="name">Alphabetical</option>
               <option value="latest">Latest post</option>
               <option value="posts">Post count</option>

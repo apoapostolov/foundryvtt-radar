@@ -16,6 +16,43 @@ import type {
   BackupFile, Package, PackageReview, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
+type DropdownFilters = { source: string; installed: string; generation: string; sort: string };
+
+const DROPDOWN_STORAGE_KEY = 'sonar.viewDropdowns';
+const DROPDOWN_VIEWS: ViewId[] = ['radar', 'new', 'updated', 'watchlist', 'hidden', 'ignored', 'favorites', 'installedModules'];
+const DROPDOWN_DEFAULTS: Partial<Record<ViewId, DropdownFilters>> = Object.fromEntries(
+  DROPDOWN_VIEWS.map((id) => [id, { source: 'all', installed: '', generation: '', sort: id === 'new' ? 'updated' : 'score' }]),
+);
+
+function defaultDropdowns(view: ViewId): DropdownFilters {
+  return DROPDOWN_DEFAULTS[view] || { source: 'all', installed: '', generation: '', sort: 'score' };
+}
+
+function loadDropdowns(): Partial<Record<ViewId, DropdownFilters>> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DROPDOWN_STORAGE_KEY) || '{}');
+    const loaded: Partial<Record<ViewId, DropdownFilters>> = {};
+    for (const view of DROPDOWN_VIEWS) {
+      const saved = raw?.[view];
+      if (!saved || typeof saved !== 'object') continue;
+      const fallback = defaultDropdowns(view);
+      loaded[view] = {
+        source: typeof saved.source === 'string' ? saved.source : fallback.source,
+        installed: typeof saved.installed === 'string' ? saved.installed : fallback.installed,
+        generation: typeof saved.generation === 'string' ? saved.generation : fallback.generation,
+        sort: typeof saved.sort === 'string' ? saved.sort : fallback.sort,
+      };
+    }
+    return loaded;
+  } catch {
+    return {};
+  }
+}
+
+function saveDropdowns(values: Partial<Record<ViewId, DropdownFilters>>) {
+  try { localStorage.setItem(DROPDOWN_STORAGE_KEY, JSON.stringify(values)); } catch { /* storage can be disabled */ }
+}
+
 function compactCount(value: number): string {
   const count = Math.max(0, Number(value) || 0);
   if (count < 10000) return count.toLocaleString('en-US');
@@ -152,13 +189,22 @@ const SUBTITLES: Record<ViewId, string> = {
 export default function App() {
   const [view, setView] = useState<ViewId>('radar');
   const [type, setType] = useState('');
-  const [source, setSource] = useState('all');
   const [q, setQ] = useState('');
-  const [sortsByView, setSortsByView] = useState<Partial<Record<ViewId, string>>>({ radar: 'score', new: 'updated' });
-  const sort = sortsByView[view] || (view === 'new' ? 'updated' : 'score');
-  const setSort = (value: string) => setSortsByView((current) => ({ ...current, [view]: value }));
-  const [generation, setGeneration] = useState('');
-  const [installed, setInstalled] = useState('');
+  const [dropdownsByView, setDropdownsByView] = useState(loadDropdowns);
+  const dropdowns = dropdownsByView[view] || defaultDropdowns(view);
+  const source = dropdowns.source;
+  const sort = dropdowns.sort;
+  const generation = dropdowns.generation;
+  const installed = dropdowns.installed;
+  const setDropdown = (key: keyof DropdownFilters, value: string) => setDropdownsByView((current) => {
+    const next = { ...current, [view]: { ...defaultDropdowns(view), ...current[view], [key]: value } };
+    saveDropdowns(next);
+    return next;
+  });
+  const setSource = (value: string) => setDropdown('source', value);
+  const setSort = (value: string) => setDropdown('sort', value);
+  const setGeneration = (value: string) => setDropdown('generation', value);
+  const setInstalled = (value: string) => setDropdown('installed', value);
   const [compat, setCompat] = useState(false);
   const [system, setSystem] = useState('');
   const [mode, setMode] = useState<'grid' | 'table'>(() => {
@@ -176,7 +222,10 @@ export default function App() {
   const [localSystems, setLocalSystems] = useState<LocalSystem[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [storeFeed, setStoreFeed] = useState<StoreFeed | null>(null);
-  const [storeSort, setStoreSort] = useState<'updated' | 'seen' | 'price'>('updated');
+  const [storeSort, setStoreSort] = useState<'updated' | 'seen' | 'price'>(() => {
+    const saved = localStorage.getItem('sonar.storeSort');
+    return saved === 'updated' || saved === 'seen' || saved === 'price' ? saved : 'updated';
+  });
   const [storeBusy, setStoreBusy] = useState(false);
   const [storeLoadingMore, setStoreLoadingMore] = useState(false);
   const [serviceBusy, setServiceBusy] = useState(false);
@@ -782,7 +831,7 @@ export default function App() {
             />
           ) : view === 'store' ? (
             <StoreFeedPanel
-              feed={storeFeed} busy={storeBusy} sort={storeSort} onSort={setStoreSort}
+              feed={storeFeed} busy={storeBusy} sort={storeSort} onSort={(value) => { setStoreSort(value); try { localStorage.setItem('sonar.storeSort', value); } catch { /* storage can be disabled */ } }}
               onLoadMore={loadMoreStore} loadingMore={storeLoadingMore}
               onSync={async () => {
                 setStoreBusy(true);

@@ -25,3 +25,4 @@ First release of Foundry Sonar.
 - Prune aged metadata and image cache entries by cache period.
 - Make remote installs read-only in the UI with a clear Foundry handoff.
 - Remove the browser-captured Foundry Store session flow; the Services card now tests the public feed only.
+- Remember dropdown filter choices per catalog view, plus Store feed and Patreon creator sorting, across browser sessions.
