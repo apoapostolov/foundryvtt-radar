@@ -4,7 +4,7 @@ import { ArrowRight, Check, Copy, Download, ExternalLink, EyeOff, Globe2, KeyRou
 import { api } from './api';
 import { relative } from './components';
 import type {
-  FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
+  GalleryItem, LlmPreset, LlmProvider, LocalSystem, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus,
   UpdateItem, UpdateResult,
 } from './types';
 
@@ -593,10 +593,10 @@ export function PatreonPanel({ section, status, creators, posts, postsTotal, pos
   );
 }
 
-export function ServicesPanel({ patreon, patreonConfig, foundry, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onSavePatreonConfig, onRemovePatreonConfig, onFoundryLogin, onFoundryCapture, onFoundryData, onFoundryDisconnect }: {
+export function ServicesPanel({ patreon, patreonConfig, storeTotal, busy, message, onPatreonConnect, onPatreonSync, onPatreonDisconnect, onSavePatreonConfig, onRemovePatreonConfig, onTestFeed }: {
   patreon: PatreonStatus | null;
   patreonConfig: PatreonConfig | null;
-  foundry: FoundryStoreStatus | null;
+  storeTotal: number;
   busy: boolean;
   message: string | null;
   onPatreonConnect: () => void;
@@ -604,17 +604,13 @@ export function ServicesPanel({ patreon, patreonConfig, foundry, busy, message, 
   onPatreonDisconnect: () => void;
   onSavePatreonConfig: (input: { clientId: string; clientSecret?: string; redirectUri: string }) => void;
   onRemovePatreonConfig: () => void;
-  onFoundryLogin: () => void;
-  onFoundryCapture: () => void;
-  onFoundryData: () => void;
-  onFoundryDisconnect: () => void;
+  onTestFeed: () => void;
 }) {
   const [showPatreonConfig, setShowPatreonConfig] = React.useState(false);
   const [patreonForm, setPatreonForm] = React.useState({ clientId: '', clientSecret: '', redirectUri: '' });
   React.useEffect(() => {
     setPatreonForm({ clientId: patreonConfig?.clientId || '', clientSecret: '', redirectUri: patreonConfig?.redirectUri || '' });
   }, [patreonConfig]);
-  const foundryState = !foundry?.connected ? 'offline' : foundry.errorCount ? 'warning' : 'ok';
   const patreonState = patreon?.connected ? 'ok' : patreon?.configured ? 'warning' : 'offline';
   return (
     <div className="services-panel">
@@ -660,23 +656,18 @@ export function ServicesPanel({ patreon, patreonConfig, foundry, busy, message, 
         </section>
         <section className="panel service-card">
           <div className="service-head">
-            <span className={`service-icon foundry ${foundryState}`}><KeyRound size={18} /></span>
+            <span className="service-icon foundry ok"><Globe2 size={18} /></span>
             <div>
-              <h3>Foundry Store</h3>
-              <span>Sign in through your browser, then capture the store JSON that Sonar can read locally.</span>
+              <h3>Foundry Store feed</h3>
+              <span>Test the public catalog sync and refresh products, prices and screenshots.</span>
             </div>
-            <span className={`service-head-status ${foundryState}`}>
-              {foundry?.connected ? (foundry.account?.name || 'Connected') : 'Not connected'}
-            </span>
+            <span className="service-head-status ok">Public</span>
           </div>
           <div className="service-action-row">
             <div className="service-actions">
-              <button className="ghost" onClick={onFoundryLogin} title="Open Foundry login"><ExternalLink size={14} /> Login</button>
-              <button className="primary" onClick={onFoundryCapture} disabled={busy} title="Sync from browser"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Sync</button>
-              {foundry?.connected && <button className="ghost" onClick={onFoundryData} title="View captured data"><ExternalLink size={14} /> Data</button>}
-              {foundry?.connected && <button className="ghost" onClick={onFoundryDisconnect} disabled={busy}><Trash2 size={14} /> Disconnect</button>}
+              <button className="primary" onClick={onTestFeed} disabled={busy} title="Sync the public feed"><RefreshCw size={14} className={busy ? 'spin' : ''} /> Test feed</button>
             </div>
-            {foundry?.connected && <span className="service-stats">{foundry.responseCount} JSON · {foundry.capturedAt ? relative(foundry.capturedAt).replace(' ago', '') : 'never'}</span>}
+            {storeTotal > 0 && <span className="service-stats">{storeTotal} products</span>}
           </div>
         </section>
       </div>

@@ -58,7 +58,7 @@ Use `radar_search` for catalog discovery. Pass `query`, `type`, `generation`, `i
 
 Use `radar_get_package` for one package. It returns package facts, capability data, and a `links` array. The links include Foundry catalog, source or Patreon creator page, manifest, Patreon post, purchase page, and author page. Use `radar_preview` for the source description and ordered media.
 
-Use `radar_store` for public Foundry Store products with prices and product-page links. Use `radar_updates` for installed modules with newer versions and update history. Use `radar_local` for detected local systems and modules. Use `radar_foundry_status` and `radar_foundry_data` for the browser-captured Store session. Use `radar_local_test` before changing the remote Foundry URL.
+Use `radar_store` for public Foundry Store products with prices and product-page links. Use `radar_updates` for installed modules with newer versions and update history. Use `radar_local` for detected local systems and modules. Use `radar_local_test` before changing the remote Foundry URL.
 
 Remote Foundry access is read-only. Install, update, uninstall, rollback, and scan actions operate on the configured local Foundry data folder.
 

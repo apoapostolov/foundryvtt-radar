@@ -67,8 +67,6 @@ const tools = [
   { name: 'radar_local', description: 'Detected local Foundry systems and modules', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_local_test', description: 'Test a remote Foundry UI address', inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   { name: 'radar_local_favorite', description: 'Set a detected local system as favorite', inputSchema: { type: 'object', properties: { id: { type: 'string' }, favorite: { type: 'boolean' } }, required: ['id'] } },
-  { name: 'radar_foundry_status', description: 'Foundry Store connection status', inputSchema: { type: 'object', properties: {} } },
-  { name: 'radar_foundry_data', description: 'Captured Foundry Store response statistics', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_sync', description: 'Start catalog, store, and Patreon feed sync', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_sync_status', description: 'Current progress of the unified feed sync', inputSchema: { type: 'object', properties: {} } },
   { name: 'radar_install', description: 'Install a package into the configured Foundry data folder', inputSchema: { type: 'object', properties: { key: { type: 'string' }, dryRun: { type: 'boolean' } }, required: ['key'] } },
@@ -154,8 +152,6 @@ async function dispatch(name, args = {}) {
   if (name === 'radar_local') return request('/api/local');
   if (name === 'radar_local_test') return post('/api/local/test', { url: args.url });
   if (name === 'radar_local_favorite') return post('/api/local/favorite', { id: args.id, favorite: args.favorite !== false });
-  if (name === 'radar_foundry_status') return request('/api/foundry/status');
-  if (name === 'radar_foundry_data') return request('/api/foundry/data');
   if (name === 'radar_sync') return post('/api/feeds/sync');
   if (name === 'radar_sync_status') return request('/api/sync/status');
   if (name === 'radar_install') return post('/api/install', { key: args.key, dryRun: Boolean(args.dryRun) });

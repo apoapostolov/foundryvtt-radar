@@ -189,22 +189,6 @@ export interface StoreFeed {
   stats: { total: number; priced: number };
 }
 
-export interface FoundryStoreData {
-  connected: boolean;
-  capturedAt: string | null;
-  account: { id: string; name: string } | null;
-  responses: { url: string; status: number; body: unknown }[];
-}
-
-export interface FoundryStoreStatus {
-  connected: boolean;
-  loginUrl: string;
-  capturedAt: string | null;
-  account: { id: string; name: string } | null;
-  responseCount: number;
-  errorCount: number;
-}
-
 export interface PatreonConfig {
   clientId: string;
   redirectUri: string;

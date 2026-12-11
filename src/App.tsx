@@ -12,7 +12,7 @@ import { PatreonCreatorDrawer } from './PatreonCreatorDrawer';
 import { StoreDrawer, StoreFeedPanel, storeProductFromPackage } from './StoreFeed';
 import { OperationDrawer, ToastStack, type Operation, type OperationItem, type OperationKind, type Toast } from './Operations';
 import type {
-  CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
+  CacheStats, CachedSummary, Detail, FeedEvent, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem,
   BackupFile, Package, PackageReview, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -179,7 +179,6 @@ export default function App() {
   const [storeSort, setStoreSort] = useState<'updated' | 'seen' | 'price'>('updated');
   const [storeBusy, setStoreBusy] = useState(false);
   const [storeLoadingMore, setStoreLoadingMore] = useState(false);
-  const [foundryStatus, setFoundryStatus] = useState<FoundryStoreStatus | null>(null);
   const [serviceBusy, setServiceBusy] = useState(false);
   const [serviceMessage, setServiceMessage] = useState<string | null>(null);
   const [patreonStatus, setPatreonStatus] = useState<PatreonStatus | null>(null);
@@ -261,9 +260,9 @@ export default function App() {
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [bootstrap, feed, local, available, media, store, foundry, patreon, patreonConfigResult, patreonFeed, patreonCreatorsResult, savedViews, llm, cache, backupResult] = await Promise.all([
+      const [bootstrap, feed, local, available, media, store, patreon, patreonConfigResult, patreonFeed, patreonCreatorsResult, savedViews, llm, cache, backupResult] = await Promise.all([
         api.bootstrap(), api.events(100), api.local(), api.updates(), api.gallery(),
-        api.storeProducts(storeSort), api.foundryStatus(), api.patreonStatus(), api.patreonConfig(), api.patreonPosts(), api.patreonCreators(), api.presets(), api.llmProviders(), api.cacheStats(), api.backupList(),
+        api.storeProducts(storeSort), api.patreonStatus(), api.patreonConfig(), api.patreonPosts(), api.patreonCreators(), api.presets(), api.llmProviders(), api.cacheStats(), api.backupList(),
       ]);
       setStats(bootstrap.stats);
       setSettings(bootstrap.settings);
@@ -276,7 +275,6 @@ export default function App() {
       setUpdateHistory(available.history);
       setGalleryItems(media.items);
       setStoreFeed(store);
-      setFoundryStatus(foundry);
       setPatreonStatus(patreon);
       setPatreonConfig(patreonConfigResult);
       setPatreonPosts(patreonFeed.items);
@@ -794,7 +792,7 @@ export default function App() {
             />
           ) : view === 'services' ? (
             <ServicesPanel
-              patreon={patreonStatus} patreonConfig={patreonConfig} foundry={foundryStatus} busy={serviceBusy} message={serviceMessage}
+              patreon={patreonStatus} patreonConfig={patreonConfig} storeTotal={storeFeed?.stats.total ?? 0} busy={serviceBusy} message={serviceMessage}
               onPatreonConnect={() => api.patreonConnect().then((result) => { window.location.href = result.url; }).catch((err) => setServiceMessage((err as Error).message))}
               onPatreonSync={async () => {
                 setServiceBusy(true); setServiceMessage(null);
@@ -822,21 +820,13 @@ export default function App() {
                   setServiceMessage('Patreon credentials removed.');
                 } catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
               }}
-              onFoundryLogin={() => {
-                api.foundryLogin()
-                  .then(() => setServiceMessage('Foundry login opened in the Sonar browser. Sign in there, then capture.'))
-                  .catch((err) => setServiceMessage((err as Error).message));
-              }}
-              onFoundryCapture={async () => {
+              onTestFeed={async () => {
                 setServiceBusy(true); setServiceMessage(null);
-                try { setFoundryStatus(await api.foundryCapture()); setServiceMessage('Foundry Store JSON captured from the browser.'); }
-                catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
-              }}
-              onFoundryData={() => { window.open('/api/foundry/data', '_blank', 'noopener,noreferrer'); }}
-              onFoundryDisconnect={async () => {
-                setServiceBusy(true);
-                try { setFoundryStatus(await api.foundryDisconnect()); setServiceMessage('Foundry Store session cleared.'); }
-                catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
+                try {
+                  const result = await api.storeSync();
+                  setServiceMessage(result.started ? 'Store feed sync started.' : 'Store feed is already syncing.');
+                  setTimeout(() => refreshMeta(), 1500);
+                } catch (err) { setServiceMessage((err as Error).message); } finally { setServiceBusy(false); }
               }}
             />
           ) : view === 'ai' ? (

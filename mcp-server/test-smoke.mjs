@@ -21,8 +21,6 @@ const checks = [
   ['radar_store', { limit: 2 }],
   ['radar_updates', {}],
   ['radar_local', {}],
-  ['radar_foundry_status', {}],
-  ['radar_foundry_data', {}],
   ['radar_sync_status', {}],
   ['radar_patreon_health', {}],
   ['radar_patreon_status', {}],

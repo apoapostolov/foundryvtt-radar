@@ -38,7 +38,6 @@ import { uninstallPackage } from './uninstall.js';
 import * as patreon from './patreon.js';
 import * as patreonArtifacts from './patreon-artifacts.js';
 import { pruneCache } from './cache-maintenance.js';
-import * as foundryStore from './foundry-store.js';
 import { products as storeProducts, syncStoreFeed } from './foundry-store-feed.js';
 import { feedsSyncStatus, syncAllFeeds } from './feeds-sync.js';
 import * as llm from './llm.js';
@@ -269,24 +268,6 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/store/sync' && method === 'POST') {
     void syncStoreFeed().catch((error) => console.error('Store feed sync failed:', error.message));
     return sendJson(res, 200, { started: true });
-  }
-
-  if (pathname === '/api/foundry/status' && method === 'GET') {
-    return sendJson(res, 200, foundryStore.status());
-  }
-  if (pathname === '/api/foundry/data' && method === 'GET') {
-    return sendJson(res, 200, foundryStore.data());
-  }
-  if (pathname === '/api/foundry/login' && method === 'POST') {
-    try { return sendJson(res, 200, await foundryStore.openLogin()); }
-    catch (error) { return sendJson(res, 502, { error: error.message }); }
-  }
-  if (pathname === '/api/foundry/capture' && method === 'POST') {
-    try { return sendJson(res, 200, await foundryStore.capture()); }
-    catch (error) { return sendJson(res, 502, { error: error.message }); }
-  }
-  if (pathname === '/api/foundry/disconnect' && method === 'POST') {
-    return sendJson(res, 200, foundryStore.disconnect());
   }
 
   if (pathname === '/api/patreon/config' && method === 'GET') {

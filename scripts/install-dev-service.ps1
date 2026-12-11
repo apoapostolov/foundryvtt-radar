@@ -24,7 +24,6 @@ if ($existing) {
 & $nssm set $service DisplayName 'Foundry Sonar (local dev server)'
 & $nssm set $service Description 'Runs the Sonar API and Vite with hot reload. API on 4173, UI on 5173.'
 $envPairs = @(
-  'RADAR_CDP_URL=http://127.0.0.1:9337',
   "HOME=C:\Users\theap",
   "USERPROFILE=C:\Users\theap",
   "HERMES_HOME=C:\Users\theap\AppData\Local\hermes"

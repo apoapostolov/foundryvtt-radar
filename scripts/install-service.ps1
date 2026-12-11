@@ -21,7 +21,6 @@ if ($existing) {
 & $nssm set $service DisplayName 'Foundry Sonar (local discovery console)'
 & $nssm set $service Description 'Snapshots the Foundry package catalog and serves the local discovery UI on port 4173'
 $envPairs = @(
-  'RADAR_CDP_URL=http://127.0.0.1:9337',
   "HOME=C:\Users\theap",
   "USERPROFILE=C:\Users\theap",
   "HERMES_HOME=C:\Users\theap\AppData\Local\hermes"

@@ -1,5 +1,5 @@
 import type {
-  BackupFile, CacheStats, CachedSummary, Detail, FeedEvent, FoundryStoreData, FoundryStoreStatus, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
+  BackupFile, CacheStats, CachedSummary, Detail, FeedEvent, GalleryItem, LlmPreset, LlmProvider, LlmSummary, LocalModule, LocalSystem, Package, PackageReview, ReviewData,
   PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonCreatorDetail, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
@@ -59,11 +59,6 @@ export const api = {
   deletePreset: (id: number) => request<{ ok: boolean }>(`/api/presets/${id}`, { method: 'DELETE' }),
   storeProducts: (sort = 'updated', limit = 300, offset = 0) => request<StoreFeed>(`/api/store/products?sort=${encodeURIComponent(sort)}&limit=${limit}&offset=${offset}`),
   storeSync: () => request<{ started: boolean }>('/api/store/sync', { method: 'POST' }),
-  foundryStatus: () => request<FoundryStoreStatus>('/api/foundry/status'),
-  foundryData: () => request<FoundryStoreData>('/api/foundry/data'),
-  foundryLogin: () => request<{ opened: boolean }>('/api/foundry/login', { method: 'POST' }),
-  foundryCapture: () => request<FoundryStoreStatus>('/api/foundry/capture', { method: 'POST' }),
-  foundryDisconnect: () => request<FoundryStoreStatus>('/api/foundry/disconnect', { method: 'POST' }),
   patreonConfig: () => request<PatreonConfig>('/api/patreon/config'),
   savePatreonConfig: (input: { clientId: string; clientSecret?: string; redirectUri: string }) => request<PatreonConfig>('/api/patreon/config', { method: 'POST', body: JSON.stringify(input) }),
   removePatreonConfig: () => request<PatreonConfig>('/api/patreon/config', { method: 'DELETE' }),
