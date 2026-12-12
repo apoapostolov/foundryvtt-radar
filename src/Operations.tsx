@@ -101,9 +101,31 @@ const STATUS_TEXT: Record<ItemStatus, string> = {
   error: 'Failed',
 };
 
-export function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
+function OperationToast({ operations, onOpen }: { operations: Operation[]; onOpen: (id: number) => void }) {
+  const running = operations.filter((operation) => operation.state === 'running');
+  if (!running.length) return null;
+  const operation = running[0];
+  const active = operation.items.find((item) => item.status === 'active');
+  const title = running.length > 1 ? `${running.length} operations running` : `${KIND_TITLE[operation.kind]} ${operation.items.length} ${operation.items.length === 1 ? 'package' : 'packages'}`;
+  const detail = active ? active.label : 'Working now';
+  return (
+    <button className="operation-toast" onClick={() => onOpen(operation.id)} aria-label="Open package operations">
+      <span className="toast-glyph"><Loader2 size={14} className="spin" /></span>
+      <span className="op-toast-body"><strong>{title}</strong><small>{detail}</small></span>
+      <ChevronRight size={14} className="op-toast-arrow" />
+    </button>
+  );
+}
+
+export function ToastStack({ toasts, onDismiss, operations, onOpenOperation }: {
+  toasts: Toast[];
+  onDismiss: (id: number) => void;
+  operations: Operation[];
+  onOpenOperation: (id: number) => void;
+}) {
   return (
     <div className="toast-stack" role="status" aria-live="polite">
+      <OperationToast operations={operations} onOpen={onOpenOperation} />
       {toasts.map((toast) => <Toast key={toast.id} toast={toast} onDismiss={onDismiss} />)}
     </div>
   );

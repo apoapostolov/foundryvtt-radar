@@ -26,3 +26,5 @@ First release of Foundry Sonar.
 - Make remote installs read-only in the UI with a clear Foundry handoff.
 - Remove the browser-captured Foundry Store session flow; the Services card now tests the public feed only.
 - Remember dropdown filter choices per catalog view, plus Store feed and Patreon creator sorting, across browser sessions.
+- Show a bottom-right toast while package operations run; click it to reopen the operations drawer.
+- Keep the API responsive during installs by moving archive and file work into a child process.

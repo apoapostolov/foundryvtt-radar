@@ -1001,7 +1001,11 @@ export default function App() {
         operations={operations} selectedId={operationId}
         onSelect={setOperationId} onClose={() => setOperationOpen(false)}
       />}
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <ToastStack
+        toasts={toasts} onDismiss={dismissToast}
+        operations={operationOpen ? [] : operations}
+        onOpenOperation={(id) => { setOperationId(id); setOperationOpen(true); }}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fork } from 'node:child_process';
 import AdmZip from 'adm-zip';
 import { DATA_DIR, USER_AGENT } from './config.js';
 import { dataPath } from './local-foundry.js';
@@ -9,6 +10,21 @@ import { scanLocalInstall } from './local-foundry.js';
 
 const INSTALL_DIR = path.join(DATA_DIR, 'installs');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+
+function installFiles(data) {
+  return new Promise((resolve, reject) => {
+    const child = fork(new URL('./install-worker.js', import.meta.url), { stdio: 'ignore' });
+    child.once('message', (message) => {
+      if (message?.ok) resolve(message);
+      else reject(new Error(message?.error || 'Install worker failed'));
+    });
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      if (code !== 0 && code !== null) reject(new Error(`Install worker exited with ${code}`));
+    });
+    child.send(data);
+  });
+}
 
 function insideData(folder) {
   const root = path.resolve(dataPath());
@@ -95,35 +111,20 @@ export async function installArtifact(input, { dryRun = false } = {}) {
   const zipPath = path.join(INSTALL_DIR, `artifact-${safe}-${stamp}.zip`);
   const extraction = path.join(INSTALL_DIR, `artifact-${safe}-${stamp}-extracted`);
   try {
-    if (resolved.archive) fs.writeFileSync(zipPath, resolved.archive);
+    if (resolved.archive) await fs.promises.writeFile(zipPath, resolved.archive);
     else {
       const response = await fetch(resolved.manifest.download, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(120000) });
       if (!response.ok) throw new Error(`Download HTTP ${response.status}`);
-      fs.writeFileSync(zipPath, Buffer.from(await response.arrayBuffer()));
+      await fs.promises.writeFile(zipPath, Buffer.from(await response.arrayBuffer()));
     }
-    fs.mkdirSync(extraction, { recursive: true });
-    new AdmZip(zipPath).extractAllTo(extraction, true);
-    const source = findPackageDir(extraction, resolved.manifest.id);
-    let backupPath = null;
-    if (fs.existsSync(target)) {
-      backupPath = path.join(BACKUP_DIR, safe, `${stamp}-preinstall`);
-      fs.mkdirSync(path.dirname(backupPath), { recursive: true });
-      fs.cpSync(target, backupPath, { recursive: true });
-    }
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    const stash = fs.existsSync(target) ? `${target}.radar-stash-${stamp}` : null;
-    if (stash) fs.renameSync(target, stash);
-    try { fs.cpSync(source, target, { recursive: true }); }
-    catch (error) { if (stash) fs.renameSync(stash, target); throw error; }
-    if (stash) fs.rmSync(stash, { recursive: true, force: true });
-    fs.rmSync(zipPath, { force: true });
-    fs.rmSync(extraction, { recursive: true, force: true });
+    const requestedBackup = plan.existing ? path.join(BACKUP_DIR, safe, `${stamp}-preinstall`) : null;
+    const installed = await installFiles({ zipPath, extraction, expectedId: resolved.manifest.id, target, backupPath: requestedBackup, stamp });
     recordUpdate({
       packageKey: key, fromVersion: plan.existing ? null : null, toVersion: resolved.manifest.version || null,
-      manifestUrl: url, downloadUrl: plan.downloadUrl, backupPath, status: 'installed',
+      manifestUrl: url, downloadUrl: plan.downloadUrl, backupPath: installed.backupPath, status: 'installed',
     });
     scanLocalInstall();
-    return { ...plan, status: 'installed', backupPath };
+    return { ...plan, status: 'installed', backupPath: installed.backupPath };
   } catch (error) {
     recordUpdate({ packageKey: key, toVersion: resolved.manifest.version || null, manifestUrl: url, downloadUrl: plan.downloadUrl, status: 'failed-install', error: error.message });
     return { ...plan, status: 'error', error: error.message };
@@ -166,30 +167,9 @@ export async function installPackage(key, { dryRun = false } = {}) {
     if (!response.ok) throw new Error(`Download HTTP ${response.status}`);
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.length > 200 * 1024 * 1024) throw new Error('Install archive is larger than 200 MB');
-    fs.writeFileSync(zipPath, buffer);
-    fs.mkdirSync(extraction, { recursive: true });
-    new AdmZip(zipPath).extractAllTo(extraction, true);
-    const source = findPackageDir(extraction, manifest.id);
-
-    let backupPath = null;
-    if (fs.existsSync(target)) {
-      backupPath = path.join(BACKUP_DIR, safe, `${stamp}-preinstall`);
-      fs.mkdirSync(path.dirname(backupPath), { recursive: true });
-      fs.cpSync(target, backupPath, { recursive: true });
-    }
-
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    const stash = fs.existsSync(target) ? `${target}.radar-stash-${stamp}` : null;
-    if (stash) fs.renameSync(target, stash);
-    try {
-      fs.cpSync(source, target, { recursive: true });
-    } catch (error) {
-      if (stash) fs.renameSync(stash, target);
-      throw error;
-    }
-    if (stash) fs.rmSync(stash, { recursive: true, force: true });
-    fs.rmSync(zipPath, { force: true });
-    fs.rmSync(extraction, { recursive: true, force: true });
+    await fs.promises.writeFile(zipPath, buffer);
+    const requestedBackup = plan.existing ? path.join(BACKUP_DIR, safe, `${stamp}-preinstall`) : null;
+    const installed = await installFiles({ zipPath, extraction, expectedId: manifest.id, target, backupPath: requestedBackup, stamp });
 
     recordUpdate({
       packageKey: key,
@@ -197,11 +177,11 @@ export async function installPackage(key, { dryRun = false } = {}) {
       toVersion: manifest.version,
       manifestUrl: manifest.url,
       downloadUrl: manifest.download,
-      backupPath,
+      backupPath: installed.backupPath,
       status: 'installed',
     });
     scanLocalInstall();
-    return { ...plan, status: 'installed', backupPath };
+    return { ...plan, status: 'installed', backupPath: installed.backupPath };
   } catch (error) {
     recordUpdate({
       packageKey: key,
