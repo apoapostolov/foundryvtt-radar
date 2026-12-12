@@ -113,6 +113,16 @@ async function readBody(req) {
 }
 
 const hours = (ms) => ms / 3600000;
+const NEW_WINDOW_HOURS = { '3d': 72, '7d': 168, '14d': 336, '30d': 720 };
+
+function newWindowCutoff(value, settings) {
+  if (value === 'last') {
+    const row = getDb().prepare("SELECT started_at FROM snapshots WHERE status IN ('done', 'partial') ORDER BY id DESC LIMIT 1").get();
+    return row?.started_at || null;
+  }
+  const days = NEW_WINDOW_HOURS[value] ? NEW_WINDOW_HOURS[value] / 24 : Number(settings.newWindowHours) / 24;
+  return new Date(Date.now() - days * 86400000).toISOString();
+}
 
 function withDerived(packageRow, settings, postAt = null) {
   const now = Date.now();
@@ -518,6 +528,11 @@ async function handleApi(req, res, url) {
     const system = searchParams.get('system') || null;
     const pending = searchParams.get('pending') === '1';
     const onlyNew = searchParams.get('new') === '1';
+    const newWindow = searchParams.get('nw') || '7d';
+    const newCutoff = onlyNew ? newWindowCutoff(newWindow, settings) : null;
+    const derivedSettings = onlyNew && NEW_WINDOW_HOURS[newWindow]
+      ? { ...settings, newWindowHours: NEW_WINDOW_HOURS[newWindow] }
+      : settings;
     const onlyChanged = searchParams.get('changed') === '1';
     const pendingKeys = new Set(pending ? availableUpdates().map((item) => item.key) : []);
 
@@ -535,10 +550,10 @@ async function handleApi(req, res, url) {
       ignoredUpdates,
       system,
       installed: installedParam === '1' ? true : installedParam === '0' ? false : null,
-    }).map((pkg) => withDerived({ ...pkg, source: 'public' }, settings, postMap.get(pkg.key) || null));
+    }).map((pkg) => withDerived({ ...pkg, source: 'public' }, derivedSettings, postMap.get(pkg.key) || null));
 
     if (pending) items = items.filter((item) => pendingKeys.has(item.key));
-    if (onlyNew) items = items.filter((item) => item.isNew);
+    if (onlyNew) items = items.filter((item) => item.isNew && (!newCutoff || Date.parse(item.first_seen_at) >= Date.parse(newCutoff)));
     if (onlyChanged) items = items.filter((item) => item.isChanged);
 
     if (source !== 'public') {
@@ -575,8 +590,8 @@ async function handleApi(req, res, url) {
         .filter(({ match }) => !system || systemKeys.has(match?.key))
         .filter(({ match }) => !pending || pendingKeys.has(match?.key))
         .filter(() => searchParams.get('absent') !== '1')
-        .map(({ row, match }) => storePackage(row, settings, match));
-      if (onlyNew) storeItems = storeItems.filter((item) => item.isNew);
+        .map(({ row, match }) => storePackage(row, derivedSettings, match));
+      if (onlyNew) storeItems = storeItems.filter((item) => item.isNew && (!newCutoff || Date.parse(item.first_seen_at) >= Date.parse(newCutoff)));
       if (onlyChanged) storeItems = storeItems.filter((item) => item.isChanged);
       items.push(...storeItems);
     }

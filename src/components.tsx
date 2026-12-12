@@ -339,7 +339,7 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSource, mode, setMode, generation, setGeneration, installed, setInstalled, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
+export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSource, mode, setMode, generation, setGeneration, installed, setInstalled, nw, setNw, showNewWindow, compat, setCompat, system, setSystem, presets, searchRef, onSavePreset, onApplyPreset, onDeletePreset }: {
   q: string; setQ: (q: string) => void;
   sort: string; setSort: (sort: string) => void;
   type: string; setType: (type: string) => void;
@@ -347,6 +347,7 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSo
   mode: 'grid' | 'table'; setMode: (mode: 'grid' | 'table') => void;
   generation: string; setGeneration: (value: string) => void;
   installed: string; setInstalled: (value: string) => void;
+  nw: string; setNw: (value: string) => void; showNewWindow: boolean;
   compat: boolean; setCompat: (value: boolean) => void;
   system: string; setSystem: (value: string) => void;
   presets: Preset[];
@@ -393,6 +394,18 @@ export function FilterBar({ q, setQ, sort, setSort, type, setType, source, setSo
             <option value="uninstalled">Not Installed</option>
           </select>
         </div>
+        {showNewWindow && (
+          <div className="generation">
+            <Clock size={14} />
+            <select value={nw} onChange={(e) => setNw(e.target.value)} aria-label="New arrival window">
+              <option value="last">Since last update</option>
+              <option value="3d">3d</option>
+              <option value="7d">7d</option>
+              <option value="14d">14d</option>
+              <option value="30d">30days</option>
+            </select>
+          </div>
+        )}
         <div className="generation">
           <Filter size={14} />
           <select value={generation} onChange={(e) => setGeneration(e.target.value)} aria-label="Foundry version">

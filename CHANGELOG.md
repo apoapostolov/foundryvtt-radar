@@ -28,3 +28,4 @@ First release of Foundry Sonar.
 - Remember dropdown filter choices per catalog view, plus Store feed and Patreon creator sorting, across browser sessions.
 - Show a bottom-right toast while package operations run; click it to reopen the operations drawer.
 - Keep the API responsive during installs by moving archive and file work into a child process.
+- Add a New arrivals window filter with since last update, 3d, 7d default, 14d and 30days.

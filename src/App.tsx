@@ -16,16 +16,16 @@ import type {
   BackupFile, Package, PackageReview, PatreonArtifactScanStatus, PatreonConfig, PatreonCreator, PatreonIdentifyStatus, PatreonMetadataSyncStatus, PatreonPost, PatreonPostArtifact, PatreonPostSyncStatus, PatreonProductDiscoveryStatus, PatreonStatus, Preset, Preview, Stats, StoreFeed, UpdateHistory, UpdateItem, UpdateResult,
 } from './types';
 
-type DropdownFilters = { source: string; installed: string; generation: string; sort: string };
+type DropdownFilters = { source: string; installed: string; generation: string; sort: string; nw: string };
 
 const DROPDOWN_STORAGE_KEY = 'sonar.viewDropdowns';
 const DROPDOWN_VIEWS: ViewId[] = ['radar', 'new', 'updated', 'watchlist', 'hidden', 'ignored', 'favorites', 'installedModules'];
 const DROPDOWN_DEFAULTS: Partial<Record<ViewId, DropdownFilters>> = Object.fromEntries(
-  DROPDOWN_VIEWS.map((id) => [id, { source: 'all', installed: '', generation: '', sort: id === 'new' ? 'updated' : 'score' }]),
+  DROPDOWN_VIEWS.map((id) => [id, { source: 'all', installed: '', generation: '', sort: id === 'new' ? 'updated' : 'score', nw: '7d' }]),
 );
 
 function defaultDropdowns(view: ViewId): DropdownFilters {
-  return DROPDOWN_DEFAULTS[view] || { source: 'all', installed: '', generation: '', sort: 'score' };
+  return DROPDOWN_DEFAULTS[view] || { source: 'all', installed: '', generation: '', sort: 'score', nw: '7d' };
 }
 
 function loadDropdowns(): Partial<Record<ViewId, DropdownFilters>> {
@@ -41,6 +41,7 @@ function loadDropdowns(): Partial<Record<ViewId, DropdownFilters>> {
         installed: typeof saved.installed === 'string' ? saved.installed : fallback.installed,
         generation: typeof saved.generation === 'string' ? saved.generation : fallback.generation,
         sort: typeof saved.sort === 'string' ? saved.sort : fallback.sort,
+        nw: typeof saved.nw === 'string' ? saved.nw : fallback.nw,
       };
     }
     return loaded;
@@ -61,7 +62,7 @@ function compactCount(value: number): string {
 }
 
 function buildParams(view: ViewId, state: {
-  type: string; q: string; sort: string; generation: string; installed: string; compat: boolean; system: string; source: string; limit?: number;
+  type: string; q: string; sort: string; generation: string; installed: string; compat: boolean; system: string; source: string; nw: string; limit?: number;
 }): URLSearchParams {
   const params = new URLSearchParams();
   params.set('limit', String(state.limit || 300));
@@ -76,7 +77,7 @@ function buildParams(view: ViewId, state: {
   if (state.compat) params.set('compatible', '1');
   if (state.system) params.set('system', state.system);
   params.set('muted', view === 'hidden' ? '1' : '0');
-  if (view === 'new') params.set('new', '1');
+  if (view === 'new') { params.set('new', '1'); params.set('nw', state.nw || '7d'); }
   if (view === 'updated') params.set('changed', '1');
   if (view === 'watchlist') params.set('watch', '1');
   if (view === 'favorites') {
@@ -166,7 +167,7 @@ const OP_VERB: Record<OperationKind, string> = {
 
 const SUBTITLES: Record<ViewId, string> = {
   radar: 'Every system, module and world, ordered by what changed most recently.',
-  new: 'Packages that first appeared in the catalog inside your new window.',
+  new: 'Packages that first appeared in the catalog inside the selected window.',
   updated: 'Packages whose catalog version changed inside your update window.',
   watchlist: 'Packages you starred for a closer look.',
   hidden: 'Packages you muted from the normal browse view.',
@@ -196,6 +197,7 @@ export default function App() {
   const sort = dropdowns.sort;
   const generation = dropdowns.generation;
   const installed = dropdowns.installed;
+  const nw = dropdowns.nw;
   const setDropdown = (key: keyof DropdownFilters, value: string) => setDropdownsByView((current) => {
     const next = { ...current, [view]: { ...defaultDropdowns(view), ...current[view], [key]: value } };
     saveDropdowns(next);
@@ -205,6 +207,7 @@ export default function App() {
   const setSort = (value: string) => setDropdown('sort', value);
   const setGeneration = (value: string) => setDropdown('generation', value);
   const setInstalled = (value: string) => setDropdown('installed', value);
+  const setNw = (value: string) => setDropdown('nw', value);
   const [compat, setCompat] = useState(false);
   const [system, setSystem] = useState('');
   const [mode, setMode] = useState<'grid' | 'table'>(() => {
@@ -366,7 +369,7 @@ export default function App() {
   const refreshPackages = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await api.packages(buildParams(view, { type, q, sort, generation, installed, compat, system, source, limit }));
+      const result = await api.packages(buildParams(view, { type, q, sort, generation, installed, compat, system, source, nw, limit }));
       setItems(result.items);
       setTotal(result.total);
       setError(null);
@@ -375,7 +378,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [view, type, q, sort, generation, installed, compat, system, source, limit]);
+  }, [view, type, q, sort, generation, installed, compat, system, source, nw, limit]);
 
   const updateRail = useCallback(() => {
     const element = contentRef.current;
@@ -451,7 +454,7 @@ export default function App() {
   useEffect(() => {
     setLimit(300);
     if (view === 'installedModules') setType('module');
-  }, [view, type, q, generation, installed, compat, system, source]);
+  }, [view, type, q, generation, installed, compat, system, source, nw]);
   useEffect(() => { localStorage.setItem('radar.mode', mode); }, [mode]);
   useEffect(() => {
     const timer = setTimeout(refreshPackages, q ? 250 : 0);
@@ -900,11 +903,12 @@ export default function App() {
                 type={type} setType={setType} source={source} setSource={setSource} mode={mode} setMode={setMode}
                 generation={generation} setGeneration={setGeneration}
                 installed={installed} setInstalled={setInstalled}
+                nw={nw} setNw={setNw} showNewWindow={view === 'new'}
                 compat={compat} setCompat={setCompat}
                 system={system} setSystem={setSystem}
                 presets={presets}
                 searchRef={searchRef}
-                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, installed, compat, system, source, limit: 300 }).toString())
+                onSavePreset={(name) => api.savePreset(name, buildParams('radar', { type, q, sort, generation, installed, compat, system, source, nw, limit: 300 }).toString())
                   .then(() => refreshMeta())
                   .catch((err) => setError((err as Error).message))}
                 onApplyPreset={(preset) => {
@@ -918,6 +922,7 @@ export default function App() {
                   setInstalled(params.get('pending') === '1' ? 'pending' : params.get('installed') === '1' ? 'installed' : params.get('installed') === '0' ? 'uninstalled' : '');
                   setCompat(params.get('compatible') === '1');
                   setSystem(params.get('system') || '');
+                  setNw(params.get('nw') || '7d');
                 }}
                 onDeletePreset={(id) => api.deletePreset(id).then(() => refreshMeta()).catch((err) => setError((err as Error).message))}
               />
